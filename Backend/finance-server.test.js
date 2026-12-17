@@ -1,0 +1,239 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { after, test } = require("node:test");
+const { createFinanceServer } = require("./finance-server");
+
+const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "mine-finance-test-"));
+const dataFile = path.join(temporaryDirectory, "users.json");
+const sentEmails = [];
+const app = createFinanceServer({
+  dataFile,
+  ownerEmail: "owner@example.test",
+  ownerPassword: "A-long-owner-password-1!",
+  allowedOrigins: ["http://localhost:5173"],
+  appBaseUrl: "http://mine.example.test",
+  sendEmail: async (message) => sentEmails.push(message),
+});
+const server = app.listen(0);
+const baseUrl = new Promise((resolve) => server.once("listening", () => {
+  resolve(`http://127.0.0.1:${server.address().port}`);
+}));
+
+after(() => {
+  server.close();
+  fs.rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+async function request(pathname, { method = "GET", body, cookie } = {}) {
+  const url = await baseUrl;
+  const response = await fetch(`${url}${pathname}`, {
+    method,
+    headers: {
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const payload = response.status === 204 ? null : await response.json();
+  const setCookie = response.headers.get("set-cookie");
+  return {
+    response,
+    payload,
+    cookie: setCookie ? setCookie.split(";")[0] : cookie,
+  };
+}
+
+test("email accounts, owner controls, and private error reports", async () => {
+  const ownerLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { email: "owner@example.test", password: "A-long-owner-password-1!" },
+  });
+  assert.equal(ownerLogin.response.status, 200);
+  assert.equal(ownerLogin.payload.user.role, "owner");
+
+  const invalidSignup = await request("/api/auth/signup", {
+    method: "POST",
+    body: { email: "person@example.test", password: "short" },
+  });
+  assert.equal(invalidSignup.response.status, 400);
+
+  const signup = await request("/api/auth/signup", {
+    method: "POST",
+    body: { email: "person@example.test", password: "A-long-user-password-2!" },
+  });
+  assert.equal(signup.response.status, 201);
+  assert.equal(signup.payload.verificationRequired, true);
+  assert.equal(signup.payload.email, "person@example.test");
+  assert.equal(signup.response.headers.get("set-cookie"), null);
+  assert.match(sentEmails[0].text, /http:\/\/mine\.example\.test\/\?verify=/);
+  const verificationToken = new URL(sentEmails[0].text.match(/http:\/\/\S+/)[0]).searchParams.get("verify");
+  const verification = await request("/api/auth/verify-email", {
+    method: "POST",
+    body: { token: verificationToken },
+  });
+  assert.equal(verification.response.status, 200);
+  assert.equal(verification.payload.user.role, "user");
+  assert.equal(verification.payload.user.emailVerified, true);
+  assert.equal(verification.payload.user.shareUsage, false);
+  assert.equal(verification.payload.user.shareAccountSummaries, false);
+  assert.match(verification.response.headers.get("set-cookie"), /HttpOnly/);
+  signup.cookie = verification.cookie;
+
+  const resetRequest = await request("/api/auth/password-reset/request", {
+    method: "POST",
+    body: { email: "person@example.test" },
+  });
+  assert.equal(resetRequest.response.status, 202);
+  const resetToken = new URL(sentEmails[1].text.match(/http:\/\/\S+/)[0]).searchParams.get("reset");
+  const reset = await request("/api/auth/password-reset/confirm", {
+    method: "POST",
+    body: { token: resetToken, password: "A-new-user-password-3!" },
+  });
+  assert.equal(reset.response.status, 200);
+  const oldPasswordLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { email: "person@example.test", password: "A-long-user-password-2!" },
+  });
+  assert.equal(oldPasswordLogin.response.status, 401);
+  const newPasswordLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { email: "person@example.test", password: "A-new-user-password-3!" },
+  });
+  assert.equal(newPasswordLogin.response.status, 200);
+  signup.cookie = newPasswordLogin.cookie;
+
+  const forbidden = await request("/api/admin/overview", { cookie: signup.cookie });
+  assert.equal(forbidden.response.status, 403);
+  const usageWithoutConsent = await request("/api/usage", {
+    method: "POST",
+    cookie: signup.cookie,
+    body: { event: "page_view", page: "Transactions" },
+  });
+  assert.equal(usageWithoutConsent.response.status, 403);
+
+  const sharingEnabled = await request("/api/account/privacy", {
+    method: "PATCH",
+    cookie: signup.cookie,
+    body: { shareUsage: true, shareAccountSummaries: true },
+  });
+  assert.equal(sharingEnabled.response.status, 200);
+  assert.equal(sharingEnabled.payload.user.shareUsage, true);
+
+  const pageView = await request("/api/usage", {
+    method: "POST",
+    cookie: signup.cookie,
+    body: { event: "page_view", page: "Transactions" },
+  });
+  assert.equal(pageView.response.status, 204);
+  const usageImport = await request("/api/usage", {
+    method: "POST",
+    cookie: signup.cookie,
+    body: { event: "sms_import", count: 2 },
+  });
+  assert.equal(usageImport.response.status, 204);
+
+  const sharedAccounts = await request("/api/account/summaries", {
+    method: "PUT",
+    cookie: signup.cookie,
+    body: {
+      accounts: [{
+        provider: "Telebirr",
+        label: "Main wallet",
+        lastFour: "1234567890",
+        balance: 2500.75,
+        balanceDate: "2026-12-17",
+        accountNumber: "1234567890",
+        smsText: "must never be stored",
+      }],
+    },
+  });
+  assert.equal(sharedAccounts.response.status, 204);
+
+  const report = await request("/api/reports", {
+    method: "POST",
+    cookie: signup.cookie,
+    body: { provider: "Telebirr", description: "Parser issue near 09112223344 reference" },
+  });
+  assert.equal(report.response.status, 201);
+
+  const overview = await request("/api/admin/overview", { cookie: ownerLogin.cookie });
+  assert.equal(overview.response.status, 200);
+  assert.equal(overview.payload.users, 1);
+  assert.equal(overview.payload.totalImports, 2);
+  assert.equal(overview.payload.totalPageViews, 1);
+  assert.equal(overview.payload.accountSummarySharingUsers, 1);
+  assert.equal(overview.payload.financialDataStored, true);
+  assert.deepEqual(overview.payload.recentUsers[0].accountSummaries, [{
+    provider: "Telebirr",
+    label: "Main wallet",
+    lastFour: "7890",
+    balance: 2500.75,
+    balanceDate: "2026-12-17",
+  }]);
+  assert.doesNotMatch(overview.payload.reports[0].description, /09112223344/);
+  const persistedState = fs.readFileSync(dataFile, "utf8");
+  assert.doesNotMatch(persistedState, /must never be stored|1234567890/);
+
+  const sharingDisabled = await request("/api/account/privacy", {
+    method: "PATCH",
+    cookie: signup.cookie,
+    body: { shareUsage: false, shareAccountSummaries: false },
+  });
+  assert.equal(sharingDisabled.response.status, 200);
+  const privateOverview = await request("/api/admin/overview", { cookie: ownerLogin.cookie });
+  assert.equal(privateOverview.payload.totalImports, 0);
+  assert.equal(privateOverview.payload.totalPageViews, 0);
+  assert.equal(privateOverview.payload.accountSummarySharingUsers, 0);
+  assert.equal(privateOverview.payload.recentUsers[0].accountSummaries.length, 0);
+
+  const userId = verification.payload.user.id;
+  const deactivated = await request(`/api/admin/users/${userId}`, {
+    method: "PATCH",
+    cookie: ownerLogin.cookie,
+    body: { active: false },
+  });
+  assert.equal(deactivated.response.status, 200);
+  const suspendedSession = await request("/api/auth/session", { cookie: signup.cookie });
+  assert.equal(suspendedSession.response.status, 200);
+  assert.equal(suspendedSession.payload.user, null);
+
+  const deleted = await request(`/api/admin/users/${userId}`, {
+    method: "DELETE",
+    cookie: ownerLogin.cookie,
+  });
+  assert.equal(deleted.response.status, 204);
+  const storedState = fs.readFileSync(dataFile, "utf8");
+  assert.doesNotMatch(storedState, /A-long-user-password-2!/);
+  assert.doesNotMatch(storedState, /09112223344/);
+});
+
+test("accepts multiple web and Android origins from CLIENT_ORIGIN", async () => {
+  const previousOrigin = process.env.CLIENT_ORIGIN;
+  let mobileApp;
+  try {
+    process.env.CLIENT_ORIGIN = "https://mine.example.test, https://localhost";
+    mobileApp = createFinanceServer({
+      dataFile: path.join(temporaryDirectory, "mobile-users.json"),
+      ownerEmail: "",
+      ownerPassword: "",
+    });
+  } finally {
+    if (previousOrigin === undefined) delete process.env.CLIENT_ORIGIN;
+    else process.env.CLIENT_ORIGIN = previousOrigin;
+  }
+
+  const mobileServer = mobileApp.listen(0);
+  await new Promise((resolve) => mobileServer.once("listening", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${mobileServer.address().port}/api/health`, {
+      headers: { Origin: "https://localhost" },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("access-control-allow-origin"), "https://localhost");
+    assert.equal(response.headers.get("access-control-allow-credentials"), "true");
+  } finally {
+    await new Promise((resolve) => mobileServer.close(resolve));
+  }
+});

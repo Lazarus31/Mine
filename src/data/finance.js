@@ -1,0 +1,286 @@
+export const PROVIDERS = [
+  "Dashen Bank",
+  "Bank of Abyssinia",
+  "Commercial Bank of Ethiopia",
+  "Telebirr",
+  "Other provider",
+];
+
+export const CATEGORIES = [
+  "Food and groceries",
+  "Transportation",
+  "Education",
+  "Shopping",
+  "Rent and housing",
+  "Utilities",
+  "Entertainment",
+  "Healthcare",
+  "Family and friends",
+  "Business",
+  "Airtime",
+  "Data packages",
+  "Transfers between own accounts",
+  "Other",
+];
+
+const makeId = () => globalThis.crypto?.randomUUID?.() || `txn-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+const sample = (id, amount, type, provider, person, category, date, details = {}) => ({
+  id, amount, type, provider, person, category, date, time: details.time || "",
+  reference: details.reference || "", balance: details.balance ?? null, fee: details.fee || 0,
+  description: details.description || category, phone: details.phone || "",
+  account: details.account || "", original: details.original || "", demo: true,
+  isOwnTransfer: details.isOwnTransfer || false,
+});
+
+export const DEMO_TRANSACTIONS = [
+  sample("demo-1", 1250, "in", "Telebirr", "Abebe Alemu", "Family and friends", "2026-12-16", { time: "09:42", reference: "TB-784219", balance: 8420, phone: "+251 911 234 567", description: "Money received" }),
+  sample("demo-2", 480, "out", "Commercial Bank of Ethiopia", "Fresh Corner Market", "Food and groceries", "2026-12-15", { time: "18:16", reference: "FT-528413", balance: 12850, description: "POS purchase" }),
+  sample("demo-3", 220, "out", "Telebirr", "Ride Ethiopia", "Transportation", "2026-12-14", { time: "08:05", reference: "TB-784105", balance: 7170, fee: 2, description: "Ride payment" }),
+  sample("demo-4", 18500, "in", "Bank of Abyssinia", "Monthly salary", "Business", "2026-12-12", { time: "10:30", reference: "BOA-991274", balance: 38400, description: "Salary deposit" }),
+  sample("demo-5", 3200, "out", "Commercial Bank of Ethiopia", "Hana Bekele", "Family and friends", "2026-12-11", { time: "14:25", reference: "FT-528078", balance: 13330, fee: 5, phone: "+251 912 345 678", description: "Transfer sent" }),
+  sample("demo-6", 850, "out", "Telebirr", "Ethio Telecom", "Utilities", "2026-12-10", { time: "11:08", reference: "TB-783846", balance: 7392, description: "Mobile top-up" }),
+  sample("demo-7", 2400, "in", "Commercial Bank of Ethiopia", "Mekdes Tadesse", "Family and friends", "2026-12-08", { time: "16:54", reference: "FT-527801", balance: 16530, phone: "+251 913 456 789", description: "Transfer received" }),
+  sample("demo-8", 1750, "out", "Bank of Abyssinia", "Abebe Alemu", "Transfers between own accounts", "2026-12-06", { time: "12:02", reference: "BOA-991006", balance: 35900, isOwnTransfer: true, description: "Own account transfer" }),
+  sample("demo-9", 650, "out", "Telebirr", "Bole Pharmacy", "Healthcare", "2026-12-03", { time: "19:22", reference: "TB-783190", balance: 8242, description: "Pharmacy purchase" }),
+  sample("demo-10", 2800, "out", "Commercial Bank of Ethiopia", "Blue Nile Restaurant", "Food and groceries", "2026-12-01", { time: "20:40", reference: "FT-527218", balance: 14660, fee: 3, description: "Card payment" }),
+];
+
+const providerParsers = [
+  { name: "Dashen Bank", matches: /dashen(?: bank)?|\bdb\b/i },
+  {
+    name: "Commercial Bank of Ethiopia",
+    matches: /commercial bank of ethiopia|\bcbe\b|cbe[-\s]?bank/i,
+  },
+  { name: "Telebirr", matches: /telebirr|tele\s*birr|ethiotelecom/i },
+  { name: "Bank of Abyssinia", matches: /bank of abyssinia|\bboa\b|abyssinia/i },
+];
+
+function providerFrom(message, senderId = "") {
+  const sender = String(senderId).trim().toUpperCase();
+  if (sender === "CBE") return "Commercial Bank of Ethiopia";
+  if (sender.replace(/\D/g, "") === "127") return "Telebirr";
+  if (sender === "BOA") return "Bank of Abyssinia";
+  return providerParsers.find((parser) => parser.matches.test(message))?.name || "Other provider";
+}
+
+function amountValue(value) {
+  return Number(value.replace(/,/g, ""));
+}
+
+function findAmounts(message) {
+  const amounts = [];
+  const currencyFirst = /(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)/gi;
+  const currencyAfter = /([\d,]+(?:\.\d{1,2})?)\s*(?:ETB|Birr|Br)\b/gi;
+  for (const expression of [currencyFirst, currencyAfter]) {
+    let match;
+    while ((match = expression.exec(message))) {
+      amounts.push({ value: amountValue(match[1]), index: match.index });
+    }
+  }
+  const labeled = message.match(/(?:amount|received|credited|debited|sent|paid|transferred|withdrawn)\s*(?:(?:of|is|with|for|by)\s*)?(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+  if (labeled) return amountValue(labeled[1]);
+  const amount = amounts.sort((a, b) => a.index - b.index)[0];
+  return amount?.value || null;
+}
+
+function findField(message, patterns) {
+  for (const pattern of patterns) {
+    const match = message.match(pattern);
+    if (match?.[1]) return match[1].trim().replace(/[.,;]+$/, "");
+  }
+  return "";
+}
+
+function findDate(message) {
+  const iso = message.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  const numeric = message.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2})\b/);
+  if (numeric) return `${numeric[3]}-${numeric[2].padStart(2, "0")}-${numeric[1].padStart(2, "0")}`;
+  const monthDate = message.match(/\b(\d{1,2})\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(20\d{2})\b/i);
+  if (!monthDate) return "";
+  const month = new Date(`${monthDate[2]} 1, ${monthDate[3]}`).getMonth() + 1;
+  return `${monthDate[3]}-${String(month).padStart(2, "0")}-${monthDate[1].padStart(2, "0")}`;
+}
+
+function categorize(message, isOwnTransfer) {
+  if (isOwnTransfer) return "Transfers between own accounts";
+  if (/\b(data|internet|bundle|package|mb|gb|megabytes?|gigabytes?)\b/i.test(message)) return "Data packages";
+  if (/\b(airtime|recharge|top.?up|mobile credit)\b/i.test(message)) return "Airtime";
+  const rules = [
+    ["Food and groceries", /restaurant|cafe|coffee|grocery|market|food|bakery|ቡና|ምግብ/i],
+    ["Transportation", /taxi|ride|transport|fuel|petrol|bus|parking/i],
+    ["Education", /school|tuition|university|education|college/i],
+    ["Rent and housing", /rent|rental|housing|landlord/i],
+    ["Utilities", /electric|water bill|telecom|utility/i],
+    ["Entertainment", /movie|cinema|music|streaming|game/i],
+    ["Healthcare", /pharmacy|hospital|clinic|medical|health/i],
+    ["Shopping", /shop|store|purchase|pos|supermarket|retail/i],
+    ["Business", /salary|payroll|business|invoice|client/i],
+  ];
+  return rules.find(([, pattern]) => pattern.test(message))?.[0] || "Other";
+}
+
+function dateFromTimestamp(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (!Number.isFinite(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Africa/Addis_Ababa",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function timeFromTimestamp(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Addis_Ababa",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+}
+
+export function parseSms(input) {
+  const sms = typeof input === "string" ? { body: input } : input || {};
+  const message = String(sms.body || sms.text || "").trim();
+  if (!message) return null;
+  const amount = findAmounts(message);
+  const inbound = /\b(received|credited|deposit(?:ed)?|refund(?:ed)?)\b|ገቢ|ተቀበለ/i.test(message);
+  const outbound = /\b(sent|debited|deducted|charged|withdraw(?:n|al)|cash out|paid|purchase(?:d|s)?|payment|transferred|bought|recharged|airtime|data bundle|package)\b|ወጪ|ተከፈለ|ተቀነሰ/i.test(message);
+  const type = outbound ? "out" : inbound ? "in" : "";
+  if (!amount || !type) return null;
+
+  const isOwnTransfer = /\b(own account|between my accounts|my other account|self transfer)\b/i.test(message);
+  const sender = findField(message, [
+    /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
+    /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
+  ]);
+  const receiver = findField(message, [
+    /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
+    /\bbeneficiary\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
+  ]);
+  const reference = findField(message, [
+    /\b(?:reference|ref(?:erence)?\.?|transaction\s*(?:id|no|number)|trx(?:\s*id)?)\s*[:#-]?\s*([A-Z0-9-]{4,})/i,
+  ]);
+  const balanceMatch = message.match(/(?:balance|bal)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i)
+    || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
+  const feeMatch = message.match(/(?:fee|charge)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+  const phone = message.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?\d){8}\b/)?.[0].replace(/[\s-]/g, "") || "";
+  const time = message.match(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)?\b/i)?.[0] || "";
+  const account = findField(message, [/\b(?:account|wallet)\s*(?:no\.?|number|ending)?\s*[:#-]?\s*([Xx*]*\d{3,})/i]);
+  const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
+  const description = message.match(/\b(data package|internet bundle|airtime|recharge|top.?up|ATM withdrawal|POS purchase|card payment|salary deposit|money transfer|transfer received|transfer sent)\b/i)?.[0] || "";
+  const person = (type === "in" ? sender : receiver) || sender || receiver;
+  const provider = providerFrom(message, sms.senderId || sms.address);
+  const timestamp = sms.timestamp || sms.date;
+
+  return {
+    id: makeId(),
+    messageId: sms.messageId || sms.id || "",
+    amount,
+    type,
+    sender,
+    receiver,
+    person,
+    phone,
+    provider,
+    account: maskAccountNumber(account),
+    accountHolder,
+    reference,
+    date: findDate(message) || dateFromTimestamp(timestamp),
+    time: time || timeFromTimestamp(timestamp),
+    description: description || (type === "in" ? "Money received" : "Money sent"),
+    balance: balanceMatch ? amountValue(balanceMatch[1]) : null,
+    fee: feeMatch ? amountValue(feeMatch[1]) : 0,
+    category: categorize(message, isOwnTransfer),
+    isOwnTransfer,
+    original: message,
+    demo: false,
+  };
+}
+
+export function parseSmsBatch(messages) {
+  return messages.map(parseSms).filter(Boolean);
+}
+
+export function transactionFingerprint(item) {
+  const content = item.messageId
+    ? `${item.provider}|sms:${item.messageId}`
+    : item.reference
+    ? `${item.provider}|${item.reference.toLowerCase()}`
+    : `${item.provider}|${item.amount}|${item.type}|${item.person || ""}|${item.date || ""}|${(item.original || "").toLowerCase().replace(/\s+/g, " ").trim()}`;
+  return content;
+}
+
+export function getPeriodBounds(period, today = getTodayAddis()) {
+  const [year, month, day] = today.split("-").map(Number);
+  const end = new Date(Date.UTC(year, month - 1, day));
+  let start;
+  if (period === "This week") {
+    start = new Date(end);
+    start.setUTCDate(start.getUTCDate() - 6);
+  } else if (period === "This year") {
+    start = new Date(Date.UTC(year, 0, 1));
+  } else {
+    start = new Date(Date.UTC(year, month - 1, 1));
+  }
+  const toDate = (date) => date.toISOString().slice(0, 10);
+  return { start: toDate(start), end: toDate(end) };
+}
+
+export function filterTransactionsByPeriod(transactions, period, today = getTodayAddis()) {
+  const { start, end } = getPeriodBounds(period, today);
+  return transactions.filter((item) => item.date && item.date.slice(0, 10) >= start && item.date.slice(0, 10) <= end);
+}
+
+export function getAccountBalances(transactions) {
+  const latest = new Map();
+  transactions.forEach((item) => {
+    if (item.balance == null || !item.provider || item.provider === "Other provider") return;
+    const account = maskAccountNumber(item.account);
+    const key = `${item.provider}|${account || "unidentified"}`;
+    const previous = latest.get(key);
+    if (!previous || (item.date || "") >= (previous.date || "")) latest.set(key, item);
+  });
+  const accounts = [...latest.values()].map((item) => ({
+    provider: item.provider,
+    balance: item.balance,
+    date: item.date,
+    account: maskAccountNumber(item.account),
+    accountHolder: item.accountHolder || "",
+  }));
+  return { accounts, total: accounts.reduce((sum, account) => sum + account.balance, 0) };
+}
+
+export function maskAccountNumber(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits ? `•••• ${digits.slice(-4)}` : "";
+}
+
+export function getTodayAddis() {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Africa/Addis_Ababa",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+export function formatBirr(value) {
+  return `ETB ${Number(value || 0).toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function formatDate(value, locale = "en-ET") {
+  if (!value) return locale.startsWith("am") ? "ቀኑ አልተገኘም" : "Date unavailable";
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day, 9));
+  if (Number.isNaN(parsed.getTime())) return locale.startsWith("am") ? "ቀኑ አልተገኘም" : "Date unavailable";
+  return parsed.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "Africa/Addis_Ababa" });
+}

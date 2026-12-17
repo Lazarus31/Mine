@@ -1,0 +1,32 @@
+{
+  "name": "Mine — Personal Finance",
+  "short_name": "Mine",
+  "description": "A private Ethiopian finance dashboard for your accounts and transactions.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111314",
+  "theme_color": "#111314",
+  "icons": [
+    {
+      "src": "/icons/mine-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/mine-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/mine-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
