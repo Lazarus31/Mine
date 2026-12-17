@@ -4,11 +4,12 @@ Mine is a responsive personal-finance MVP for bringing Ethiopian bank and mobile
 
 ## Run locally
 
-Use Node.js 20.19+ (or 22.12+) and PowerShell. Mine is already set up in this folder; install dependencies only if `node_modules` is missing:
+Use Node.js 20.19+ (or 22.12+) and PowerShell. For a fresh checkout, install both the frontend and API dependencies:
 
 ```powershell
 Set-Location "$HOME\Desktop\Mine"
 npm.cmd install
+npm.cmd --prefix Backend install
 ```
 
 Email verification needs an SMTP sender. To test with Gmail:
