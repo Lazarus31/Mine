@@ -22,15 +22,6 @@ android/app/src/main/assets/public/
 android/app/src/main/assets/capacitor.config.json
 android/app/src/main/assets/capacitor.plugins.json
 
-# Unused files from the original chat-app starter
-src/components/ChatArea.jsx
-src/components/ChatHistoryItem.jsx
-src/components/ChatMessage.jsx
-src/components/SideBar.jsx
-src/components/ui/dropdown-menu.jsx
-src/data/chatHistory.jsx
-public/icons/mine.svg
-
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
