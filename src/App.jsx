@@ -37,28 +37,40 @@ const titleMap = {
   "Owner console": ["Owner console", "Manage access, opt-in usage insights, and shared account summaries."],
 };
 
-function readStoredTransactions() {
+function storageScope(userId) {
+  return userId ? `user:${userId}` : "guest";
+}
+
+function scopedStorageKey(base, userId) {
+  return userId ? `mine:${storageScope(userId)}:${base}` : base;
+}
+
+function readStoredTransactions(userId) {
   try {
-    const saved = window.localStorage.getItem("finora.transactions");
-    if (!saved) return DEMO_TRANSACTIONS;
+    const legacyGuestKey = "finora.transactions";
+    const key = userId ? scopedStorageKey("transactions", userId) : legacyGuestKey;
+    const saved = window.localStorage.getItem(key);
+    if (!saved) return userId ? [] : DEMO_TRANSACTIONS;
     const parsed = JSON.parse(saved);
-    return Array.isArray(parsed) ? parsed : DEMO_TRANSACTIONS;
+    return Array.isArray(parsed) ? parsed : (userId ? [] : DEMO_TRANSACTIONS);
   } catch {
-    return DEMO_TRANSACTIONS;
+    return userId ? [] : DEMO_TRANSACTIONS;
   }
 }
 
-function readCategoryRules() {
+function readCategoryRules(userId) {
   try {
-    return JSON.parse(window.localStorage.getItem("finora.categoryRules") || "{}");
+    const key = userId ? scopedStorageKey("categoryRules", userId) : "finora.categoryRules";
+    return JSON.parse(window.localStorage.getItem(key) || "{}");
   } catch {
     return {};
   }
 }
 
-function readAccountDetails() {
+function readAccountDetails(userId) {
   try {
-    return JSON.parse(window.localStorage.getItem("mine.accountDetails") || "[]");
+    const key = userId ? scopedStorageKey("accountDetails", userId) : "mine.accountDetails";
+    return JSON.parse(window.localStorage.getItem(key) || "[]");
   } catch {
     return [];
   }
@@ -92,8 +104,8 @@ function App() {
 function MineApp() {
   const { language, setLanguage } = useContext(LanguageContext);
   const t = useTranslate();
-  const [transactions, setTransactions] = useState(readStoredTransactions);
-  const [accountDetails, setAccountDetails] = useState(readAccountDetails);
+  const [transactions, setTransactions] = useState(() => readStoredTransactions());
+  const [accountDetails, setAccountDetails] = useState(() => readAccountDetails());
   const [activePage, setActivePage] = useState("Dashboard");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
@@ -127,7 +139,7 @@ function MineApp() {
   const [verificationToken] = useState(() => new URLSearchParams(window.location.search).get("verify") || "");
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("reset") || "");
   const [authDialog, setAuthDialog] = useState(() => Boolean(resetToken));
-  const [authLoading, setAuthLoading] = useState(() => !verificationToken);
+  const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState(() => resetToken ? "reset-confirm" : "signup");
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const fileRef = useRef(null);
@@ -137,8 +149,18 @@ function MineApp() {
     if (verificationToken) return undefined;
     let active = true;
     financeApi("/api/auth/session")
-      .then(({ user }) => { if (active) setAuthUser(user); })
-      .catch(() => { if (active) setAuthUser(null); })
+      .then(({ user }) => {
+        if (!active) return;
+        setAuthUser(user);
+        setTransactions(readStoredTransactions(user?.id));
+        setAccountDetails(readAccountDetails(user?.id));
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthUser(null);
+        setTransactions(readStoredTransactions());
+        setAccountDetails(readAccountDetails());
+      })
       .finally(() => { if (active) setAuthLoading(false); });
     return () => { active = false; };
   }, [verificationToken]);
@@ -152,6 +174,8 @@ function MineApp() {
     }).then(({ user }) => {
       if (!active) return;
       setAuthUser(user);
+      setTransactions(readStoredTransactions(user?.id));
+      setAccountDetails(readAccountDetails(user?.id));
       setActivePage("Dashboard");
       setNotice("Email verified. You are signed in.");
       window.history.replaceState({}, "", window.location.pathname);
@@ -170,7 +194,8 @@ function MineApp() {
   const persist = (next) => {
     setTransactions(next);
     try {
-      window.localStorage.setItem("finora.transactions", JSON.stringify(next));
+      const key = authUser?.id ? scopedStorageKey("transactions", authUser.id) : "finora.transactions";
+      window.localStorage.setItem(key, JSON.stringify(next));
     } catch {
       setNotice("Could not save your transactions in this browser.");
     }
@@ -179,7 +204,8 @@ function MineApp() {
   const persistAccountDetails = (next) => {
     setAccountDetails(next);
     try {
-      window.localStorage.setItem("mine.accountDetails", JSON.stringify(next));
+      const key = authUser?.id ? scopedStorageKey("accountDetails", authUser.id) : "mine.accountDetails";
+      window.localStorage.setItem(key, JSON.stringify(next));
     } catch {
       notify("Account details could not be saved in this browser.");
     }
@@ -256,7 +282,7 @@ function MineApp() {
   };
 
   const importMessages = (messages) => {
-    const rules = readCategoryRules();
+    const rules = readCategoryRules(authUser?.id);
     const parsed = parseSmsBatch(messages).map((item) => ({
       ...item,
       category: rules[categoryRuleKey(item)] || item.category,
@@ -329,6 +355,8 @@ function MineApp() {
     });
     if (mode === "signin") {
       setAuthUser(result.user);
+      setTransactions(readStoredTransactions(result.user?.id));
+      setAccountDetails(readAccountDetails(result.user?.id));
       setAuthDialog(false);
       setActivePage("Dashboard");
       notify("Welcome back.");
@@ -345,6 +373,8 @@ function MineApp() {
       body: JSON.stringify({ credential }),
     });
     setAuthUser(result.user);
+    setTransactions(readStoredTransactions(result.user?.id));
+    setAccountDetails(readAccountDetails(result.user?.id));
     setAuthDialog(false);
     setActivePage("Dashboard");
     notify("Welcome back.");
@@ -383,6 +413,8 @@ function MineApp() {
     try {
       await financeApi("/api/auth/logout", { method: "POST" });
       setAuthUser(null);
+      setTransactions(readStoredTransactions());
+      setAccountDetails(readAccountDetails());
       setActivePage("Dashboard");
       notify("You are signed out.");
     } catch (error) {
@@ -430,10 +462,11 @@ function MineApp() {
   const updateCategory = (id, category) => {
     const changed = transactions.find((item) => item.id === id);
     if (changed) {
-      const rules = readCategoryRules();
+      const rules = readCategoryRules(authUser?.id);
       rules[categoryRuleKey(changed)] = category;
       try {
-        window.localStorage.setItem("finora.categoryRules", JSON.stringify(rules));
+        const key = authUser?.id ? scopedStorageKey("categoryRules", authUser.id) : "finora.categoryRules";
+        window.localStorage.setItem(key, JSON.stringify(rules));
       } catch {
         setNotice("The category correction could not be saved.");
       }
@@ -449,6 +482,10 @@ function MineApp() {
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
   });
+
+  if (authLoading) {
+    return <div className="auth-loading-screen"><img src="/icons/mine-logo.png" alt="" /><strong>Mine</strong><span>Loading your workspace…</span></div>;
+  }
 
   return (
     <div className={`app-shell${darkMode ? " dark" : ""}`}>

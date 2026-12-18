@@ -201,6 +201,7 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
 .signout-button { margin-left:auto; padding:4px 6px; border:0; color:#68736c; background:transparent; font-size:9px; }
 .auth-form { display:flex; flex-direction:column; gap:12px; margin-top:20px; }
 .google-login { display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:18px; }.google-login>span { display:flex; width:100%; align-items:center; gap:10px; color:var(--muted); font-size:8px; }.google-login>span::before,.google-login>span::after { height:1px; flex:1; background:var(--line); content:""; }
+.auth-loading-screen { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--ink); background:var(--canvas); }.auth-loading-screen img { width:52px; height:52px; }.auth-loading-screen strong { font-size:18px; }.auth-loading-screen span { color:var(--muted); font-size:11px; }
 .sms-onboarding-backdrop { background:#0b0f0dcc; }
 .sms-onboarding { width:min(92vw,460px); padding:32px; text-align:left; }
 .sms-onboarding-logo,.sms-onboarding-icon { display:grid; width:58px; height:58px; place-items:center; margin-bottom:18px; border-radius:16px; background:#edf6ef; }
