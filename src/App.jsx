@@ -40,7 +40,9 @@ const titleMap = {
 function readStoredTransactions() {
   try {
     const saved = window.localStorage.getItem("finora.transactions");
-    return saved ? JSON.parse(saved) : DEMO_TRANSACTIONS;
+    if (!saved) return DEMO_TRANSACTIONS;
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed : DEMO_TRANSACTIONS;
   } catch {
     return DEMO_TRANSACTIONS;
   }
@@ -102,10 +104,23 @@ function MineApp() {
   });
   const [selectedDay, setSelectedDay] = useState(getTodayAddis);
   const [dateRange, setDateRange] = useState("This month");
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(() => {
+    const saved = window.localStorage.getItem("mine.theme");
+    return saved ? saved === "dark" : true;
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [smsText, setSmsText] = useState("");
+  const [smsOnboardingStep, setSmsOnboardingStep] = useState(1);
+  const [smsOnboardingOpen, setSmsOnboardingOpen] = useState(() =>
+    Capacitor.isNativePlatform() && window.localStorage.getItem("mine.smsOnboarding") !== "done",
+  );
+  const [smsOnboardingError, setSmsOnboardingError] = useState("");
+  const [smsOnboardingBusy, setSmsOnboardingBusy] = useState(false);
+
+  useEffect(() => {
+    window.localStorage.setItem("mine.theme", darkMode ? "dark" : "light");
+  }, [darkMode]);
   const [importOpen, setImportOpen] = useState(false);
   const [personSearch, setPersonSearch] = useState("");
   const [authUser, setAuthUser] = useState(null);
@@ -277,6 +292,29 @@ function MineApp() {
     notify(`${unique.length} transaction${unique.length === 1 ? "" : "s"} imported. Your data stays in this browser.`);
   };
 
+  const finishSmsOnboarding = (skipped = false) => {
+    window.localStorage.setItem("mine.smsOnboarding", "done");
+    setSmsOnboardingOpen(false);
+    setSmsOnboardingError("");
+    if (skipped) notify("SMS import is available later from Import SMS.");
+  };
+
+  const allowSmsImport = async () => {
+    setSmsOnboardingBusy(true);
+    setSmsOnboardingError("");
+    try {
+      const result = await SmsInbox.scan();
+      const messages = result.messages || [];
+      if (messages.length) importMessages(messages);
+      else notify("No supported bank or mobile-money messages were found.");
+      finishSmsOnboarding();
+    } catch (error) {
+      setSmsOnboardingError(error?.message || "SMS permission was denied. You can enable it later in Android settings.");
+    } finally {
+      setSmsOnboardingBusy(false);
+    }
+  };
+
   const completeAuth = async (mode, credentials) => {
     const endpoints = {
       signup: "/api/auth/signup",
@@ -441,7 +479,7 @@ function MineApp() {
         </div>
         <div className="sidebar-bottom">
           <div className="privacy-chip"><ShieldCheck size={16} /><span>{t("Transactions stay on this device")}</span></div>
-          <button className={`nav-link${activePage === "Settings" ? " active" : ""}`} onClick={() => setActivePage("Settings")}><Settings size={18} /><span>{t("Settings")}</span></button>
+          <button className={`nav-link${activePage === "Settings" ? " active" : ""}`} onClick={() => { setActivePage("Settings"); setMenuOpen(false); }}><Settings size={18} /><span>{t("Settings")}</span></button>
           <div className="sidebar-footer"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><div><strong>{authUser?.email || "Mine"}</strong><small>{authUser?.role === "owner" ? t("Owner") : authUser ? t("Personal account") : t("Local demo")}</small></div>{authUser ? <button className="signout-button" onClick={signOut}>{t("Sign out")}</button> : <MoreHorizontal size={19} />}</div>
         </div>
       </aside>
@@ -484,6 +522,31 @@ function MineApp() {
 
       {importOpen && <ImportDialog smsText={smsText} setSmsText={setSmsText} onClose={() => setImportOpen(false)} onImport={importMessages} fileRef={fileRef} authUser={authUser} onReport={submitParserReport} />}
       {authDialog && <AuthDialog initialMode={authMode} resetToken={resetToken} googleSignInEnabled={Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID) && !Capacitor.isNativePlatform()} onGoogleSignIn={completeGoogleAuth} onClose={closeAuthDialog} onSubmit={completeAuth} onModeChange={setAuthMode} />}
+      {smsOnboardingOpen && <div className="modal-backdrop sms-onboarding-backdrop">
+        <section className="modal sms-onboarding" role="dialog" aria-modal="true" aria-labelledby="sms-onboarding-title">
+          {smsOnboardingStep === 1 ? <>
+            <div className="sms-onboarding-logo"><img src="/icons/mine-logo.png" alt="" /></div>
+            <p className="sms-onboarding-eyebrow">Welcome to Mine</p>
+            <h2 id="sms-onboarding-title">One clear view of your money</h2>
+            <p>Mine turns financial SMS from Ethiopian banks and mobile-money services into a private, searchable transaction history. You stay in control of what is imported.</p>
+            <div className="sms-onboarding-benefits">
+              <span><Check size={16} />Automatically organize bank messages</span>
+              <span><Check size={16} />Track money in, money out, and balances</span>
+              <span><ShieldCheck size={16} />SMS stays on this device and is never uploaded</span>
+            </div>
+            <button className="button button-primary sms-onboarding-primary" onClick={() => setSmsOnboardingStep(2)}>Continue <ArrowRight size={16} /></button>
+          </> : <>
+            <div className="sms-onboarding-icon"><CloudUpload size={26} /></div>
+            <p className="sms-onboarding-eyebrow">Optional import permission</p>
+            <h2 id="sms-onboarding-title">Let Mine read financial SMS?</h2>
+            <p>Allow SMS access so Mine can find CBE, Telebirr, Abyssinia, and supported bank messages already on this phone. Mine filters and parses them on the device; message content is not sent to the server.</p>
+            <div className="sms-onboarding-note"><LockKeyhole size={18} /><span>You can deny this and continue with manual paste or file import. Android may ask for permission again in system settings.</span></div>
+            {smsOnboardingError && <p className="form-error" role="alert">{smsOnboardingError}</p>}
+            <button className="button button-primary sms-onboarding-primary" disabled={smsOnboardingBusy} onClick={allowSmsImport}>{smsOnboardingBusy ? "Reading SMS…" : "Allow SMS import"} <ArrowRight size={16} /></button>
+            <button className="sms-onboarding-later" disabled={smsOnboardingBusy} onClick={() => finishSmsOnboarding(true)}>Not now</button>
+          </>}
+        </section>
+      </div>}
       {selected && <TransactionDialog item={selected} onClose={() => setSelected(null)} onCategory={updateCategory} />}
       {notice && <div className="toast"><Check size={17} />{t(notice)}<button onClick={() => setNotice("")} aria-label={t("Dismiss")}><X size={15} /></button></div>}
       <input ref={fileRef} type="file" accept=".txt,.csv,text/plain,text/csv" className="visually-hidden" onChange={(event) => importFile(event.target.files?.[0])} />
@@ -896,9 +959,27 @@ function readSmsCsv(contents) {
   }
   if (!rows.length) return [];
   const header = rows[0].map((cell) => cell.trim().toLowerCase());
-  const messageColumn = header.findIndex((cell) => /^(sms|message|body|text|content)$/.test(cell));
+  const pickColumn = (...names) => header.findIndex((cell) => names.includes(cell));
+  const messageColumn = pickColumn("sms", "message", "body", "text", "content");
+  const senderColumn = pickColumn("sender", "from", "address", "phone", "number");
+  const dateColumn = pickColumn("date", "datetime", "timestamp", "received");
   const data = messageColumn >= 0 ? rows.slice(1) : rows;
-  return data.map((cells) => cells[messageColumn >= 0 ? messageColumn : 0]?.trim()).filter(Boolean);
+  return data.map((cells) => {
+    const body = cells[messageColumn >= 0 ? messageColumn : 0]?.trim();
+    if (!body) return null;
+    const rawDate = dateColumn >= 0 ? cells[dateColumn]?.trim() : "";
+    const numericDate = Number(rawDate);
+    const parsedDate = rawDate
+      ? /^\d{10,13}$/.test(rawDate)
+        ? (numericDate < 1e12 ? numericDate * 1000 : numericDate)
+        : Date.parse(rawDate)
+      : NaN;
+    return {
+      body,
+      senderId: senderColumn >= 0 ? cells[senderColumn]?.trim() : "",
+      ...(Number.isFinite(parsedDate) ? { timestamp: parsedDate } : {}),
+    };
+  }).filter(Boolean);
 }
 
 export default App;

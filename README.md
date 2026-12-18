@@ -89,7 +89,7 @@ The web app remains installable on iPhone/iPad and supports manual SMS paste/fil
 
 ### Build the Android companion
 
-Install Android Studio and its Android SDK, and configure a compatible JDK. Then run:
+Install Android Studio and its Android SDK, and configure JDK 21 (the same JDK used by Android Studio's bundled runtime is suitable). Then run:
 
 ```powershell
 npm.cmd install

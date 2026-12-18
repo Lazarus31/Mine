@@ -201,6 +201,22 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
 .signout-button { margin-left:auto; padding:4px 6px; border:0; color:#68736c; background:transparent; font-size:9px; }
 .auth-form { display:flex; flex-direction:column; gap:12px; margin-top:20px; }
 .google-login { display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:18px; }.google-login>span { display:flex; width:100%; align-items:center; gap:10px; color:var(--muted); font-size:8px; }.google-login>span::before,.google-login>span::after { height:1px; flex:1; background:var(--line); content:""; }
+.sms-onboarding-backdrop { background:#0b0f0dcc; }
+.sms-onboarding { width:min(92vw,460px); padding:32px; text-align:left; }
+.sms-onboarding-logo,.sms-onboarding-icon { display:grid; width:58px; height:58px; place-items:center; margin-bottom:18px; border-radius:16px; background:#edf6ef; }
+.sms-onboarding-logo img { width:38px; height:38px; object-fit:contain; }
+.sms-onboarding-icon { color:#218356; }
+.sms-onboarding-eyebrow { margin:0 0 7px!important; color:#65b889!important; font-size:10px!important; font-weight:700; letter-spacing:.8px; text-transform:uppercase; }
+.sms-onboarding h2 { margin:0 0 10px; font-size:24px; letter-spacing:-.5px; }
+.sms-onboarding>p { margin:0; color:var(--muted); font-size:12px; line-height:1.65; }
+.sms-onboarding-benefits { display:flex; flex-direction:column; gap:10px; margin:22px 0; }
+.sms-onboarding-benefits span { display:flex; align-items:center; gap:8px; color:var(--ink); font-size:11px; }
+.sms-onboarding-benefits svg { color:#45a874; flex:0 0 auto; }
+.sms-onboarding-primary { width:100%; justify-content:center; margin-top:22px; }
+.sms-onboarding-note { display:flex; gap:9px; margin-top:18px; padding:12px; border-radius:8px; color:var(--muted); background:var(--canvas); font-size:10px; line-height:1.55; }
+.sms-onboarding-note svg { flex:0 0 auto; color:#65b889; }
+.sms-onboarding-later { width:100%; margin-top:12px; padding:8px; border:0; color:var(--muted); background:transparent; font-size:11px; }
+@media (max-width:480px){ .sms-onboarding { padding:24px 20px; }.sms-onboarding h2 { font-size:21px; } }
 .auth-form label { display:flex; flex-direction:column; gap:6px; color:#68736c; font-size:9px; font-weight:600; }
 .auth-form input,.auth-form select { width:100%; min-height:38px; padding:0 10px; border:1px solid var(--line); border-radius:7px; color:var(--ink); background:var(--panel); font-size:10px; }
 .auth-submit { width:100%; margin-top:3px; }

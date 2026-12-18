@@ -1,5 +1,5 @@
 const CACHE_NAME = "mine-shell-v1";
-const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/mine.svg"];
+const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/mine-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
