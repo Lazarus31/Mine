@@ -38,6 +38,24 @@ npm.cmd run dev
 
 Open [http://localhost:5173](http://localhost:5173), choose **Sign up**, and enter the Gmail address where you want to receive the verification email. The Gmail account in `SMTP_USER` is the sender; it can also be the sign-up recipient. Check Inbox and Spam, follow the verification link, then sign in. Use a password with at least 12 characters. The finance API listens on port `1081`; Vite proxies `/api` requests to it.
 
+### Google sign-in
+
+Google sign-in is available in the browser/PWA while email/password remains available. Set up the OAuth consent screen in the [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create a **Web application** OAuth client, and add `http://localhost:5173` under **Authorized JavaScript origins**. If the consent screen is in Testing, add the Gmail addresses that will test sign-in as test users. Configure the same client ID for both frontend and API. In the Vite terminal, set:
+
+```powershell
+$env:VITE_GOOGLE_CLIENT_ID = "your-web-client-id.apps.googleusercontent.com"
+npm.cmd run dev
+```
+
+In the API terminal, set:
+
+```powershell
+$env:GOOGLE_CLIENT_ID = "your-web-client-id.apps.googleusercontent.com"
+npm.cmd run finance:server
+```
+
+For production, add the deployed HTTPS origin to the Google OAuth client's authorized origins and set `VITE_GOOGLE_CLIENT_ID` for the frontend build and `GOOGLE_CLIENT_ID` for the API. Google verifies the ID token on the server; Mine never asks for or stores a Google password. A verified Google address can link to an existing Mine account with the same email. Native Android Google sign-in is not enabled in this version.
+
 The owner console is optional for trying sign-up. To enable it, configure `OWNER_EMAIL` and `OWNER_PASSWORD` in the API terminal before starting the server. That address becomes the owner account, so sign in with it rather than signing it up again. For a production deployment, set `APP_BASE_URL` to the deployed HTTPS origin and use production SMTP credentials.
 
 To install Mine on a phone, deploy it to an HTTPS website first, then open that URL on the device: in Android Chrome choose **Install app**; on iPhone/iPad Safari choose **Share → Add to Home Screen**. `localhost` is only reachable on the computer running the development server. Android inbox scanning additionally requires the native Android build and explicit SMS permission; iPhone does not allow general SMS inbox access.
@@ -92,7 +110,7 @@ Build and run the app on a device from Android Studio. Mine asks for SMS permiss
 - Calculated dashboard, transaction history, search, people profiles, calendar, and analytics.
 - Paste an SMS, import `.txt`/`.csv` exports, or scan supported sender messages on Android. CBE, Telebirr, Bank of Abyssinia, and Dashen are detected; other formats use the generic parser.
 - Account cards show provider, saved account/holder names, a masked account number, and the latest SMS-confirmed balance. When adding account details, Mine discards the full number and only saves its last four digits.
-- Email/password sign-up and sign-in; passwords are stored as salted scrypt hashes. Use a password with at least 12 characters.
+- Google sign-in (when configured) and email/password sign-up and sign-in; passwords are stored as salted scrypt hashes. Use a password with at least 12 characters.
 - Owner console for reviewing up to 50 recent users, managing access, resolving redacted reports, and viewing opted-in usage metrics and account summaries.
 
 ## Owner access and data scope

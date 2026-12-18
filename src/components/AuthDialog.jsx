@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { ArrowRight, LockKeyhole, X } from "lucide-react";
+import { GoogleLogin } from "@react-oauth/google";
 import { useTranslate } from "../i18n.js";
 
-export default function AuthDialog({ initialMode, resetToken = "", onClose, onSubmit, onModeChange }) {
+export default function AuthDialog({ initialMode, resetToken = "", googleSignInEnabled = false, onGoogleSignIn, onClose, onSubmit, onModeChange }) {
   const t = useTranslate();
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
@@ -44,6 +45,23 @@ export default function AuthDialog({ initialMode, resetToken = "", onClose, onSu
     }
   };
 
+  const submitGoogle = async (credential) => {
+    if (!credential) {
+      setError(t("Google did not return a sign-in credential."));
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      await onGoogleSignIn(credential);
+    } catch (requestError) {
+      setError(t(requestError.message));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const title = mode === "signup" ? "Create your Mine account"
     : mode === "signin" ? "Welcome back"
       : mode === "reset-request" ? "Reset password"
@@ -61,10 +79,11 @@ export default function AuthDialog({ initialMode, resetToken = "", onClose, onSu
         <div className="modal-heading">
           <div>
             <span className="modal-icon"><LockKeyhole size={19} /></span>
-            <div><h2 id="auth-title">{t(title)}</h2><p>{t("Use your email to access your private Mine account.")}</p></div>
+            <div><h2 id="auth-title">{t(title)}</h2><p>{t(googleSignInEnabled ? "Use Google or your email to access your private Mine account." : "Use your email to access your private Mine account.")}</p></div>
           </div>
           <button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button>
         </div>
+        {googleSignInEnabled && (mode === "signup" || mode === "signin") && <div className="google-login"><GoogleLogin onSuccess={({ credential }) => submitGoogle(credential)} onError={() => setError(t("Google sign-in failed. Try again."))} theme="outline" size="large" text="continue_with" shape="rectangular" width="260" /><span>{t("Or use your email")}</span></div>}
         <form className="auth-form" onSubmit={submit}>
           {mode !== "reset-confirm" && <label>{t("Email address")}<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>}
           {(mode === "signup" || mode === "signin" || mode === "reset-confirm") && <label>{t("Password")}<input type="password" autoComplete={mode === "signup" || mode === "reset-confirm" ? "new-password" : "current-password"} required minLength={mode === "signin" ? 1 : 12} maxLength={256} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "signin" ? t("Your password") : t("At least 12 characters")} /></label>}
@@ -73,7 +92,7 @@ export default function AuthDialog({ initialMode, resetToken = "", onClose, onSu
           {success && <p className="auth-success" role="status">{success}</p>}
           <button className="button button-primary auth-submit" disabled={busy}>{busy ? t("Please wait…") : t(submitLabel)} <ArrowRight size={15} /></button>
         </form>
-        <p className="auth-disclaimer">{t("Your transactions stay on this device. Email verification is required to sign in.")}</p>
+        <p className="auth-disclaimer">{t("Your transactions stay on this device.")}</p>
         {mode === "signup" && success && <button className="auth-mode-toggle" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { const result = await onSubmit("resend-verification", { email }); setSuccess(t(result.message)); } catch (requestError) { setError(t(requestError.message)); } finally { setBusy(false); } }}>{t("Resend verification email")}</button>}
         {mode === "signin" && <button className="auth-mode-toggle" onClick={() => changeMode("reset-request")}>{t("Forgot password?")}</button>}
         {mode === "signin" && error === t("Verify your email before signing in. Check your inbox or request a new verification link.") && <button className="auth-mode-toggle" disabled={busy} onClick={async () => { setBusy(true); try { const result = await onSubmit("resend-verification", { email }); setSuccess(t(result.message)); setError(""); } catch (requestError) { setError(t(requestError.message)); } finally { setBusy(false); } }}>{t("Resend verification email")}</button>}

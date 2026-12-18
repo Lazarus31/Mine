@@ -301,6 +301,17 @@ function MineApp() {
     return result;
   };
 
+  const completeGoogleAuth = async (credential) => {
+    const result = await financeApi("/api/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    });
+    setAuthUser(result.user);
+    setAuthDialog(false);
+    setActivePage("Dashboard");
+    notify("Welcome back.");
+  };
+
   const closeAuthDialog = () => {
     setAuthDialog(false);
     if (resetToken) window.history.replaceState({}, "", window.location.pathname);
@@ -472,7 +483,7 @@ function MineApp() {
       </main>
 
       {importOpen && <ImportDialog smsText={smsText} setSmsText={setSmsText} onClose={() => setImportOpen(false)} onImport={importMessages} fileRef={fileRef} authUser={authUser} onReport={submitParserReport} />}
-      {authDialog && <AuthDialog initialMode={authMode} resetToken={resetToken} onClose={closeAuthDialog} onSubmit={completeAuth} onModeChange={setAuthMode} />}
+      {authDialog && <AuthDialog initialMode={authMode} resetToken={resetToken} googleSignInEnabled={Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID) && !Capacitor.isNativePlatform()} onGoogleSignIn={completeGoogleAuth} onClose={closeAuthDialog} onSubmit={completeAuth} onModeChange={setAuthMode} />}
       {selected && <TransactionDialog item={selected} onClose={() => setSelected(null)} onCategory={updateCategory} />}
       {notice && <div className="toast"><Check size={17} />{t(notice)}<button onClick={() => setNotice("")} aria-label={t("Dismiss")}><X size={15} /></button></div>}
       <input ref={fileRef} type="file" accept=".txt,.csv,text/plain,text/csv" className="visually-hidden" onChange={(event) => importFile(event.target.files?.[0])} />

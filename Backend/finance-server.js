@@ -4,6 +4,7 @@ const path = require("node:path");
 const express = require("express");
 const cors = require("cors");
 const nodemailer = require("nodemailer");
+const { OAuth2Client } = require("google-auth-library");
 
 const SESSION_COOKIE = "mine_session";
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 7;
@@ -17,6 +18,7 @@ function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
 }
 
 function passwordMatches(password, user) {
+  if (!user?.salt || !user?.passwordHash) return false;
   const candidate = Buffer.from(hashPassword(password, user.salt).hash, "hex");
   const stored = Buffer.from(user.passwordHash, "hex");
   return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored);
@@ -111,6 +113,13 @@ function createFinanceServer(options = {}) {
   const app = express();
   const ownerEmail = String(options.ownerEmail ?? process.env.OWNER_EMAIL ?? "").trim().toLowerCase();
   const ownerPassword = options.ownerPassword ?? process.env.OWNER_PASSWORD ?? "";
+  const googleClientId = String(options.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? "").trim();
+  const googleClient = googleClientId ? new OAuth2Client(googleClientId) : null;
+  const verifyGoogleToken = options.verifyGoogleToken || (async (credential) => {
+    if (!googleClient) throw new Error("Google sign-in is not configured.");
+    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: googleClientId });
+    return ticket.getPayload();
+  });
   const emailSender = createSmtpSender(options);
   const emailBaseUrl = String(options.appBaseUrl || process.env.APP_BASE_URL || "http://localhost:5173").replace(/\/+$/, "");
   const dataFile = options.dataFile || process.env.MINE_DATA_FILE || DEFAULT_DATA_FILE;
@@ -325,6 +334,58 @@ function createFinanceServer(options = {}) {
       return response.status(403).json({ error: "Verify your email before signing in. Check your inbox or request a new verification link." });
     }
     loginAttempts.delete(key);
+    startSession(user, response);
+    response.json({ user: publicUser(user) });
+  });
+
+  app.post("/api/auth/google", async (request, response) => {
+    if (!googleClientId) {
+      return response.status(503).json({ error: "Google sign-in is not configured on this server." });
+    }
+    const credential = String(request.body?.credential || "");
+    if (!credential || credential.length > 12000) {
+      return response.status(400).json({ error: "A valid Google sign-in credential is required." });
+    }
+    let claims;
+    try {
+      claims = await verifyGoogleToken(credential);
+    } catch {
+      return response.status(401).json({ error: "Google sign-in could not be verified. Try again." });
+    }
+    const email = String(claims?.email || "").trim().toLowerCase();
+    const subject = String(claims?.sub || "");
+    const emailVerified = claims?.email_verified === true || claims?.email_verified === "true";
+    if (!emailVerified || !subject || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return response.status(401).json({ error: "Google must confirm a valid email address before signing in." });
+    }
+    const linkedUser = state.users.find((user) => user.googleSub === subject);
+    if (linkedUser && linkedUser.email !== email) {
+      return response.status(409).json({ error: "This Google account is already linked to a different email." });
+    }
+    let user = state.users.find((item) => item.email === email);
+    if (user && (!user.active || (user.googleSub && user.googleSub !== subject))) {
+      return response.status(403).json({ error: "This Mine account cannot be accessed with that Google account." });
+    }
+    if (!user) {
+      user = {
+        id: crypto.randomUUID(),
+        email,
+        role: "user",
+        active: true,
+        createdAt: new Date().toISOString(),
+        emailVerified: true,
+        shareUsage: false,
+        shareAccountSummaries: false,
+        usage: { imports: 0, pageViews: {} },
+        accountSummaries: [],
+      };
+      state.users.push(user);
+    }
+    user.googleSub = subject;
+    user.emailVerified = true;
+    delete user.emailVerificationTokenHash;
+    delete user.emailVerificationExpiresAt;
+    writeState();
     startSession(user, response);
     response.json({ user: publicUser(user) });
   });

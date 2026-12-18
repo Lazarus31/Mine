@@ -200,6 +200,7 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
 .auth-button:hover { border-color:#81aa8c; }
 .signout-button { margin-left:auto; padding:4px 6px; border:0; color:#68736c; background:transparent; font-size:9px; }
 .auth-form { display:flex; flex-direction:column; gap:12px; margin-top:20px; }
+.google-login { display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:18px; }.google-login>span { display:flex; width:100%; align-items:center; gap:10px; color:var(--muted); font-size:8px; }.google-login>span::before,.google-login>span::after { height:1px; flex:1; background:var(--line); content:""; }
 .auth-form label { display:flex; flex-direction:column; gap:6px; color:#68736c; font-size:9px; font-weight:600; }
 .auth-form input,.auth-form select { width:100%; min-height:38px; padding:0 10px; border:1px solid var(--line); border-radius:7px; color:var(--ink); background:var(--panel); font-size:10px; }
 .auth-submit { width:100%; margin-top:3px; }

@@ -8,6 +8,11 @@ const { createFinanceServer } = require("./finance-server");
 const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "mine-finance-test-"));
 const dataFile = path.join(temporaryDirectory, "users.json");
 const sentEmails = [];
+const googleCredentials = new Map([
+  ["google-new-user", { email: "google@example.test", email_verified: true, sub: "google-sub-1" }],
+  ["google-link-existing", { email: "link@example.test", email_verified: true, sub: "google-sub-2" }],
+  ["google-unverified", { email: "unverified@example.test", email_verified: false, sub: "google-sub-3" }],
+]);
 const app = createFinanceServer({
   dataFile,
   ownerEmail: "owner@example.test",
@@ -15,6 +20,12 @@ const app = createFinanceServer({
   allowedOrigins: ["http://localhost:5173"],
   appBaseUrl: "http://mine.example.test",
   sendEmail: async (message) => sentEmails.push(message),
+  googleClientId: "test-google-client-id",
+  verifyGoogleToken: async (credential) => {
+    const claims = googleCredentials.get(credential);
+    if (!claims) throw new Error("Invalid test credential.");
+    return claims;
+  },
 });
 const server = app.listen(0);
 const baseUrl = new Promise((resolve) => server.once("listening", () => {
@@ -207,6 +218,54 @@ test("email accounts, owner controls, and private error reports", async () => {
   const storedState = fs.readFileSync(dataFile, "utf8");
   assert.doesNotMatch(storedState, /A-long-user-password-2!/);
   assert.doesNotMatch(storedState, /09112223344/);
+});
+
+test("Google sign-in verifies claims, creates accounts, and links verified email accounts", async () => {
+  const googleSignup = await request("/api/auth/google", {
+    method: "POST",
+    body: { credential: "google-new-user" },
+  });
+  assert.equal(googleSignup.response.status, 200);
+  assert.equal(googleSignup.payload.user.email, "google@example.test");
+  assert.equal(googleSignup.payload.user.emailVerified, true);
+  assert.match(googleSignup.response.headers.get("set-cookie"), /HttpOnly/);
+
+  const googleOnlyPasswordLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { email: "google@example.test", password: "A-long-password-that-is-irrelevant" },
+  });
+  assert.equal(googleOnlyPasswordLogin.response.status, 401);
+
+  const existingSignup = await request("/api/auth/signup", {
+    method: "POST",
+    body: { email: "link@example.test", password: "A-long-link-password-4!" },
+  });
+  assert.equal(existingSignup.response.status, 201);
+  const verificationUrl = sentEmails[sentEmails.length - 1].text.match(/http:\/\/\S+/)[0];
+  const existingVerification = await request("/api/auth/verify-email", {
+    method: "POST",
+    body: { token: new URL(verificationUrl).searchParams.get("verify") },
+  });
+  assert.equal(existingVerification.response.status, 200);
+  const linkedLogin = await request("/api/auth/google", {
+    method: "POST",
+    body: { credential: "google-link-existing" },
+  });
+  assert.equal(linkedLogin.response.status, 200);
+  assert.equal(linkedLogin.payload.user.id, existingVerification.payload.user.id);
+
+  const unverified = await request("/api/auth/google", {
+    method: "POST",
+    body: { credential: "google-unverified" },
+  });
+  assert.equal(unverified.response.status, 401);
+  const invalid = await request("/api/auth/google", {
+    method: "POST",
+    body: { credential: "invalid-token" },
+  });
+  assert.equal(invalid.response.status, 401);
+  const missing = await request("/api/auth/google", { method: "POST", body: {} });
+  assert.equal(missing.response.status, 400);
 });
 
 test("accepts multiple web and Android origins from CLIENT_ORIGIN", async () => {
