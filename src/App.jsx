@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import {
   CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
-  filterTransactionsByPeriod, getAccountBalances, getTodayAddis, parseSms, parseSmsBatch, transactionFingerprint,
+  filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getTodayAddis, parseSmsBatch, splitSmsText, transactionFingerprint,
 } from "./data/finance.js";
 import { financeApi } from "./lib/api.js";
 import AuthDialog from "./components/AuthDialog.jsx";
@@ -77,7 +77,7 @@ function readStoredTransactions(userId) {
     const saved = window.localStorage.getItem(key);
     if (!saved) return userId ? [] : DEMO_TRANSACTIONS;
     const parsed = JSON.parse(saved);
-    return Array.isArray(parsed) ? parsed : (userId ? [] : DEMO_TRANSACTIONS);
+    return Array.isArray(parsed) ? parsed.map((item) => item.original ? { ...item, account: getOwnedAccountNumber(item) } : item) : (userId ? [] : DEMO_TRANSACTIONS);
   } catch {
     return userId ? [] : DEMO_TRANSACTIONS;
   }
@@ -154,6 +154,13 @@ function MineApp() {
   );
   const [smsOnboardingError, setSmsOnboardingError] = useState("");
   const [smsOnboardingBusy, setSmsOnboardingBusy] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const closeOnEscape = (event) => { if (event.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
 
   useEffect(() => {
     saveLocalPreference("mine.theme", darkMode ? "dark" : "light");
@@ -308,7 +315,8 @@ function MineApp() {
 
   const importMessages = (messages) => {
     const rules = readCategoryRules(authUser?.id);
-    const parsed = parseSmsBatch(messages).map((item) => ({
+    const separatedMessages = messages.flatMap((message) => typeof message === "string" ? splitSmsText(message) : [message]);
+    const parsed = parseSmsBatch(separatedMessages).map((item) => ({
       ...item,
       category: rules[categoryRuleKey(item)] || item.category,
     }));
@@ -475,7 +483,7 @@ function MineApp() {
       const contents = await file.text();
       const messages = file.name.toLowerCase().endsWith(".csv")
         ? readSmsCsv(contents)
-        : contents.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        : splitSmsText(contents);
       importMessages(messages);
     } catch {
       notify("The file could not be read. Try a plain-text or CSV export.");
@@ -502,7 +510,7 @@ function MineApp() {
 
   const filteredTransactions = transactions.filter((item) => {
     const term = search.trim().toLowerCase();
-    const matchesSearch = !term || [item.person, item.sender, item.receiver, item.phone, item.reference, item.provider, item.description]
+    const matchesSearch = !term || [item.person, item.sender, item.receiver, item.phone, item.reference, item.provider, item.description, item.receiptUrl]
       .filter(Boolean).some((value) => value.toLowerCase().includes(term));
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
@@ -545,10 +553,11 @@ function MineApp() {
           <div className="sidebar-footer"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><div><strong>{authUser?.email || "Mine"}</strong><small>{authUser?.role === "owner" ? t("Owner") : authUser ? t("Personal account") : t("Local demo")}</small></div>{authUser ? <button className="signout-button" onClick={signOut}>{t("Sign out")}</button> : <MoreHorizontal size={19} />}</div>
         </div>
       </aside>
+      {menuOpen && <button className="sidebar-backdrop" aria-label={t("Close navigation menu")} onClick={() => setMenuOpen(false)} />}
 
       <main className="main-area">
         <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setMenuOpen(true)} aria-label={t("Open menu")}><Menu size={20} /></button>
+          <button className="icon-button mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label={t(menuOpen ? "Close navigation menu" : "Open menu")} aria-expanded={menuOpen}><Menu size={20} /></button>
           <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser ? t("Personal account") : t("Local demo")}</small></span></div>
             <div className="breadcrumbs"><span>Mine</span><span className="crumb-slash">/</span><strong>{t(activePage)}</strong></div>
           <div className="top-actions">
@@ -922,7 +931,8 @@ function SettingsPage({ darkMode, setDarkMode, authUser, privacyBusy, onPrivacyC
 
 function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUser, onReport }) {
   const t = useTranslate();
-  const preview = useMemo(() => smsText.trim() ? parseSms(smsText.trim()) : null, [smsText]);
+  const previews = useMemo(() => parseSmsBatch(splitSmsText(smsText)), [smsText]);
+  const preview = previews[0] || null;
   const [reportOpen, setReportOpen] = useState(false);
   const [reportText, setReportText] = useState("");
   const [reportBusy, setReportBusy] = useState(false);
@@ -966,12 +976,12 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
     <div className="import-tabs"><button className="import-tab active"><FileText size={15} /> {t("Paste SMS")}</button><button className="import-tab" onClick={() => fileRef.current?.click()}><Download size={15} /> {t("Upload file")}</button></div>
     <label className="field-label" htmlFor="sms-message">{t("Bank or mobile money message")}</label><textarea id="sms-message" rows="5" value={smsText} onChange={(e) => setSmsText(e.target.value)} placeholder={t("Paste a transaction SMS here, for example:")} />
     {smsText.trim() && (preview?.amount
-      ? <div className="parse-preview parsed"><Check size={16} /><div><strong>{preview.provider} · {t(preview.type === "in" ? "Money in" : "Money out")}</strong><span>{money(preview.amount)}{preview.person ? ` · ${preview.person}` : ""}{preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}</span></div><strong>{money(preview.amount)}</strong></div>
+      ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${preview.provider} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description)}</strong><small>{item.provider} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
       : <div className="parse-preview"><CircleHelp size={16} /><div><strong>{t("Message not recognized yet")}</strong><span>{t("We couldn’t confidently identify a transaction amount and direction.")}</span></div></div>)}
     {smsText.trim() && !preview?.amount && <div className="parser-feedback"><button className="auth-mode-toggle" onClick={() => setReportOpen(!reportOpen)}>{t(reportOpen ? "Close parser feedback" : "Report a parsing problem")}</button>{reportOpen && (authUser ? <div className="report-form"><p>{t("Describe what failed without including the SMS text, account number, or PIN.")}</p><textarea value={reportText} onChange={(event) => setReportText(event.target.value)} maxLength={1000} placeholder={t("For example: Telebirr transfer-out messages are not detected.")} /><button className="button button-secondary" disabled={reportBusy || reportText.trim().length < 8} onClick={sendReport}>{reportBusy ? t("Sending…") : t("Send redacted feedback")}</button>{reportError && <p className="form-error" role="alert">{reportError}</p>}</div> : <p className="report-login-note">{t("Sign in to send parser feedback. The original SMS is never sent with a report.")}</p>)}</div>}
     <div className="import-hint"><LockKeyhole size={14} /><span>{Capacitor.isNativePlatform() ? t("Mine requests SMS access only after you tap scan. Matching bank messages are filtered and parsed on this device; SMS content is not uploaded.") : t("SMS permission isn’t available in a web browser. This import is processed locally and never uploaded.")}</span></div>
     {Capacitor.isNativePlatform() && <div className="android-scan"><button className="button button-secondary" disabled={scanBusy} onClick={scanInbox}>{scanBusy ? t("Scanning messages…") : t("Scan inbox on this Android device")}</button>{scanError && <p className="form-error" role="alert">{scanError}</p>}</div>}
-    <div className="modal-actions"><button className="button button-secondary" onClick={() => fileRef.current?.click()}><CloudUpload size={16} /> {t("Choose .txt or .csv file")}</button><button className="button button-primary" disabled={!preview?.amount} onClick={() => onImport([smsText.trim()])}>{t("Import message")} <ArrowRight size={15} /></button></div>
+    <div className="modal-actions"><button className="button button-secondary" onClick={() => fileRef.current?.click()}><CloudUpload size={16} /> {t("Choose .txt or .csv file")}</button><button className="button button-primary" disabled={!preview?.amount} onClick={() => onImport(splitSmsText(smsText))}>{t(previews.length > 1 ? "Import transactions" : "Import message")} <ArrowRight size={15} /></button></div>
   </section></div>;
 }
 
@@ -979,23 +989,31 @@ function TransactionDialog({ item, onClose, onCategory }) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   const rows = [
+    [t("Transaction name"), t(item.description) || t(item.type === "in" ? "Money received" : "Money sent")],
     [t("Transaction type"), t(item.type === "in" ? "Money in" : "Money out")],
     [t("Provider"), item.provider],
     [t("Person"), item.person || t("Not identified")],
     [t("Phone number"), item.phone || "—"],
     [t("Account / wallet"), item.account || "—"],
     [t("Reference"), item.reference || "—"],
+    [t("Receipt link"), item.receiptUrl ? t("Receipt available") : t("Not included in message")],
     [t("Date and time"), item.date ? `${prettyDate(item.date, language)}${item.time ? ` · ${item.time} EAT` : ""}` : t("Not provided")],
     [t("Transaction fee"), item.fee ? money(item.fee) : "—"],
     [t("Balance after transaction"), item.balance != null ? money(item.balance) : t("Not provided")],
   ];
-  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title"><div className="modal-heading"><div><span className={`transaction-modal-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span><div><h2 id="transaction-title">{item.person || t(item.description) || t("Transaction")}</h2><p>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div><div className={`detail-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</div><div className="detail-grid">{rows.map(([label, value]) => <div className="detail-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}<div className="detail-row category-edit"><span>{t("Category")}</span><select value={item.category || "Other"} onChange={(e) => onCategory(item.id, e.target.value)}>{CATEGORIES.map((category) => <option key={category}>{t(category)}</option>)}</select></div></div>{item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}</section></div>;
+  const flowFrom = item.type === "in" ? (item.person || item.sender || t("Sender not identified")) : t("Mine wallet");
+  const flowTo = item.type === "in" ? t("Mine wallet") : (item.person || item.receiver || t("Recipient not identified"));
+  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title"><div className="modal-heading"><div><span className={`transaction-modal-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span><div><h2 id="transaction-title">{item.person || t(item.description) || t("Transaction")}</h2><p>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div><div className={`detail-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</div><div className="detail-flow"><span>{flowFrom}</span><ArrowRight size={16} /><strong>{flowTo}</strong></div><div className="detail-provider-line">{item.provider}{item.account ? ` · ${item.account}` : ""}</div><div className="detail-grid">{rows.map(([label, value]) => <div className="detail-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}<div className="detail-row category-edit"><span>{t("Category")}</span><select value={item.category || "Other"} onChange={(e) => onCategory(item.id, e.target.value)}>{CATEGORIES.map((category) => <option key={category}>{t(category)}</option>)}</select></div></div>{item.receiptUrl && <a className="receipt-link" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={16} /> {t("Open transaction receipt")} <ArrowRight size={15} /></a>}{item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}</section></div>;
 }
 
 function TransactionRows({ items, onSelect }) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
-  return <div className="transaction-rows">{items.map((item) => <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{item.person || t(item.description) || item.provider}</strong><small>{item.provider} · {prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small></span><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong></button>)}</div>;
+  return <div className="transaction-rows">{items.map((item) => {
+    const party = item.person || (item.type === "in" ? item.sender : item.receiver) || t("Name not identified");
+    const flow = item.type === "in" ? `${party} → ${t("Mine wallet")}` : `${t("Mine wallet")} → ${party}`;
+    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(item.description) || t("Transaction")} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{flow}{item.account ? ` · ${item.account}` : ""}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
+  })}</div>;
 }
 
 function TransactionTable({ items, onSelect }) {

@@ -364,6 +364,51 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
   .accounts-heading h2 { font-size:14px; }
 }
 
+/* Clear transaction cards and a dismissible phone drawer. */
+.transaction-row { align-items:flex-start; gap:11px; padding:13px 10px; border:1px solid var(--line); border-radius:13px; background:var(--panel); transition:border-color .16s ease,transform .16s ease,box-shadow .16s ease; }
+.transaction-row + .transaction-row { margin-top:9px; }
+.transaction-row:hover { transform:translateY(-1px); border-color:color-mix(in srgb,var(--green) 42%,var(--line)); box-shadow:0 7px 20px #17251b10; }
+.transaction-row:focus-visible { outline:3px solid color-mix(in srgb,var(--green) 65%,transparent); outline-offset:2px; }
+.transaction-info { gap:5px; }
+.transaction-info strong { font-size:13px; font-weight:680; }
+.transaction-info small { display:flex; align-items:center; gap:4px; overflow-wrap:anywhere; font-size:10px; line-height:1.4; white-space:normal; }
+.transaction-info .transaction-description { color:var(--ink); font-weight:560; }
+.transaction-flow-label { color:var(--muted); }
+.transaction-receipt-label { color:#258958!important; font-weight:650; }
+.transaction-row-end { display:flex; flex:0 0 auto; align-items:flex-end; flex-direction:column; gap:6px; }
+.transaction-row-end>small { color:var(--muted); font-size:9px; white-space:nowrap; }
+.transaction-row-end>svg { margin-top:3px; }
+.detail-flow { display:flex; align-items:center; gap:10px; overflow:hidden; margin:0 0 5px; padding:12px; border:1px solid var(--line); border-radius:12px; color:var(--muted); background:var(--canvas); font-size:12px; }
+.detail-flow>span,.detail-flow>strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.detail-flow>strong { color:var(--ink); font-weight:680; }
+.detail-flow>svg { flex:0 0 auto; color:var(--green); }
+.detail-provider-line { margin:0 0 12px; padding:0 12px; color:var(--muted); font-size:10px; }
+.receipt-link { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; margin-top:14px; padding:9px 12px; border:1px solid color-mix(in srgb,var(--green) 28%,var(--line)); border-radius:11px; color:var(--green); background:color-mix(in srgb,var(--green) 9%,var(--panel)); font-size:12px; font-weight:680; text-decoration:none; }
+.receipt-link:hover { background:color-mix(in srgb,var(--green) 16%,var(--panel)); }
+.import-detected-list { display:grid; gap:6px; max-height:230px; overflow:auto; margin-top:8px; padding:8px; border:1px solid var(--line); border-radius:11px; background:var(--canvas); }
+.import-detected-row { display:flex; min-width:0; align-items:center; gap:9px; padding:8px; border-radius:8px; background:var(--panel); }
+.import-detected-row>span { display:flex; min-width:0; flex:1; flex-direction:column; gap:3px; }
+.import-detected-row strong { overflow:hidden; color:var(--ink); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.import-detected-row small { overflow:hidden; color:var(--muted); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.import-detected-row>b { flex:0 0 auto; font-size:10px; white-space:nowrap; }
+.import-detected-row>svg { flex:0 0 auto; color:var(--green); }
+.import-detected-list>p { margin:3px; color:var(--muted); font-size:10px; text-align:center; }
+.sidebar-backdrop { display:none; }
+@media (max-width:760px) {
+  .sidebar { z-index:41; visibility:hidden; transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility .24s ease; }
+  .sidebar.sidebar-open { visibility:visible; }
+  .sidebar-backdrop { position:fixed; z-index:40; inset:0; display:block; width:100%; height:100%; border:0; background:rgb(7 13 10 / 52%); backdrop-filter:blur(2px); animation:drawer-fade-in .18s ease both; }
+  .transaction-row { gap:9px; padding:13px 11px; border-radius:15px; }
+  .transaction-icon { width:34px; height:34px; }
+  .transaction-info strong { font-size:13px; }
+  .transaction-info small { font-size:10px; }
+  .transaction-row-end .transaction-amount { font-size:13px; }
+}
+@keyframes drawer-fade-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) {
+  .sidebar,.sidebar-backdrop,.transaction-row { transition:none; animation:none; }
+}
+
 .mobile-brand-row,.mobile-tab-bar,.mobile-overview { display:none; }
 
 @media (max-width:760px) {
