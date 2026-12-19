@@ -473,3 +473,32 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
   .mobile-tab-bar { right:8px; left:8px; }
   .mobile-tab span { font-size:8px; }
 }
+
+/* Personal finance surfaces: restrained color, clear totals, and compact transaction cards. */
+@media (max-width:760px) {
+  .mobile-wallet-summary { position:relative; isolation:isolate; overflow:hidden; border-color:color-mix(in srgb,var(--green) 28%,var(--line)); background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--green) 17%,transparent),transparent 48%),var(--panel); }
+  .mobile-wallet-summary::after { position:absolute; z-index:-1; top:-50px; right:-48px; width:150px; height:150px; border:1px solid color-mix(in srgb,var(--green) 20%,transparent); border-radius:50%; box-shadow:0 0 0 18px color-mix(in srgb,var(--green) 5%,transparent),0 0 0 38px color-mix(in srgb,var(--green) 3%,transparent); content:""; pointer-events:none; }
+  .mobile-wallet-heading,.mobile-wallet-list,.mobile-wallet-empty { position:relative; z-index:1; }
+  .mobile-wallet-heading>div>strong { color:var(--green); font-variant-numeric:tabular-nums; }
+  .mobile-wallet-list { gap:4px; }
+  .mobile-wallet-row { padding:2px 0; }
+  .mobile-period-card { background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 94%,var(--green)),var(--panel) 48%); }
+  .mobile-period-tabs button.active { color:#fff; background:#25774f; box-shadow:0 4px 12px color-mix(in srgb,#25774f 25%,transparent); }
+  .dark .mobile-period-tabs button.active { color:#fff; background:#25774f; }
+  .mobile-period-net>strong { font-variant-numeric:tabular-nums; }
+  .mobile-period-flow strong,.transaction-row-end strong { font-variant-numeric:tabular-nums; }
+  .mobile-insight-card { transition:transform .16s ease,border-color .16s ease; }
+  .mobile-insight-card:active { transform:scale(.985); }
+  .mobile-tab-bar { border-color:color-mix(in srgb,var(--green) 16%,var(--line)); }
+  .mobile-tab.active { color:#125d3b; background:color-mix(in srgb,var(--green) 21%,var(--panel)); }
+  .dark .mobile-tab.active { color:#c9f1d6; background:#294735; }
+  .transaction-row { border-color:color-mix(in srgb,var(--line) 82%,transparent); box-shadow:0 4px 15px #12231708; }
+  .transaction-row-end .transaction-amount:not(.positive-text) { color:#c85e5e; }
+  .dark .transaction-row-end .transaction-amount:not(.positive-text) { color:#f09a96; }
+  .detail-modal { border-color:color-mix(in srgb,var(--green) 16%,var(--line)); }
+  .detail-amount { font-variant-numeric:tabular-nums; }
+  .detail-row strong { font-variant-numeric:tabular-nums; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mobile-insight-card { transition:none; }
+}
