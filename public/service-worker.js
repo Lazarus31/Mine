@@ -1,4 +1,4 @@
-const CACHE_NAME = "mine-shell-v1";
+const CACHE_NAME = "mine-shell-v2";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/mine-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -48,12 +48,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const cached = await caches.match(request);
-        if (cached) return cached;
-        const response = await fetch(request);
-        if (response.ok) {
-          await (await caches.open(CACHE_NAME)).put(request, response.clone());
+        try {
+          const response = await fetch(request);
+          if (response.ok) {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(request, response.clone()).catch(() => {});
+          }
+          return response;
+        } catch (error) {
+          if (cached) return cached;
+          throw error;
         }
-        return response;
       })(),
     );
   }
