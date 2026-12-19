@@ -99,7 +99,8 @@ function findReference(message) {
 }
 
 function findReceiptUrl(message) {
-  const candidate = message.match(/https:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;!?]+$/, "");
+  const normalized = message.replace(/https\\:\/\//gi, "https://");
+  const candidate = normalized.match(/https:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;!?]+$/, "");
   if (!candidate) return "";
   try {
     const url = new URL(candidate);
@@ -109,6 +110,46 @@ function findReceiptUrl(message) {
   }
 }
 
+function findTransferAccounts(message) {
+  const match = message.match(/\bfrom\s+account\s+([\d*Xx-]{4,})\s+to\s+account\s+([\d*Xx-]{4,})/i);
+  return match ? { source: match[1], destination: match[2] } : { source: "", destination: "" };
+}
+
+function findTransferRecipient(message) {
+  return findField(message, [
+    /\bto\s+account\s+[\d*Xx-]{4,}\s*\(([^)\r\n]{2,80})\)/i,
+  ]);
+}
+
+function findTransactionFees(message) {
+  const labels = /(?:service\s+charge|transaction\s+fee|\bfee\b|\bvat(?:\s*\([^)]*\))?|\bdisaster\s+recovery(?:\s*\([^)]*\))?|\bcharge\b)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/gi;
+  let total = 0;
+  let match;
+  while ((match = labels.exec(message))) total += amountValue(match[1]);
+  return Number(total.toFixed(2));
+}
+
+function findFeeBreakdown(message, total) {
+  const amountAfter = (pattern) => {
+    const match = message.match(pattern);
+    return match ? amountValue(match[1]) : 0;
+  };
+  const serviceCharge = amountAfter(/\bservice\s+charge\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
+  const vat = amountAfter(/\bvat(?:\s*\([^)]*\))?\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
+  const disasterRecovery = amountAfter(/\bdisaster\s+recovery(?:\s*\([^)]*\))?\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
+  return {
+    serviceCharge,
+    vat,
+    disasterRecovery,
+    other: Number(Math.max(0, total - serviceCharge - vat - disasterRecovery).toFixed(2)),
+  };
+}
+
+function findTotalAmount(message) {
+  const match = message.match(/\btotal(?:\s+amount)?\s*(?:of|is|:)?\s*(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)/i);
+  return match ? amountValue(match[1]) : null;
+}
+
 function findOwnedAccount(message) {
   return findField(message, [
     /\b(?:your|my)\s+(?:(?:e-money|mobile money|bank)\s+)?(?:account|wallet)\s*(?:(?:no\.?|number|ending)\s*)?(?:is\s*)?[:#-]?\s*([Xx*]*\d{3,})/i,
@@ -116,7 +157,7 @@ function findOwnedAccount(message) {
 }
 
 export function getOwnedAccountNumber(item) {
-  if (item?.original) return findOwnedAccount(item.original);
+  if (item?.original) return findTransferAccounts(item.original).source || findOwnedAccount(item.original);
   return item?.account || "";
 }
 
@@ -190,7 +231,7 @@ function timeFromTimestamp(timestamp) {
 
 export function parseSms(input) {
   const sms = typeof input === "string" ? { body: input } : input || {};
-  const message = String(sms.body || sms.text || "").trim();
+  const message = String(sms.body || sms.text || "").replace(/\\\*/g, "*").trim();
   if (!message) return null;
   const amount = findAmounts(message);
   const inbound = /\b(received|credited|deposit(?:ed)?|refund(?:ed)?)\b|ገቢ|ተቀበለ/i.test(message);
@@ -199,6 +240,7 @@ export function parseSms(input) {
   if (!amount || !type) return null;
 
   const isOwnTransfer = /\b(own account|between my accounts|my other account|self transfer)\b/i.test(message);
+  const transferAccounts = findTransferAccounts(message);
   const sender = findField(message, [
     /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
     /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
@@ -207,16 +249,19 @@ export function parseSms(input) {
     /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
     /\bbeneficiary\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
+  const transferRecipient = findTransferRecipient(message);
   const reference = findReference(message);
   const balanceMatch = message.match(/(?:balance|bal)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i)
     || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
-  const feeMatch = message.match(/(?:fee|charge)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+  const fee = findTransactionFees(message);
+  const feeBreakdown = findFeeBreakdown(message, fee);
   const phone = message.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?[\d*Xx]){8}\b/)?.[0].replace(/[\s-]/g, "") || "";
   const time = message.match(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)?\b/i)?.[0] || "";
-  const account = getOwnedAccountNumber({ original: message });
+  const account = transferAccounts.source || getOwnedAccountNumber({ original: message });
   const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
-  const description = message.match(/\b(data package|internet bundle|airtime|recharge|top.?up|ATM withdrawal|POS purchase|card payment|salary deposit|money transfer|transfer received|transfer sent)\b/i)?.[0] || "";
-  const person = (type === "in" ? sender : receiver) || sender || receiver;
+  const description = message.match(/\b(data package|internet bundle|airtime|recharge|top.?up|ATM withdrawal|POS purchase|card payment|salary deposit|money transfer|transfer received|transfer sent)\b/i)?.[0]
+    || (/\btransfer(?:red)?\b/i.test(message) ? "Bank transfer" : "");
+  const person = (type === "in" ? sender : transferRecipient || receiver) || sender || transferRecipient || receiver;
   const provider = providerFrom(message, sms.senderId || sms.address);
   const timestamp = sms.timestamp || sms.date;
 
@@ -231,14 +276,18 @@ export function parseSms(input) {
     phone,
     provider,
     account: maskAccountNumber(account),
+    sourceAccount: maskAccountNumber(transferAccounts.source || (type === "out" ? account : "")),
+    destinationAccount: maskAccountNumber(transferAccounts.destination || (type === "in" ? account : "")),
     accountHolder,
     reference,
     receiptUrl: findReceiptUrl(message),
+    totalAmount: findTotalAmount(message),
     date: findDate(message) || dateFromTimestamp(timestamp),
     time: time || timeFromTimestamp(timestamp),
     description: description || (type === "in" ? "Money received" : "Money sent"),
     balance: balanceMatch ? amountValue(balanceMatch[1]) : null,
-    fee: feeMatch ? amountValue(feeMatch[1]) : 0,
+    fee,
+    feeBreakdown,
     category: categorize(message, isOwnTransfer),
     isOwnTransfer,
     original: message,
@@ -248,6 +297,13 @@ export function parseSms(input) {
 
 export function parseSmsBatch(messages) {
   return messages.map(parseSms).filter(Boolean);
+}
+
+export function cashFlowAmount(item) {
+  const amount = Number(item?.amount) || 0;
+  if (item?.type !== "out" || item?.totalAmount == null) return amount;
+  const reportedTotal = Number(item.totalAmount);
+  return Number.isFinite(reportedTotal) && reportedTotal >= amount ? reportedTotal : amount;
 }
 
 export function transactionFingerprint(item) {

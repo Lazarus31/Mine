@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import {
   CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
-  filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getTodayAddis, parseSmsBatch, splitSmsText, transactionFingerprint,
+  cashFlowAmount, filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getTodayAddis, parseSmsBatch, splitSmsText, transactionFingerprint,
 } from "./data/finance.js";
 import { financeApi } from "./lib/api.js";
 import AuthDialog from "./components/AuthDialog.jsx";
@@ -245,8 +245,8 @@ function MineApp() {
   const realTransactions = transactions.filter((item) => !item.demo);
   const relevantTransactions = transactions.filter((item) => !item.isOwnTransfer);
   const metrics = {
-    income: relevantTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + item.amount, 0),
-    expense: relevantTransactions.filter((item) => item.type === "out").reduce((sum, item) => sum + item.amount, 0),
+    income: relevantTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0),
+    expense: relevantTransactions.filter((item) => item.type === "out").reduce((sum, item) => sum + cashFlowAmount(item), 0),
     fees: transactions.reduce((sum, item) => sum + (item.fee || 0), 0),
     count: transactions.length,
     balances: getAccountBalances(transactions),
@@ -638,18 +638,19 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   const t = useTranslate();
   const [mobileRange, setMobileRange] = useState("This week");
   const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, mobileRange);
-  const mobileIncome = mobilePeriodTransactions.filter((item) => item.type === "in" && !item.isOwnTransfer).reduce((sum, item) => sum + item.amount, 0);
-  const mobileExpense = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => sum + item.amount, 0);
+  const mobileIncome = mobilePeriodTransactions.filter((item) => item.type === "in" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
+  const mobileExpense = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const mobileCategories = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
     result[item.category || "Other"] = (result[item.category || "Other"] || 0) + item.amount;
     return result;
   }, {});
-  const mobileTopCategory = Object.entries(mobileCategories).sort((a, b) => b[1] - a[1])[0];
+  const [topIdentifiedCategory] = Object.entries(mobileCategories).filter(([name]) => name !== "Other").sort((a, b) => b[1] - a[1]);
+  const mobileTopCategory = topIdentifiedCategory && topIdentifiedCategory[1] > (mobileCategories.Other || 0) ? topIdentifiedCategory : null;
   const mobileRangeLabel = t(mobileRange === "Today" ? "Day" : mobileRange === "This week" ? "Week" : mobileRange === "This month" ? "Month" : mobileRange === "This quarter" ? "Quarter" : "Year");
   const periodTransactions = filterTransactionsByPeriod(transactions, dateRange);
   const periodFinancialTransactions = periodTransactions.filter((item) => !item.isOwnTransfer);
-  const income = periodFinancialTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + item.amount, 0);
-  const expense = periodFinancialTransactions.filter((item) => item.type === "out").reduce((sum, item) => sum + item.amount, 0);
+  const income = periodFinancialTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0);
+  const expense = periodFinancialTransactions.filter((item) => item.type === "out").reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const max = Math.max(income, expense, 1);
   const recent = transactions.slice(0, 5);
   const categories = periodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
@@ -778,7 +779,7 @@ function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onS
     if (!item.date) return result;
     const date = item.date.slice(0, 10);
     if (!result[date]) result[date] = { income: 0, expense: 0, count: 0 };
-    if (!item.isOwnTransfer) result[date][item.type === "in" ? "income" : "expense"] += item.amount;
+    if (!item.isOwnTransfer) result[date][item.type === "in" ? "income" : "expense"] += cashFlowAmount(item);
     result[date].count += 1;
     return result;
   }, {}), [items]);
@@ -806,7 +807,7 @@ function AnalyticsPage({ items, dateRange, setDateRange }) {
   const now = new Date(`${getTodayAddis()}T12:00:00+03:00`);
   const filtered = filterTransactionsByPeriod(items, dateRange);
   const totals = filtered.filter((item) => !item.isOwnTransfer).reduce((sum, item) => {
-    sum[item.type] += item.amount;
+    sum[item.type] += cashFlowAmount(item);
     return sum;
   }, { in: 0, out: 0 });
   const days = Array.from({ length: 7 }, (_, index) => {
@@ -814,7 +815,7 @@ function AnalyticsPage({ items, dateRange, setDateRange }) {
     const label = date.toLocaleDateString(language === "am" ? "am-ET-u-ca-gregory" : "en-ET", { weekday: "short" });
     const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const dayItems = items.filter((item) => item.date?.slice(0, 10) === dateKey && !item.isOwnTransfer);
-    return { label, income: dayItems.filter((item) => item.type === "in").reduce((sum, item) => sum + item.amount, 0), expense: dayItems.filter((item) => item.type === "out").reduce((sum, item) => sum + item.amount, 0) };
+    return { label, income: dayItems.filter((item) => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0), expense: dayItems.filter((item) => item.type === "out").reduce((sum, item) => sum + cashFlowAmount(item), 0) };
   });
   const max = Math.max(...days.flatMap((day) => [day.income, day.expense]), 1);
   const fees = filtered.reduce((sum, item) => sum + (item.fee || 0), 0);
@@ -824,7 +825,7 @@ function AnalyticsPage({ items, dateRange, setDateRange }) {
     <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={`${filtered.length} transactions`} icon={CreditCard} tone="blue" /></section>
     <div className="analytics-grid"><section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div><div className="column-chart">{days.map((day) => <div className="chart-column-group" key={day.label}><div className="chart-columns"><div className="chart-column income-column" style={{ height: `${Math.max(day.income / max * 100, day.income ? 8 : 2)}%` }} title={`${t("Income")} ${money(day.income)}`} /><div className="chart-column expense-column" style={{ height: `${Math.max(day.expense / max * 100, day.expense ? 8 : 2)}%` }} title={`${t("Expenses")} ${money(day.expense)}`} /></div><span>{day.label}</span></div>)}</div></section>
       <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Spending categories")}</h2><p>{t(dateRange)}</p></div></div>{Object.keys(categories).length ? Object.entries(categories).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, value]) => <div className="analytic-category" key={name}><div><span>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: `${value / Math.max(totals.out, 1) * 100}%` }} /></div></div>) : <EmptyState title="No spending data" detail="Expenses will be categorized here." />}</section></div>
-    <div className="insight-card"><span className="insight-icon"><CircleHelp size={18} /></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Moving money between your own accounts won’t be counted as income or spending.")}</p></div></div>
+    <div className="insight-card"><span className="insight-icon"><CircleHelp size={18} /></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Moving money between your own accounts won’t be counted as income or spending.")} {t("Categories come from SMS details; unclear transactions stay in Other. Cash flow uses a total only when the bank message states one.")}</p></div></div>
   </>;
 }
 
@@ -994,11 +995,17 @@ function TransactionDialog({ item, onClose, onCategory }) {
     [t("Provider"), item.provider],
     [t("Person"), item.person || t("Not identified")],
     [t("Phone number"), item.phone || "—"],
-    [t("Account / wallet"), item.account || "—"],
+    [t("From account"), item.sourceAccount || item.account || "—"],
+    [t("To account"), item.destinationAccount || "—"],
     [t("Reference"), item.reference || "—"],
     [t("Receipt link"), item.receiptUrl ? t("Receipt available") : t("Not included in message")],
     [t("Date and time"), item.date ? `${prettyDate(item.date, language)}${item.time ? ` · ${item.time} EAT` : ""}` : t("Not provided")],
     [t("Transaction fee"), item.fee ? money(item.fee) : "—"],
+    ...(item.feeBreakdown?.serviceCharge ? [[t("Service charge"), money(item.feeBreakdown.serviceCharge)]] : []),
+    ...(item.feeBreakdown?.vat ? [[t("VAT"), money(item.feeBreakdown.vat)]] : []),
+    ...(item.feeBreakdown?.disasterRecovery ? [[t("Disaster recovery"), money(item.feeBreakdown.disasterRecovery)]] : []),
+    ...(item.feeBreakdown?.other ? [[t("Other fees"), money(item.feeBreakdown.other)]] : []),
+    ...(item.type === "out" && (item.totalAmount != null || item.fee) ? [[t("Total debit"), money(item.totalAmount ?? (item.amount + item.fee))]] : []),
     [t("Balance after transaction"), item.balance != null ? money(item.balance) : t("Not provided")],
   ];
   const flowFrom = item.type === "in" ? (item.person || item.sender || t("Sender not identified")) : t("Mine wallet");
@@ -1012,7 +1019,10 @@ function TransactionRows({ items, onSelect }) {
   return <div className="transaction-rows">{items.map((item) => {
     const party = item.person || (item.type === "in" ? item.sender : item.receiver) || t("Name not identified");
     const flow = item.type === "in" ? `${party} → ${t("Mine wallet")}` : `${t("Mine wallet")} → ${party}`;
-    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(item.description) || t("Transaction")} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{flow}{item.account ? ` · ${item.account}` : ""}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
+    const accountFlow = item.sourceAccount || item.destinationAccount
+      ? `${item.sourceAccount || "—"} → ${item.destinationAccount || "—"}`
+      : flow;
+    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(item.description) || t("Transaction")} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{accountFlow}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.totalAmount != null && item.totalAmount !== item.amount && <small>{t("Total debit")}: {money(item.totalAmount)}</small>}{item.fee > 0 && item.totalAmount == null && <small>{t("Fees")}: {money(item.fee)}</small>}{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
   })}</div>;
 }
 
