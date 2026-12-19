@@ -4,6 +4,7 @@ import {
   filterTransactionsByPeriod,
   formatDate,
   getPeriodBounds,
+  getAccountBalances,
   parseSms,
   transactionFingerprint,
 } from "./finance.js";
@@ -26,6 +27,33 @@ test("parses a CBE credit, reference, and verified balance", () => {
   assert.equal(transaction.reference, "CBE-12345");
   assert.equal(transaction.date, "2026-12-16");
   assert.equal(transaction.balance, 16530);
+});
+
+test("parses Telebirr messages with a masked sender number and transaction number", () => {
+  const message = `Dear Alazar
+You have received ETB 150.00 from Abenezer Habtamu(2519****7039)  on 17/12/2026 18:19:57. Your transaction number is DLH2P9HCDG. Your current E-Money Account balance is ETB 1,695.70.
+Thank you for using telebirr
+Ethio telecom`;
+  const transaction = parseSms({ body: message, senderId: "127", messageId: "sms-1" });
+
+  assert.equal(transaction.provider, "Telebirr");
+  assert.equal(transaction.type, "in");
+  assert.equal(transaction.amount, 150);
+  assert.equal(transaction.person, "Abenezer Habtamu");
+  assert.equal(transaction.phone, "2519****7039");
+  assert.equal(transaction.reference, "DLH2P9HCDG");
+  assert.equal(transaction.date, "2026-12-17");
+  assert.equal(transaction.time, "18:19:57");
+  assert.equal(transaction.balance, 1695.7);
+  assert.notEqual(transaction.category, "Rent and housing");
+
+  const duplicate = parseSms({ body: message, senderId: "127", messageId: "sms-2" });
+  assert.equal(transactionFingerprint(transaction), transactionFingerprint(duplicate));
+  assert.equal(transactionFingerprint({
+    ...transaction,
+    messageId: "sms-old",
+    reference: "",
+  }), transactionFingerprint(duplicate));
 });
 
 test("parses Telebirr transfers, Amharic names, spaced phone numbers, and fees", () => {
@@ -98,4 +126,27 @@ test("filters weekly and monthly dashboard records using Addis date boundaries",
     transactions[3],
   ]);
   assert.deepEqual(filterTransactionsByPeriod(transactions, "This month", "2026-12-17"), transactions);
+});
+
+test("supports day and quarter reporting periods", () => {
+  assert.deepEqual(getPeriodBounds("Today", "2026-12-17"), {
+    start: "2026-12-17",
+    end: "2026-12-17",
+  });
+  assert.deepEqual(getPeriodBounds("This quarter", "2026-12-17"), {
+    start: "2026-10-01",
+    end: "2026-12-17",
+  });
+});
+
+test("uses the latest time when an account has multiple balances on the same day", () => {
+  const transactions = [
+    { provider: "Telebirr", account: "**** 7788", balance: 2500, date: "2026-12-17", time: "16:30" },
+    { provider: "Telebirr", account: "**** 7788", balance: 1200, date: "2026-12-17", time: "09:15" },
+  ];
+
+  assert.deepEqual(getAccountBalances(transactions), {
+    accounts: [{ provider: "Telebirr", balance: 2500, date: "2026-12-17", account: "•••• 7788", accountHolder: "" }],
+    total: 2500,
+  });
 });

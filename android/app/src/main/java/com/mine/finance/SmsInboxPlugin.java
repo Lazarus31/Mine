@@ -70,7 +70,7 @@ public class SmsInboxPlugin extends Plugin {
             while (cursor.moveToNext()) {
                 String address = cursor.getString(addressColumn);
                 String body = cursor.getString(bodyColumn);
-                if (!isSupportedSender(address) || !isTransactionMessage(body)) continue;
+                if ((!isSupportedSender(address) && !isKnownProviderMessage(body)) || !isTransactionMessage(body)) continue;
                 JSObject sms = new JSObject();
                 sms.put("messageId", cursor.getString(idColumn));
                 sms.put("senderId", address);
@@ -95,7 +95,20 @@ public class SmsInboxPlugin extends Plugin {
         String searchable = normalized.toLowerCase(Locale.ROOT);
         return searchable.contains("telebirr")
             || searchable.contains("commercial bank of ethiopia")
+            || searchable.contains("abyssinia")
+            || searchable.contains("dashen");
+    }
+
+    private boolean isKnownProviderMessage(String body) {
+        if (body == null) return false;
+        String searchable = body.toLowerCase(Locale.ROOT);
+        return searchable.contains("telebirr")
+            || searchable.contains("ethio telecom")
+            || searchable.contains("ethiotelecom")
+            || searchable.contains("commercial bank of ethiopia")
+            || searchable.matches("(?s).*\\bcbe\\b.*")
             || searchable.contains("bank of abyssinia")
+            || searchable.matches("(?s).*\\bboa\\b.*")
             || searchable.contains("dashen");
     }
 

@@ -92,6 +92,12 @@ function findField(message, patterns) {
   return "";
 }
 
+function findReference(message) {
+  return findField(message, [
+    /\b(?:reference|ref(?:erence)?\.?|transaction\s*(?:id|no\.?|number)|trx(?:\s*id)?)\s*(?:(?:is|no\.?|number)\s*)?[:#-]?\s*([A-Z0-9-]{4,})/i,
+  ]);
+}
+
 function findDate(message) {
   const iso = message.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
   if (iso) return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
@@ -111,7 +117,7 @@ function categorize(message, isOwnTransfer) {
     ["Food and groceries", /restaurant|cafe|coffee|grocery|market|food|bakery|ቡና|ምግብ/i],
     ["Transportation", /taxi|ride|transport|fuel|petrol|bus|parking/i],
     ["Education", /school|tuition|university|education|college/i],
-    ["Rent and housing", /rent|rental|housing|landlord/i],
+    ["Rent and housing", /\brent\b|\brental\b|housing|landlord/i],
     ["Utilities", /electric|water bill|telecom|utility/i],
     ["Entertainment", /movie|cinema|music|streaming|game/i],
     ["Healthcare", /pharmacy|hospital|clinic|medical|health/i],
@@ -157,20 +163,18 @@ export function parseSms(input) {
 
   const isOwnTransfer = /\b(own account|between my accounts|my other account|self transfer)\b/i.test(message);
   const sender = findField(message, [
-    /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
-    /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
+    /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
+    /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
   const receiver = findField(message, [
     /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
     /\bbeneficiary\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
-  const reference = findField(message, [
-    /\b(?:reference|ref(?:erence)?\.?|transaction\s*(?:id|no|number)|trx(?:\s*id)?)\s*[:#-]?\s*([A-Z0-9-]{4,})/i,
-  ]);
+  const reference = findReference(message);
   const balanceMatch = message.match(/(?:balance|bal)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i)
     || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
   const feeMatch = message.match(/(?:fee|charge)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i);
-  const phone = message.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?\d){8}\b/)?.[0].replace(/[\s-]/g, "") || "";
+  const phone = message.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?[\d*Xx]){8}\b/)?.[0].replace(/[\s-]/g, "") || "";
   const time = message.match(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)?\b/i)?.[0] || "";
   const account = findField(message, [/\b(?:account|wallet)\s*(?:no\.?|number|ending)?\s*[:#-]?\s*([Xx*]*\d{3,})/i]);
   const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
@@ -209,10 +213,11 @@ export function parseSmsBatch(messages) {
 }
 
 export function transactionFingerprint(item) {
-  const content = item.messageId
+  const reference = item.reference || findReference(item.original || "");
+  const content = reference
+    ? `${item.provider}|${reference.toLowerCase()}`
+    : item.messageId
     ? `${item.provider}|sms:${item.messageId}`
-    : item.reference
-    ? `${item.provider}|${item.reference.toLowerCase()}`
     : `${item.provider}|${item.amount}|${item.type}|${item.person || ""}|${item.date || ""}|${(item.original || "").toLowerCase().replace(/\s+/g, " ").trim()}`;
   return content;
 }
@@ -221,9 +226,13 @@ export function getPeriodBounds(period, today = getTodayAddis()) {
   const [year, month, day] = today.split("-").map(Number);
   const end = new Date(Date.UTC(year, month - 1, day));
   let start;
-  if (period === "This week") {
+  if (period === "Today") {
+    start = new Date(end);
+  } else if (period === "This week") {
     start = new Date(end);
     start.setUTCDate(start.getUTCDate() - 6);
+  } else if (period === "This quarter") {
+    start = new Date(Date.UTC(year, Math.floor((month - 1) / 3) * 3, 1));
   } else if (period === "This year") {
     start = new Date(Date.UTC(year, 0, 1));
   } else {
@@ -238,6 +247,19 @@ export function filterTransactionsByPeriod(transactions, period, today = getToda
   return transactions.filter((item) => item.date && item.date.slice(0, 10) >= start && item.date.slice(0, 10) <= end);
 }
 
+function timeInMinutes(value) {
+  const match = String(value || "").match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?\b/i);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (minute > 59 || hour > 23) return null;
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (match[3].toUpperCase() === "PM" ? 12 : 0);
+  }
+  return hour * 60 + minute;
+}
+
 export function getAccountBalances(transactions) {
   const latest = new Map();
   transactions.forEach((item) => {
@@ -245,7 +267,13 @@ export function getAccountBalances(transactions) {
     const account = maskAccountNumber(item.account);
     const key = `${item.provider}|${account || "unidentified"}`;
     const previous = latest.get(key);
-    if (!previous || (item.date || "") >= (previous.date || "")) latest.set(key, item);
+    const currentDate = item.date || "";
+    const previousDate = previous?.date || "";
+    const currentTime = timeInMinutes(item.time);
+    const previousTime = timeInMinutes(previous?.time);
+    if (!previous || currentDate > previousDate || (
+      currentDate === previousDate && currentTime != null && (previousTime == null || currentTime > previousTime)
+    )) latest.set(key, item);
   });
   const accounts = [...latest.values()].map((item) => ({
     provider: item.provider,
