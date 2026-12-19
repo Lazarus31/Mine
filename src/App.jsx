@@ -24,6 +24,14 @@ const navigation = [
   { label: "Your finances", items: [{ name: "People", icon: Users }, { name: "Calendar", icon: CalendarDays }, { name: "Analytics", icon: BarChart3 }, { name: "All accounts", icon: Wallet }] },
 ];
 
+const mobileNavigation = [
+  { name: "Dashboard", label: "Home", icon: LayoutDashboard },
+  { name: "Transactions", label: "Transactions", icon: ArrowLeftRight },
+  { name: "People", label: "People", icon: Users },
+  { name: "Calendar", label: "Calendar", icon: CalendarDays },
+  { name: "All accounts", label: "Wallets", icon: Wallet },
+];
+
 const money = (value) => formatBirr(value);
 const prettyDate = (value, language = "en") => formatDate(value, language === "am" ? "am-ET-u-ca-gregory" : "en-ET");
 const titleMap = {
@@ -43,6 +51,23 @@ function storageScope(userId) {
 
 function scopedStorageKey(base, userId) {
   return userId ? `mine:${storageScope(userId)}:${base}` : base;
+}
+
+function readLocalPreference(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalPreference(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function readStoredTransactions(userId) {
@@ -117,7 +142,7 @@ function MineApp() {
   const [selectedDay, setSelectedDay] = useState(getTodayAddis);
   const [dateRange, setDateRange] = useState("This month");
   const [darkMode, setDarkMode] = useState(() => {
-    const saved = window.localStorage.getItem("mine.theme");
+    const saved = readLocalPreference("mine.theme");
     return saved ? saved === "dark" : true;
   });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -125,13 +150,13 @@ function MineApp() {
   const [smsText, setSmsText] = useState("");
   const [smsOnboardingStep, setSmsOnboardingStep] = useState(1);
   const [smsOnboardingOpen, setSmsOnboardingOpen] = useState(() =>
-    Capacitor.isNativePlatform() && window.localStorage.getItem("mine.smsOnboarding") !== "done",
+    Capacitor.isNativePlatform() && readLocalPreference("mine.smsOnboarding") !== "done",
   );
   const [smsOnboardingError, setSmsOnboardingError] = useState("");
   const [smsOnboardingBusy, setSmsOnboardingBusy] = useState(false);
 
   useEffect(() => {
-    window.localStorage.setItem("mine.theme", darkMode ? "dark" : "light");
+    saveLocalPreference("mine.theme", darkMode ? "dark" : "light");
   }, [darkMode]);
   const [importOpen, setImportOpen] = useState(false);
   const [personSearch, setPersonSearch] = useState("");
@@ -319,7 +344,7 @@ function MineApp() {
   };
 
   const finishSmsOnboarding = (skipped = false) => {
-    window.localStorage.setItem("mine.smsOnboarding", "done");
+    saveLocalPreference("mine.smsOnboarding", "done");
     setSmsOnboardingOpen(false);
     setSmsOnboardingError("");
     if (skipped) notify("SMS import is available later from Import SMS.");
@@ -524,6 +549,7 @@ function MineApp() {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen(true)} aria-label={t("Open menu")}><Menu size={20} /></button>
+          <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser ? t("Personal account") : t("Local demo")}</small></span></div>
             <div className="breadcrumbs"><span>Mine</span><span className="crumb-slash">/</span><strong>{t(activePage)}</strong></div>
           <div className="top-actions">
             <label className="language-control"><span className="visually-hidden">{t("Language")}</span><select aria-label={t("Language")} value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en">English</option><option value="am">አማርኛ</option></select></label>
@@ -556,6 +582,14 @@ function MineApp() {
           {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { persist([]); notify("Transaction history deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); persistAccountDetails([]); notify("Demo data restored."); }} />}
         </div>
       </main>
+
+      <nav className="mobile-tab-bar" aria-label={t("Primary navigation")}>
+        {mobileNavigation.map(({ name, label, icon: Icon }) => (
+          <button key={name} className={`mobile-tab${activePage === name ? " active" : ""}`} aria-current={activePage === name ? "page" : undefined} onClick={() => setActivePage(name)}>
+            <Icon size={21} strokeWidth={1.8} /><span>{t(label)}</span>
+          </button>
+        ))}
+      </nav>
 
       {importOpen && <ImportDialog smsText={smsText} setSmsText={setSmsText} onClose={() => setImportOpen(false)} onImport={importMessages} fileRef={fileRef} authUser={authUser} onReport={submitParserReport} />}
       {authDialog && <AuthDialog initialMode={authMode} resetToken={resetToken} googleSignInEnabled={Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID) && !Capacitor.isNativePlatform()} onGoogleSignIn={completeGoogleAuth} onClose={closeAuthDialog} onSubmit={completeAuth} onModeChange={setAuthMode} />}
@@ -593,6 +627,16 @@ function MineApp() {
 
 function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect }) {
   const t = useTranslate();
+  const [mobileRange, setMobileRange] = useState("This week");
+  const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, mobileRange);
+  const mobileIncome = mobilePeriodTransactions.filter((item) => item.type === "in" && !item.isOwnTransfer).reduce((sum, item) => sum + item.amount, 0);
+  const mobileExpense = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => sum + item.amount, 0);
+  const mobileCategories = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
+    result[item.category || "Other"] = (result[item.category || "Other"] || 0) + item.amount;
+    return result;
+  }, {});
+  const mobileTopCategory = Object.entries(mobileCategories).sort((a, b) => b[1] - a[1])[0];
+  const mobileRangeLabel = t(mobileRange === "Today" ? "Day" : mobileRange === "This week" ? "Week" : mobileRange === "This month" ? "Month" : mobileRange === "This quarter" ? "Quarter" : "Year");
   const periodTransactions = filterTransactionsByPeriod(transactions, dateRange);
   const periodFinancialTransactions = periodTransactions.filter((item) => !item.isOwnTransfer);
   const income = periodFinancialTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + item.amount, 0);
@@ -605,6 +649,23 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   }, {});
   const topCategories = Object.entries(categories).sort((a, b) => b[1] - a[1]).slice(0, 4);
   return <>
+    <section className="mobile-overview" aria-label={t("Financial overview")}>
+      <article className="mobile-wallet-summary">
+        <div className="mobile-wallet-heading"><div><span>{t("Net worth")}</span><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div><button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16} /></button></div>
+        {balances.accounts.length ? <div className="mobile-wallet-list">{balances.accounts.slice(0, 3).map((account) => <div className="mobile-wallet-row" key={`${account.provider}-${account.account || "account"}`}><span className="mobile-wallet-dot" /><span className="mobile-wallet-name">{t(account.provider)} <small>{account.account || t("No account number")}</small></span><strong>{money(account.balance)}</strong></div>)}</div> : <p className="mobile-wallet-empty">{t("Import a balance SMS to see your wallets here.")}</p>}
+      </article>
+
+      <article className="mobile-period-card">
+        <div className="mobile-section-heading"><h2>{t("Current periods")}</h2><span>{mobilePeriodTransactions.length} {t("transactions")}</span></div>
+        <div className="mobile-period-tabs" role="tablist" aria-label={t("Reporting period")}>
+          {["Today", "This week", "This month", "This quarter", "This year"].map((period) => <button key={period} role="tab" aria-selected={mobileRange === period} className={mobileRange === period ? "active" : ""} onClick={() => setMobileRange(period)}>{t(period === "Today" ? "Day" : period === "This week" ? "Week" : period === "This month" ? "Month" : period === "This quarter" ? "Quarter" : "Year")}</button>)}
+        </div>
+        <div className="mobile-period-net"><span>{t("Net")}</span><strong className={mobileIncome - mobileExpense >= 0 ? "positive-text" : "negative-text"}>{money(mobileIncome - mobileExpense)}</strong></div>
+        <div className="mobile-period-flow"><div><span><ArrowDownLeft size={17} /> {t("Money in")}</span><strong>{money(mobileIncome)}</strong></div><div><span><ArrowUpRight size={17} /> {t("Money out")}</span><strong>{money(mobileExpense)}</strong></div></div>
+      </article>
+
+      {mobileTopCategory && <button className="mobile-insight-card" onClick={() => onNavigate("Analytics")}><span className="mobile-insight-icon"><BarChart3 size={19} /></span><span><small>{t("Top spending category")} · {mobileRangeLabel}</small><strong>{t(mobileTopCategory[0])}</strong><em>{money(mobileTopCategory[1])} · {Math.round(mobileTopCategory[1] / Math.max(mobileExpense, 1) * 100)}% {t("of spending")}</em></span><ChevronRight size={18} /></button>}
+    </section>
     <section className="metric-grid">
       <MetricCard label="Net worth" value={balances.accounts.length ? money(balances.total) : t("Not available")} trend={balances.accounts.length ? "Latest SMS-confirmed balances" : "Import a balance SMS"} icon={Wallet} tone="green" />
       <MetricCard label="Money in" value={money(income)} trend={dateRange} icon={ArrowDownLeft} tone="green" />
