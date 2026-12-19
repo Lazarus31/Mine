@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
+const { Pool } = require("pg");
 const cors = require("cors");
 const nodemailer = require("nodemailer");
 const { OAuth2Client } = require("google-auth-library");
@@ -111,6 +112,7 @@ function cleanReportDetail(value) {
 
 function createFinanceServer(options = {}) {
   const app = express();
+  if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
   const ownerEmail = String(options.ownerEmail ?? process.env.OWNER_EMAIL ?? "").trim().toLowerCase();
   const ownerPassword = options.ownerPassword ?? process.env.OWNER_PASSWORD ?? "";
   const googleClientId = String(options.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? "").trim();
@@ -129,18 +131,27 @@ function createFinanceServer(options = {}) {
       : ["http://localhost:5173", "http://127.0.0.1:5173"]
   );
   const secureCookie = options.secureCookie ?? process.env.NODE_ENV === "production";
-
-  fs.mkdirSync(path.dirname(dataFile), { recursive: true });
-  let state;
-  if (fs.existsSync(dataFile)) {
-    state = JSON.parse(fs.readFileSync(dataFile, "utf8"));
-  } else {
-    state = { users: [], reports: [], errors: [] };
-  }
-  state.users ||= [];
-  state.reports ||= [];
-  state.errors ||= [];
-  state.users.forEach((user) => {
+  const pool = options.pool || (process.env.DATABASE_URL ? new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.DATABASE_SSL === "disable" ? false : (process.env.DATABASE_SSL === "require" ? { rejectUnauthorized: true } : undefined),
+    max: Number(process.env.DB_POOL_MAX || 5),
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+  }) : null);
+  if (process.env.NODE_ENV === "production" && !pool) throw new Error("DATABASE_URL is required in production.");
+  let state = { users: [], reports: [], errors: [], sessions: [] };
+  const sessions = new Map();
+  const loginAttempts = new Map();
+  const emailTokenAttempts = new Map();
+  let writeQueue = Promise.resolve();
+  let mustPersistInitialState = false;
+  function normalizeState(value) {
+    value ||= {};
+    value.users ||= [];
+    value.reports ||= [];
+    value.errors ||= [];
+    value.sessions ||= [];
+    value.users.forEach((user) => {
     if (user.role === "owner") user.emailVerified = true;
     else user.emailVerified = user.emailVerified === true;
     user.shareUsage = user.shareUsage === true;
@@ -149,8 +160,25 @@ function createFinanceServer(options = {}) {
     user.usage.imports = Number.isInteger(user.usage.imports) ? user.usage.imports : 0;
     user.usage.pageViews ||= {};
     user.accountSummaries = Array.isArray(user.accountSummaries) ? user.accountSummaries : [];
-  });
-  if (ownerEmail && ownerPassword) {
+    });
+    return value;
+  }
+  const ready = (async () => {
+    if (pool) {
+      await pool.query("CREATE TABLE IF NOT EXISTS mine_app_state (id smallint PRIMARY KEY CHECK (id = 1), payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())");
+      const result = await pool.query("SELECT payload FROM mine_app_state WHERE id = 1");
+      if (result.rowCount) state = normalizeState(result.rows[0].payload);
+      else {
+        mustPersistInitialState = true;
+        if (fs.existsSync(dataFile)) state = normalizeState(JSON.parse(fs.readFileSync(dataFile, "utf8")));
+      }
+    } else {
+      fs.mkdirSync(path.dirname(dataFile), { recursive: true });
+      if (fs.existsSync(dataFile)) state = normalizeState(JSON.parse(fs.readFileSync(dataFile, "utf8")));
+    }
+    state = normalizeState(state);
+    state.sessions.forEach((session) => sessions.set(session.tokenHash, session));
+    if (ownerEmail && ownerPassword) {
     let owner = state.users.find((user) => user.email === ownerEmail);
     if (!owner) {
       owner = {
@@ -172,14 +200,21 @@ function createFinanceServer(options = {}) {
       usage: owner.usage || { imports: 0, pageViews: {} },
       accountSummaries: owner.accountSummaries || [],
     });
-    writeState();
-  }
-
-  const sessions = new Map();
-  const loginAttempts = new Map();
-  const emailTokenAttempts = new Map();
+    await writeState();
+    } else if (mustPersistInitialState) {
+      await writeState();
+    }
+  })();
 
   function writeState() {
+    if (pool) {
+      const payload = JSON.stringify(state);
+      writeQueue = writeQueue.catch(() => {}).then(() => pool.query(
+        "INSERT INTO mine_app_state (id, payload, updated_at) VALUES (1, $1::jsonb, now()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()",
+        [payload],
+      ));
+      return writeQueue;
+    }
     const temporaryFile = `${dataFile}.${process.pid}.tmp`;
     fs.writeFileSync(temporaryFile, JSON.stringify(state, null, 2), { mode: 0o600 });
     fs.renameSync(temporaryFile, dataFile);
@@ -187,15 +222,18 @@ function createFinanceServer(options = {}) {
 
   function findSessionUser(request) {
     const token = readCookie(request, SESSION_COOKIE);
-    const session = sessions.get(token);
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const session = sessions.get(tokenHash);
     if (!session) return null;
     if (session.expiresAt <= Date.now()) {
-      sessions.delete(token);
+      sessions.delete(tokenHash);
+      state.sessions = state.sessions.filter((item) => item.tokenHash !== tokenHash);
       return null;
     }
     const user = state.users.find((item) => item.id === session.userId && item.active);
     if (!user) {
-      sessions.delete(token);
+      sessions.delete(tokenHash);
+      state.sessions = state.sessions.filter((item) => item.tokenHash !== tokenHash);
       return null;
     }
     return user;
@@ -216,12 +254,17 @@ function createFinanceServer(options = {}) {
 
   function setSessionCookie(response, token) {
     const secure = secureCookie ? "; Secure" : "";
-    response.setHeader("Set-Cookie", `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_DURATION_MS / 1000}${secure}`);
+    const sameSite = secureCookie ? "None" : "Strict";
+    response.setHeader("Set-Cookie", `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=${sameSite}; Path=/; Max-Age=${SESSION_DURATION_MS / 1000}${secure}`);
   }
 
-  function startSession(user, response) {
+  async function startSession(user, response) {
     const token = crypto.randomBytes(32).toString("hex");
-    sessions.set(token, { userId: user.id, expiresAt: Date.now() + SESSION_DURATION_MS });
+    const session = { tokenHash: crypto.createHash("sha256").update(token).digest("hex"), userId: user.id, expiresAt: Date.now() + SESSION_DURATION_MS };
+    sessions.set(session.tokenHash, session);
+    state.sessions = state.sessions.filter((item) => item.expiresAt > Date.now());
+    state.sessions.push(session);
+    await writeState();
     setSessionCookie(response, token);
   }
 
@@ -259,7 +302,17 @@ function createFinanceServer(options = {}) {
       return callback(new Error("Origin is not allowed."));
     },
   }));
+  app.use((_request, response, next) => {
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("X-Frame-Options", "DENY");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    if (process.env.NODE_ENV === "production") response.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    next();
+  });
   app.use(express.json({ limit: "12kb" }));
+  app.use(async (_request, _response, next) => {
+    try { await ready; next(); } catch (error) { next(error); }
+  });
   app.use("/api", (request, response, next) => {
     const changesState = ["POST", "PATCH", "PUT", "DELETE"].includes(request.method);
     const origin = request.get("origin");
@@ -269,7 +322,7 @@ function createFinanceServer(options = {}) {
     next();
   });
 
-  app.get("/api/health", (_request, response) => response.json({ status: "ok", service: "mine-finance-api" }));
+  app.get("/api/health", async (_request, response) => response.json({ status: "ok", service: "mine-finance-api" }));
 
   app.post("/api/auth/signup", async (request, response) => {
     if (!emailSender) return response.status(503).json({ error: "Email delivery is not configured. Configure SMTP before creating accounts." });
@@ -303,18 +356,18 @@ function createFinanceServer(options = {}) {
     user.emailVerificationTokenHash = hashToken(token);
     user.emailVerificationExpiresAt = Date.now() + EMAIL_VERIFY_DURATION_MS;
     state.users.push(user);
-    writeState();
+    await writeState();
     try {
       await sendAccountEmail(user, "verify", token);
     } catch (error) {
       state.users = state.users.filter((item) => item.id !== user.id);
-      writeState();
+      await writeState();
       throw error;
     }
     response.status(201).json({ verificationRequired: true, email: user.email });
   });
 
-  app.post("/api/auth/login", (request, response) => {
+  app.post("/api/auth/login", async (request, response) => {
     const email = String(request.body?.email || "").trim().toLowerCase();
     const password = String(request.body?.password || "");
     const key = `${request.ip}|${email}`;
@@ -334,7 +387,7 @@ function createFinanceServer(options = {}) {
       return response.status(403).json({ error: "Verify your email before signing in. Check your inbox or request a new verification link." });
     }
     loginAttempts.delete(key);
-    startSession(user, response);
+    await startSession(user, response);
     response.json({ user: publicUser(user) });
   });
 
@@ -385,8 +438,8 @@ function createFinanceServer(options = {}) {
     user.emailVerified = true;
     delete user.emailVerificationTokenHash;
     delete user.emailVerificationExpiresAt;
-    writeState();
-    startSession(user, response);
+    await writeState();
+    await startSession(user, response);
     response.json({ user: publicUser(user) });
   });
 
@@ -398,13 +451,13 @@ function createFinanceServer(options = {}) {
       const token = crypto.randomBytes(32).toString("hex");
       user.emailVerificationTokenHash = hashToken(token);
       user.emailVerificationExpiresAt = Date.now() + EMAIL_VERIFY_DURATION_MS;
-      writeState();
+      await writeState();
       await sendAccountEmail(user, "verify", token);
     }
     response.status(202).json({ message: "If the account needs verification, a link will be sent to that email." });
   });
 
-  app.post("/api/auth/verify-email", (request, response) => {
+  app.post("/api/auth/verify-email", async (request, response) => {
     const token = String(request.body?.token || "");
     const hashedToken = hashToken(token);
     const user = state.users.find((item) => item.emailVerificationTokenHash === hashedToken
@@ -413,8 +466,8 @@ function createFinanceServer(options = {}) {
     user.emailVerified = true;
     delete user.emailVerificationTokenHash;
     delete user.emailVerificationExpiresAt;
-    writeState();
-    startSession(user, response);
+    await writeState();
+    await startSession(user, response);
     response.json({ user: publicUser(user) });
   });
 
@@ -426,13 +479,13 @@ function createFinanceServer(options = {}) {
       const token = crypto.randomBytes(32).toString("hex");
       user.passwordResetTokenHash = hashToken(token);
       user.passwordResetExpiresAt = Date.now() + PASSWORD_RESET_DURATION_MS;
-      writeState();
+      await writeState();
       await sendAccountEmail(user, "reset", token);
     }
     response.status(202).json({ message: "If an active account exists for that email, a password-reset link will be sent." });
   });
 
-  app.post("/api/auth/password-reset/confirm", (request, response) => {
+  app.post("/api/auth/password-reset/confirm", async (request, response) => {
     const token = String(request.body?.token || "");
     const password = String(request.body?.password || "");
     if (password.length < 12 || password.length > 256) {
@@ -452,23 +505,30 @@ function createFinanceServer(options = {}) {
     for (const [sessionToken, session] of sessions.entries()) {
       if (session.userId === user.id) sessions.delete(sessionToken);
     }
-    writeState();
+    state.sessions = state.sessions.filter((session) => session.userId !== user.id);
+    await writeState();
     response.json({ message: "Password reset. You can now sign in with your new password." });
   });
 
-  app.post("/api/auth/logout", (request, response) => {
+  app.post("/api/auth/logout", async (request, response) => {
     const token = readCookie(request, SESSION_COOKIE);
-    if (token) sessions.delete(token);
-    response.setHeader("Set-Cookie", `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureCookie ? "; Secure" : ""}`);
+    if (token) {
+      const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+      sessions.delete(tokenHash);
+      state.sessions = state.sessions.filter((session) => session.tokenHash !== tokenHash);
+      await writeState();
+    }
+    const sameSite = secureCookie ? "None" : "Strict";
+    response.setHeader("Set-Cookie", `${SESSION_COOKIE}=; HttpOnly; SameSite=${sameSite}; Path=/; Max-Age=0${secureCookie ? "; Secure" : ""}`);
     response.status(204).end();
   });
 
-  app.get("/api/auth/session", (request, response) => {
+  app.get("/api/auth/session", async (request, response) => {
     const user = findSessionUser(request);
     response.json({ user: user ? publicUser(user) : null });
   });
 
-  app.patch("/api/account/privacy", requireUser, (request, response) => {
+  app.patch("/api/account/privacy", requireUser, async (request, response) => {
     const { shareUsage, shareAccountSummaries } = request.body || {};
     if (typeof shareUsage !== "boolean" || typeof shareAccountSummaries !== "boolean") {
       return response.status(400).json({ error: "Both sharing preferences must be selected." });
@@ -480,22 +540,22 @@ function createFinanceServer(options = {}) {
       request.user.lastActiveAt = null;
     }
     if (!shareAccountSummaries) request.user.accountSummaries = [];
-    writeState();
+    await writeState();
     response.json({ user: publicUser(request.user) });
   });
 
-  app.put("/api/account/summaries", requireUser, (request, response) => {
+  app.put("/api/account/summaries", requireUser, async (request, response) => {
     if (!request.user.shareAccountSummaries) {
       return response.status(403).json({ error: "Enable account-summary sharing in Settings first." });
     }
     const summaries = sanitizeAccountSummaries(request.body?.accounts);
     if (!summaries) return response.status(400).json({ error: "Account summaries are invalid or exceed the 50-account limit." });
     request.user.accountSummaries = summaries;
-    writeState();
+    await writeState();
     response.status(204).end();
   });
 
-  app.post("/api/usage", requireUser, (request, response) => {
+  app.post("/api/usage", requireUser, async (request, response) => {
     if (!request.user.shareUsage) {
       return response.status(403).json({ error: "Enable usage sharing in Settings first." });
     }
@@ -515,11 +575,11 @@ function createFinanceServer(options = {}) {
       return response.status(400).json({ error: "Usage event is not supported." });
     }
     request.user.lastActiveAt = new Date().toISOString();
-    writeState();
+    await writeState();
     response.status(204).end();
   });
 
-  app.post("/api/reports", requireUser, (request, response) => {
+  app.post("/api/reports", requireUser, async (request, response) => {
     const description = cleanReportDetail(String(request.body?.description || ""));
     const provider = String(request.body?.provider || "Unknown provider").trim().slice(0, 80);
     if (description.length < 8) return response.status(400).json({ error: "Describe the issue in at least 8 characters." });
@@ -533,11 +593,11 @@ function createFinanceServer(options = {}) {
       createdAt: new Date().toISOString(),
     };
     state.reports.unshift(report);
-    writeState();
+    await writeState();
     response.status(201).json({ id: report.id, status: report.status });
   });
 
-  app.get("/api/admin/overview", requireOwner, (_request, response) => {
+  app.get("/api/admin/overview", requireOwner, async (_request, response) => {
     const users = state.users.filter((user) => user.role !== "owner");
     response.json({
       users: users.length,
@@ -556,21 +616,22 @@ function createFinanceServer(options = {}) {
     });
   });
 
-  app.patch("/api/admin/users/:id", requireOwner, (request, response) => {
+  app.patch("/api/admin/users/:id", requireOwner, async (request, response) => {
     const user = state.users.find((item) => item.id === request.params.id);
     if (!user || user.role === "owner") return response.status(404).json({ error: "User not found." });
     if (typeof request.body?.active !== "boolean") return response.status(400).json({ error: "An active boolean is required." });
     user.active = request.body.active;
-    writeState();
     if (!user.active) {
       for (const [token, session] of sessions.entries()) {
         if (session.userId === user.id) sessions.delete(token);
       }
+      state.sessions = state.sessions.filter((session) => session.userId !== user.id);
     }
+    await writeState();
     response.json({ user: publicUser(user) });
   });
 
-  app.delete("/api/admin/users/:id", requireOwner, (request, response) => {
+  app.delete("/api/admin/users/:id", requireOwner, async (request, response) => {
     const index = state.users.findIndex((item) => item.id === request.params.id);
     if (index < 0 || state.users[index].role === "owner") return response.status(404).json({ error: "User not found." });
     const [user] = state.users.splice(index, 1);
@@ -578,22 +639,23 @@ function createFinanceServer(options = {}) {
     for (const [token, session] of sessions.entries()) {
       if (session.userId === user.id) sessions.delete(token);
     }
-    writeState();
+    state.sessions = state.sessions.filter((session) => session.userId !== user.id);
+    await writeState();
     response.status(204).end();
   });
 
-  app.patch("/api/admin/reports/:id", requireOwner, (request, response) => {
+  app.patch("/api/admin/reports/:id", requireOwner, async (request, response) => {
     const report = state.reports.find((item) => item.id === request.params.id);
     if (!report) return response.status(404).json({ error: "Report not found." });
     if (!["open", "resolved"].includes(request.body?.status)) {
       return response.status(400).json({ error: "Status must be open or resolved." });
     }
     report.status = request.body.status;
-    writeState();
+    await writeState();
     response.json({ id: report.id, status: report.status });
   });
 
-  app.use((error, request, response, _next) => {
+  app.use(async (error, request, response, _next) => {
     const entry = {
       id: crypto.randomUUID(),
       path: String(request.path || "").slice(0, 120),
@@ -603,25 +665,28 @@ function createFinanceServer(options = {}) {
     state.errors.push(entry);
     state.errors = state.errors.slice(-100);
     try {
-      writeState();
+      await writeState();
     } catch {
       console.error("Mine API could not persist error metadata.");
     }
     response.status(500).json({ error: "The server could not complete this request." });
   });
 
+  app.locals.ready = ready;
+  app.locals.pool = pool;
   return app;
 }
 
 if (require.main === module) {
   const app = createFinanceServer();
-  const port = Number(process.env.MINE_API_PORT || 1081);
-  app.listen(port, () => {
-    console.log(`Mine finance API listening on http://localhost:${port}`);
-    if (!process.env.OWNER_EMAIL || !process.env.OWNER_PASSWORD) {
-      console.warn("Owner access is disabled until OWNER_EMAIL and OWNER_PASSWORD are configured.");
-    }
-  });
+  const port = Number(process.env.PORT || process.env.MINE_API_PORT || 1081);
+  app.locals.ready.then(() => app.listen(port, "0.0.0.0", () => {
+      console.log(`Mine finance API listening on port ${port}`);
+      if (!process.env.OWNER_EMAIL || !process.env.OWNER_PASSWORD) {
+        console.warn("Owner access is disabled until OWNER_EMAIL and OWNER_PASSWORD are configured.");
+      }
+    }))
+    .catch((error) => { console.error("Mine finance API failed to initialize.", error); process.exitCode = 1; });
 }
 
 module.exports = { createFinanceServer };
