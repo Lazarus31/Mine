@@ -199,6 +199,19 @@ export function getOwnedAccountNumber(item: { original?: string; account?: strin
   return item.account || "";
 }
 
+// Identify the wallet described by a transaction, using the account on the
+// owner's side of the message. A counterparty number is never ownership evidence.
+export function hasWalletEvidence(item: { original?: string; account?: string; type?: string; provider?: string }) {
+  if (!item.original || !item.provider || item.provider === "Other provider" || !PROVIDERS.includes(item.provider)) return false;
+  const explicit = findOwnedAccount(item.original);
+  const transfer = findTransferAccounts(item.original);
+  const owned = explicit || (item.type === "in" ? transfer.destination : item.type === "out" ? transfer.source : "");
+  const account = maskAccountNumber(getOwnedAccountNumber(item));
+  if (owned) return Boolean(account && account === maskAccountNumber(owned));
+  // Some mobile-money messages report only the current balance.
+  return !account && /\byour\s+(?:current\s+)?(?:(?:e-money|mobile money)\s+)?(?:(?:wallet|account)\s+)?balance\b/i.test(item.original);
+}
+
 export function splitSmsText(value: string) {
   const text = String(value || "").trim();
   if (!text) return [];

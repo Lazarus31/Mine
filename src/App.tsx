@@ -940,7 +940,7 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
       <div><p>{t("Total balances")}</p><h2>{money(balances.total)}</h2></div>
       <button className="icon-button wallet-visibility" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
     </section>
-    <div className="accounts-heading"><div><h2>{t("Wallets")}</h2><p>{t("Only wallets you confirm are included in your total.")}</p></div></div>
+    <div className="accounts-heading"><div><h2>{t("Wallets")}</h2><p>{t("Wallets are identified from your transaction messages. Review unclear accounts.")}</p></div></div>
     <section className="wallet-grid">{balances.accounts.map(account => {
       const detail = savedAccounts.find(item => walletKey(item.provider, item.accountNumber) === walletKey(account.provider, account.account));
       return <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>

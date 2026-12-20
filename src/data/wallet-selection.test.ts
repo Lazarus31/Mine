@@ -25,10 +25,40 @@ test("unconfirmed CBE accounts do not affect totals and excluded accounts stay e
   assert.equal(selected.confirmed.length, 1);
   assert.equal(selected.excluded.length, 1);
   assert.equal(selected.pending.length, 0);
+  const excludedOnly = selectWallets(items, { [walletKey(provider, "•••• 7261")]: false });
+  assert.equal(excludedOnly.total, 10983.44);
 });
 
 test("confirming a wallet preserves its latest balance", () => {
   const item = credit("7988", 100);
   const selection = selectWallets([item], { [walletKey(item.provider, item.account)]: true });
   assert.equal(selection.total, 100);
+});
+
+test("identifies a single owner's wallet from either transfer direction", () => {
+  const incoming = credit("4567", 900);
+  const outgoing = parseSms("You have transferred ETB 100 from account 1********4567 to account 1********1234 (Recipient). Your current balance is ETB 800. Thanks for Banking with CBE.");
+  assert.ok(outgoing);
+  const selection = selectWallets([incoming, outgoing], {});
+  assert.equal(selection.confirmed.length, 1);
+  assert.equal(selection.confirmed[0].account, "•••• 4567");
+  assert.equal(selection.pending.length, 0);
+});
+
+test("does not infer ownership from a counterparty or a record without message evidence", () => {
+  const item = parseSms("You have received ETB 100 from account 1********1234 (Sender). Your current balance is ETB 900. Thanks for Banking with CBE.");
+  assert.ok(item);
+  const legacy = { ...item, account: "•••• 1234", original: "" };
+  const selection = selectWallets([legacy], {});
+  assert.equal(selection.total, 0);
+  assert.equal(selection.pending.length, 1);
+});
+
+test("identifies a mobile wallet balance without treating the recipient phone as the wallet", () => {
+  const item = parseSms("You have transferred ETB 200 to Genet Girma (2519****6210). Your current E-Money Account balance is ETB 1281.70. Thank you for using telebirr.");
+  assert.ok(item);
+  const selection = selectWallets([item], {});
+  assert.equal(selection.confirmed.length, 1);
+  assert.equal(selection.confirmed[0].account, "");
+  assert.equal(selection.total, 1281.70);
 });
