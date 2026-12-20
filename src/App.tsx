@@ -1,5 +1,5 @@
-import type { DashboardProps, MetricProps, TransactionsProps, PeopleProps, CalendarProps, AnalyticsProps, WalletProps, SettingsProps, ImportProps, TransactionDialogProps, TransactionListProps, EmptyProps, SmsMessage } from "./ui-types.ts";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { DashboardProps, MetricProps, TransactionsProps, PeopleProps, CalendarProps, AnalyticsProps, WalletProps, SettingsProps, ImportProps, TransactionListProps, EmptyProps, SmsMessage } from "./ui-types.ts";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Transaction, AccountDetails, MineUser, PersonGroup, AuthMode, AuthCredentials } from "./models.ts";
 import { errorMessage } from "./lib/errors.ts";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -11,12 +11,13 @@ import {
   Settings, Shield, ShieldCheck, Sun, Users, Wallet, X,
 } from "lucide-react";
 import {
-  CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
+  DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
   cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, splitSmsText, transactionFingerprint,
 } from "./data/finance.ts";
 import { selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
 import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.ts";
 import { financeApi } from "./lib/api.ts";
+import TransactionDialog from "./components/TransactionReceipt.tsx";
 import AuthDialog from "./components/AuthDialog.tsx";
 import OwnerConsole from "./components/OwnerConsole.tsx";
 import { LanguageContext, useTranslate } from "./i18n.ts";
@@ -203,6 +204,8 @@ function MineApp() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<Transaction | null>(null);
+  const closeSelected = useCallback(() => setSelected(null), []);
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [activePage]);
   const [month, setMonth] = useState(() => {
     const [year, monthNumber] = getTodayAddis().split("-").map(Number);
     return new Date(Date.UTC(year, monthNumber - 1, 15));
@@ -341,14 +344,16 @@ function MineApp() {
     catch { notify("Wallet preferences could not be saved."); }
   };
   const realTransactions = transactions.filter((item) => !item.demo);
-  const relevantTransactions = transactions.filter((item) => !item.isOwnTransfer);
-  const metrics = {
-    income: relevantTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0),
-    expense: relevantTransactions.filter((item) => item.type === "out").reduce((sum, item) => sum + cashFlowAmount(item), 0),
-    fees: transactions.reduce((sum, item) => sum + (item.fee || 0), 0),
-    count: transactions.length,
-    balances: { accounts: walletSelection.confirmed, total: walletSelection.total },
-  };
+  const metrics = useMemo(() => {
+    const relevantTransactions = transactions.filter(item => !item.isOwnTransfer);
+    return {
+      income: relevantTransactions.filter(item => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0),
+      expense: relevantTransactions.filter(item => item.type === "out").reduce((sum, item) => sum + cashFlowAmount(item), 0),
+      fees: transactions.reduce((sum, item) => sum + (item.fee || 0), 0),
+      count: transactions.length,
+      balances: { accounts: walletSelection.confirmed, total: walletSelection.total },
+    };
+  }, [transactions, walletSelection]);
   const sharedAccountSummaries = useMemo(() => walletSelection.confirmed.filter(() => transactions.some(t => !t.demo)).map(account => ({
     provider: account.provider, label: accountDetails.find(item => walletKey(item.provider, item.accountNumber) === walletKey(account.provider, account.account))?.accountName || account.provider + " account",
     lastFour: account.account.replace(/\D/g, ""), balance: account.balance, balanceDate: account.date || "",
@@ -582,13 +587,13 @@ function MineApp() {
     if (selected?.id === id) setSelected({ ...selected, category });
   };
 
-  const filteredTransactions = transactions.filter((item) => {
+  const filteredTransactions = useMemo(() => transactions.filter((item) => {
     const term = search.trim().toLowerCase();
     const matchesSearch = !term || [item.person, item.sender, item.receiver, item.phone, item.sourceAccount, item.destinationAccount, item.account, item.reference, item.provider, item.description, item.category]
       .filter((value): value is string => Boolean(value)).some((value) => value.toLowerCase().includes(term));
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
-  });
+  }), [transactions, search, filter]);
 
   if (authLoading) {
     return <div className="auth-loading-screen"><img src="/icons/mine-logo.png" alt="" /><strong>Mine</strong><span>Loading your workspace…</span></div>;
@@ -638,7 +643,7 @@ function MineApp() {
             <button className="icon-button mobile-settings" onClick={() => setActivePage("Settings")} aria-label={t("Settings")}><Settings size={20}/></button>
             <label className="language-control"><span className="visually-hidden">{t("Language")}</span><select aria-label={t("Language")} value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en">English</option><option value="am">አማርኛ</option></select></label>
             <div className="local-badge"><span /> {authUser?.offline ? t("Offline account") : authUser ? t("Email account") : t("Local demo")}</div>
-            <button className="icon-button" aria-label={t("Notifications")} onClick={() => notify("You're all caught up.")}><Bell size={18} /></button>
+            <button className="icon-button notification-button" aria-label={t("Notifications")} onClick={() => notify("You're all caught up.")}><Bell size={18} /></button>
             <button className="icon-button theme-toggle" aria-label={t("Toggle theme")} onClick={() => setDarkMode(!darkMode)}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
             <button className="auth-button" onClick={() => authUser ? signOut() : (setAuthMode("signup"), setAuthDialog(true))}>{authLoading ? "…" : authUser ? t("Sign out") : t("Create account")}</button>
           </div>
@@ -703,7 +708,7 @@ function MineApp() {
           </>}
         </section>
       </div>}
-      {selected && <TransactionDialog item={selected} onClose={() => setSelected(null)} onCategory={updateCategory} />}
+      {selected && <TransactionDialog item={selected} onClose={closeSelected} onCategory={updateCategory} />}
       {notice && <div className="toast"><Check size={17} />{t(notice)}<button onClick={() => setNotice("")} aria-label={t("Dismiss")}><X size={15} /></button></div>}
       <input ref={fileRef} type="file" accept=".txt,.csv,text/plain,text/csv" className="visually-hidden" onChange={(event) => importFile(event.target.files?.[0])} />
     </div>
@@ -800,6 +805,14 @@ function MetricCard({ label, value, trend, icon: Icon, tone }: MetricProps) {
 
 function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelect, onImport }: TransactionsProps) {
   const t = useTranslate();
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width:760px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width:760px)");
+    const update = () => setMobile(media.matches);
+    media.addEventListener("change", update);
+    update();
+    return () => media.removeEventListener("change", update);
+  }, []);
   const { language } = useContext(LanguageContext);
   const [provider, setProvider] = useState("All providers");
   const [sort, setSort] = useState({ field: "date", direction: "desc" });
@@ -817,7 +830,7 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
     else { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + step * (period === "Year" ? 12 : period === "Quarter" ? 3 : 1)); }
     setAnchor(d.toISOString().slice(0,10));
   };
-  const results = items.filter((item) => (
+  const results = useMemo(() => items.filter((item) => (
     (period === "All" || (item.date >= bounds.start && item.date <= bounds.end))
     && (provider === "All providers" || item.provider === provider)
     && (!dateFrom || (item.date || "") >= dateFrom)
@@ -829,23 +842,23 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
     const right = sort.field === "amount" ? b.amount : b.date || "";
     const comparison = left > right ? 1 : left < right ? -1 : 0;
     return sort.direction === "desc" ? -comparison : comparison;
-  });
+  }), [items, period, bounds.start, bounds.end, provider, dateFrom, dateTo, amountFrom, amountTo, sort]);
   const toggleSort = (field: "date" | "amount") => setSort((current) => ({ field, direction: current.field === field && current.direction === "desc" ? "asc" : "desc" }));
   return <section className="panel full-panel transaction-page">
     <div className="transaction-period-controls"><div className="period-tabs">{(["Week","Month","Quarter","Year","All"] as ViewPeriod[]).map(p => <button key={p} className={period === p ? "active" : ""} aria-pressed={period === p} onClick={() => setPeriod(p)}>{t(p)}</button>)}</div>{period !== "All" && <div className="period-move"><button onClick={() => movePeriod(-1)} aria-label={t("Previous period")}><ChevronLeft size={17}/></button><button onClick={() => movePeriod(1)} aria-label={t("Next period")}><ChevronRight size={17}/></button></div>}</div>
     {period !== "All" && <p className="transaction-period-label">{prettyDate(bounds.start, language)} – {prettyDate(bounds.end, language)}</p>}
     <div className="table-toolbar"><div className="search-field"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search name, phone or reference...")} aria-label={t("Search transactions")} />{search && <button onClick={() => setSearch("")} aria-label={t("Clear search")}><X size={15} /></button>}</div>
-      <div className="toolbar-filters"><select aria-label={t("Filter by transaction type")} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="All">{t("All")}</option><option value="Money in">{t("Money in")}</option><option value="Money out">{t("Money out")}</option></select><select aria-label={t("Filter by provider")} value={provider} onChange={(e) => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map((name) => <option key={name}>{name}</option>)}</select><button className="button button-secondary" onClick={() => setShowFilters(!showFilters)}><Filter size={15} /> {t("Filters")}</button><button className="button button-secondary" onClick={onImport}><CloudUpload size={16} /> {t("Import")}</button></div>
+      <div className={"toolbar-filters" + (showFilters ? " expanded" : "")}><select aria-label={t("Filter by transaction type")} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="All">{t("All")}</option><option value="Money in">{t("Money in")}</option><option value="Money out">{t("Money out")}</option></select><select aria-label={t("Filter by provider")} value={provider} onChange={(e) => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map((name) => <option key={name}>{name}</option>)}</select><button className="button button-secondary filter-toggle" aria-expanded={showFilters} aria-label={t("Filters")} onClick={() => setShowFilters(!showFilters)}><Filter size={15} /> {t("Filters")}</button><button className="button button-secondary" onClick={onImport}><CloudUpload size={16} /> {t("Import")}</button></div>
     </div>
     {showFilters && <div className="advanced-filters"><label>{t("From date")}<input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label><label>{t("To date")}<input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label><label>{t("Min amount")}<input type="number" min="0" value={amountFrom} onChange={(e) => setAmountFrom(e.target.value)} placeholder="0.00" /></label><label>{t("Max amount")}<input type="number" min="0" value={amountTo} onChange={(e) => setAmountTo(e.target.value)} placeholder={t("Any")} /></label></div>}
     <div className="table-summary"><span><strong>{results.length}</strong> {t("transactions")}</span><span className="table-sort"><Filter size={14} /> {t("Sort by")} <button onClick={() => toggleSort("date")}>{t("date")}</button><button onClick={() => toggleSort("amount")}>{t("amount")}</button></span></div>
-    {results.length ? <><div className="transaction-mobile-list"><TransactionRows items={results} onSelect={onSelect}/></div><div className="transaction-desktop-table"><TransactionTable items={results} onSelect={onSelect} /></div></> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
+    {results.length ? mobile ? <TransactionRows items={results} onSelect={onSelect}/> : <TransactionTable items={results} onSelect={onSelect}/> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
   </section>;
 }
 
 function PeoplePage({ items, query, setQuery, onSelect }: PeopleProps) {
   const t = useTranslate();
-  const people = useMemo(() => {
+  const allPeople = useMemo(() => {
     const map = new Map();
     items.forEach((item) => {
       const name = item.person || item.sender || item.receiver;
@@ -858,13 +871,16 @@ function PeoplePage({ items, query, setQuery, onSelect }: PeopleProps) {
       if (item.type === "in") person.received += item.amount;
       else person.sent += item.amount;
     });
-    return [...map.values()].filter((person) => person.name.toLowerCase().includes(query.toLowerCase()) || (person.phone || "").includes(query)).sort((a, b) => (b.received + b.sent) - (a.received + a.sent));
-  }, [items, query]);
+    return [...map.values()].sort((a, b) => (b.received + b.sent) - (a.received + a.sent));
+  }, [items]);
+  const people = useMemo(() => allPeople.filter(person => person.name.toLowerCase().includes(query.toLowerCase()) || (person.phone || "").includes(query)), [allPeople, query]);
+  const [visiblePeople, setVisiblePeople] = useState(40);
   const [person, setPerson] = useState<PersonGroup | null>(null);
   return <>
     <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} /><span className="visually-hidden">{t("Search people or phone numbers...")}</span></div><span className="muted-copy">{people.length} {t("people found")}</span></div>
-    {person ? <section className="panel person-detail"><button className="back-link" onClick={() => setPerson(null)}><ChevronLeft size={16} /> {t("All people")}</button><div className="person-profile"><div className="avatar person-avatar">{person.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><div><h2>{person.name}</h2><p>{person.phone || t("No phone number in messages")} · {person.items.length} {t("transactions")}</p></div></div><div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(person.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(person.sent)}</strong></div></div><TransactionRows items={person.items} onSelect={onSelect} /></section>
-      : people.length ? <section className="people-grid">{people.map((entry) => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}><div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16} /></div><h3>{entry.name}</h3><p>{entry.phone || `${entry.items.length} ${t("transactions")}`}</p><div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div></button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here." />}
+    {person ? <section className="panel person-detail"><button className="back-link" onClick={() => { setPerson(null); window.scrollTo(0, 0); }}><ChevronLeft size={16} /> {t("All people")}</button><div className="person-profile"><div className="avatar person-avatar">{person.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><div><h2>{person.name}</h2><p>{person.phone || t("No phone number in messages")} · {person.items.length} {t("transactions")}</p></div></div><div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(person.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(person.sent)}</strong></div></div><TransactionRows items={person.items} onSelect={onSelect} /></section>
+      : people.length ? <section className="people-grid">{people.slice(0, visiblePeople).map((entry) => <button className="panel person-card" key={entry.key} onClick={() => { setPerson(entry); window.scrollTo(0, 0); }}><div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16} /></div><h3>{entry.name}</h3><p>{entry.phone || `${entry.items.length} ${t("transactions")}`}</p><div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div></button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here." />}
+    {!person && people.length > visiblePeople && <button className="list-more" onClick={() => setVisiblePeople(n => n + 40)}>{t("Show more")}</button>}
   </>;
 }
 
@@ -966,12 +982,14 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
 
 function SettingsPage({ darkMode, setDarkMode, authUser, privacyBusy, onPrivacyChange, onClear, onReset }: SettingsProps) {
   const t = useTranslate();
+  const { language, setLanguage } = useContext(LanguageContext);
   const usageSharing = authUser?.shareUsage === true;
   const accountSharing = authUser?.shareAccountSummaries === true;
   return <div className="settings-layout">
     <section className="panel settings-panel">
       <div className="settings-section-head"><div className="settings-icon"><Sun size={18} /></div><div><h2>{t("Appearance")}</h2><p>{t("Make Mine feel like yours.")}</p></div></div>
       <div className="setting-row"><div><strong>{t("Dark mode")}</strong><span>{t("Use a darker color theme.")}</span></div><button role="switch" aria-label={t("Dark mode")} aria-checked={darkMode} className={`switch${darkMode ? " on" : ""}`} onClick={() => setDarkMode(!darkMode)}><span /></button></div>
+      <div className="setting-row"><div><strong>{t("Language")}</strong></div><select className="setting-language" aria-label={t("Language")} value={language} onChange={event => setLanguage(event.target.value)}><option value="en">English</option><option value="am">አማርኛ</option></select></div>
       <div className="setting-row"><div><strong>{t("Currency")}</strong><span>{t("Default currency for your transactions.")}</span></div><span className="setting-value">ETB · {t("Ethiopian Birr")}</span></div>
       <div className="setting-row"><div><strong>{t("Timezone")}</strong><span>{t("Used to display transaction dates and times.")}</span></div><span className="setting-value">Africa / Addis Ababa</span></div>
       <div className="setting-row"><div><strong>{t("Calendar")}</strong><span>{t("Calendar display preference.")}</span></div><span className="setting-value">{t("Gregorian")}</span></div>
@@ -1055,65 +1073,42 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
   </section></div>;
 }
 
-function TransactionDialog({ item, onClose, onCategory }: TransactionDialogProps) {
-  const { language } = useContext(LanguageContext);
-  const t = useTranslate();
-  const rows = [
-    [t("Transaction name"), t(item.description || "") || t(item.type === "in" ? "Money received" : "Money sent")],
-    [t("Transaction type"), t(item.type === "in" ? "Money in" : "Money out")],
-    [t("Provider"), item.provider],
-    [t("Person"), item.person || t("Not identified")],
-    [t("Phone number"), item.phone || "—"],
-    [t("From account"), item.sourceAccount || item.account || "—"],
-    [t("To account"), item.destinationAccount || "—"],
-    [t("Reference"), item.reference || "—"],
-    [t("Receipt link"), item.receiptUrl ? t("Receipt available") : item.receiptHost ? t("Untrusted receipt link") : t("Not included in message")],
-    ...(item.receiptHost ? [[t("Receipt domain"), item.receiptHost]] : []),
-    [t("Date and time"), item.date ? `${prettyDate(item.date, language)}${item.time ? ` · ${item.time} EAT` : ""}` : t("Not provided")],
-    [t("Transaction fee"), item.fee ? money(item.fee || 0) : "—"],
-    ...(item.feeBreakdown?.serviceCharge ? [[t("Service charge"), money(item.feeBreakdown.serviceCharge)]] : []),
-    ...(item.feeBreakdown?.vat ? [[t("VAT"), money(item.feeBreakdown.vat)]] : []),
-    ...(item.feeBreakdown?.disasterRecovery ? [[t("Disaster recovery"), money(item.feeBreakdown.disasterRecovery)]] : []),
-    ...(item.feeBreakdown?.other ? [[t("Other fees"), money(item.feeBreakdown.other)]] : []),
-    ...(item.type === "out" && (item.totalAmount != null || item.fee) ? [[t("Total debit"), money(item.totalAmount ?? (item.amount + (item.fee || 0)))]] : []),
-    [t("Balance after transaction"), item.balance != null ? money(item.balance) : t("Not provided")],
-  ];
-  const flowFrom = item.type === "in" ? (item.person || item.sender || t("Sender not identified")) : t("Mine wallet");
-  const flowTo = item.type === "in" ? t("Mine wallet") : (item.person || item.receiver || t("Recipient not identified"));
-  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title"><div className="modal-heading"><div><span className={`transaction-modal-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span><div><h2 id="transaction-title">{item.person || t(item.description || "") || t("Transaction")}</h2><p>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div><div className={`detail-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</div><div className="detail-flow"><span>{flowFrom}</span><ArrowRight size={16} /><strong>{flowTo}</strong></div><div className="detail-provider-line">{item.provider}{item.account ? ` · ${item.account}` : ""}</div><div className="detail-grid">{rows.map(([label, value]) => <div className="detail-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}<div className="detail-row category-edit"><span>{t("Category")}</span><select value={item.category || "Other"} onChange={(e) => onCategory(item.id, e.target.value)}>{CATEGORIES.map((category) => <option key={category} value={category}>{t(category)}</option>)}</select></div></div>{item.receiptUrl && <a className="receipt-link" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={16} /> {t("Open transaction receipt")} <ArrowRight size={15} /></a>}{item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}</section></div>;
-}
-
 function TransactionRows({ items, onSelect }: TransactionListProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
-  return <div className="transaction-rows">{items.map((item) => {
-    const party = item.person || (item.type === "in" ? item.sender : item.receiver) || t("Name not identified");
+  const [limit, setLimit] = useState(40);
+  return <div className="transaction-rows">{items.slice(0, limit).map(item => {
+    const reason = t(transactionReason(item));
+    const party = item.person || (item.type === "in" ? item.sender : item.receiver) || reason;
     const wallet = [providerInitials(item.provider), item.account].filter(Boolean).join(" · ");
-    const reason = transactionReason(item);
     return <button className="transaction-row transaction-card" key={item.id} onClick={() => onSelect(item)}>
       <span className="transaction-card-head">
-        <span className="transaction-provider-mark">
-          <ProviderLogo name={item.provider} />
-          <span className={`direction-badge ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}</span>
+        <span className="transaction-provider-mark"><ProviderLogo name={item.provider}/>
+          <span className={"direction-badge " + (item.type === "in" ? "income" : "expense")}>
+            {item.type === "in" ? <ArrowDownLeft size={12}/> : <ArrowUpRight size={12}/>}
+          </span>
         </span>
-        <span className="transaction-card-title"><strong>{t(reason)}</strong><small>{prettyDate(item.date, language)}{item.time ? " · " + item.time : ""}</small></span>
-        <span className="transaction-card-money"><strong className={item.type === "in" ? "positive-text" : "negative-text"}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>
+        <span className="transaction-card-title"><strong>{party}</strong>
+          <small>{party !== reason ? reason + " · " : ""}{prettyDate(item.date, language)}</small>
+        </span>
+        <span className="transaction-card-money">
+          <strong className={item.type === "in" ? "positive-text" : "negative-text"}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>
           {item.balance != null && <small>{t("Balance")} {money(item.balance)}</small>}
         </span>
       </span>
-      <span className="transaction-card-flow">
-        {item.type === "in" ? <><span>{party}</span><ArrowRight size={14} /><span className="wallet-chip">{wallet}</span></> :
-          <><span className="wallet-chip">{wallet}</span><ArrowRight size={14} /><span>{party}</span></>}
+      <span className="transaction-card-flow"><span className={"wallet-chip wallet-chip-" + providerSlug(item.provider)}>{wallet}</span><span className="transaction-card-category">{t(item.category || "Other")}</span>
+        {item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")}/>}
       </span>
-      <span className="transaction-card-category">{t(item.category || "Other")}</span>
     </button>;
-  })}</div>;
+  })}{items.length > limit && <button className="list-more" onClick={() => setLimit(n => n + 40)}>{t("Show more")}</button>}</div>;
 }
+
 
 function TransactionTable({ items, onSelect }: TransactionListProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
-  return <div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td><span className="table-provider"><ProviderLogo name={item.provider}/>{item.provider}</span></td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>;
+  const [limit, setLimit] = useState(50);
+  return <><div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.slice(0, limit).map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td><span className="table-provider"><ProviderLogo name={item.provider}/>{item.provider}</span></td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>{items.length > limit && <button className="list-more" onClick={() => setLimit(n => n + 50)}>{t("Show more")}</button>}</>;
 }
 
 function CategoryIcon({ name }: { name: string }) {

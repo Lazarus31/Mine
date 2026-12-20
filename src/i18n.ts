@@ -3,6 +3,10 @@ import { createContext, useCallback, useContext } from "react";
 export const LanguageContext = createContext<{ language: string; setLanguage: (language: string) => void }>({ language: "en", setLanguage: () => {} });
 
 const amharic: Record<string, string> = {
+  "Show more": "ተጨማሪ አሳይ",
+  "Transaction receipt": "የግብይት ደረሰኝ",
+  "No bank receipt link in this message.": "በዚህ መልእክት የባንክ ደረሰኝ አገናኝ የለም።",
+  "More details": "ተጨማሪ ዝርዝሮች",
   "Wallets are identified from your transaction messages. Review unclear accounts.": "ሂሳቦችዎ ከግብይት መልእክቶች ይለያሉ። ግልጽ ያልሆኑትን ይመልከቱ።",
   "Review detected wallets": "የተገኙ የገንዘብ መለያዎችን ይመልከቱ",
   "Choose which accounts belong to you. Unconfirmed wallets are excluded from totals.": "የእርስዎን ሂሳቦች ይምረጡ። ያልተረጋገጡ ሂሳቦች በድምሩ ውስጥ አይካተቱም።",
