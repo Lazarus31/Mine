@@ -23,10 +23,9 @@ export interface CalendarProps {
 }
 export interface AnalyticsProps { items: Transaction[]; dateRange: string; setDateRange: SetString }
 export interface WalletProps {
-  items: Transaction[]; balances: Balances; savedAccounts: AccountDetails[];
-  onSaveAccount: (details: Omit<AccountDetails, "id">) => void;
+  balances: Balances; selection: ReturnType<typeof import("./data/wallet-selection.ts").selectWallets>; savedAccounts: AccountDetails[];
+  onDecision: (provider: string, account: string, accepted: boolean) => void; hidden: boolean; onToggleHidden: () => void;
 }
-export interface AccountDialogProps { onClose: () => void; onSave: WalletProps["onSaveAccount"] }
 export interface SettingsProps {
   darkMode: boolean; setDarkMode: (value: boolean) => void; authUser: MineUser | null; privacyBusy: boolean;
   onPrivacyChange: (preference: string, enabled: boolean) => void; onClear: () => void; onReset: () => void;

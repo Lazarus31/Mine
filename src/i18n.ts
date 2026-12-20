@@ -3,6 +3,17 @@ import { createContext, useCallback, useContext } from "react";
 export const LanguageContext = createContext<{ language: string; setLanguage: (language: string) => void }>({ language: "en", setLanguage: () => {} });
 
 const amharic: Record<string, string> = {
+  "Review detected wallets": "የተገኙ የገንዘብ መለያዎችን ይመልከቱ",
+  "Choose which accounts belong to you. Unconfirmed wallets are excluded from totals.": "የእርስዎን ሂሳቦች ይምረጡ። ያልተረጋገጡ ሂሳቦች በድምሩ ውስጥ አይካተቱም።",
+  "Confirm wallet": "ሂሳቡን ያረጋግጡ",
+  "Exclude": "አታካትት",
+  "Excluded wallets": "ያልተካተቱ ሂሳቦች",
+  "Remove from wallets": "ከሂሳቦች አስወግድ",
+  "Only wallets you confirm are included in your total.": "በድምሩ ውስጥ የሚካተቱት ያረጋገጧቸው ሂሳቦች ብቻ ናቸው።",
+  "Previous period": "ያለፈው ጊዜ",
+  "Next period": "ቀጣዩ ጊዜ",
+  "No wallets yet": "ገና ሂሳብ የለም",
+  "Import a balance SMS to find wallets for review.": "ሂሳቦችን ለማየት የቀሪ ሂሳብ መልእክት ያስገቡ።",
   "From": "ከ",
   "To": "ወደ",
   "Owner sign-in required": "የባለቤት መግቢያ ያስፈልጋል",

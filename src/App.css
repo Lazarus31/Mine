@@ -576,101 +576,77 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
   .dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
-/* Wallets and transaction cards */
+/* Compact controls and wallet review */
 .mobile-settings { display:none; }
 .transaction-mobile-list { display:none; }
-.transaction-card {
-  display:flex; flex-direction:column; align-items:stretch; gap:11px;
-  padding:16px; border:1px solid var(--line); border-radius:16px;
-  background:var(--panel); color:var(--ink); text-align:left;
-}
-.transaction-card-head,.transaction-provider-mark,.transaction-card-flow { display:flex; align-items:center; }
-.transaction-card-head { gap:12px; }
-.transaction-provider-mark { position:relative; flex:0 0 auto; }
-.transaction-provider-mark .provider-logo { width:43px; height:43px; border-radius:11px; object-fit:contain; background:white; }
-.direction-badge { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:18px; height:18px; border-radius:6px; }
-.direction-badge.income { background:#277a50; color:white; }
-.direction-badge.expense { background:#efaaa9; color:#652d2c; }
-.transaction-card-title,.transaction-card-money { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.transaction-period-controls,.period-tabs,.period-move { display:flex; align-items:center; gap:6px; }
+.transaction-period-controls { justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+.period-tabs { overflow-x:auto; scrollbar-width:none; }
+.period-tabs button,.period-move button { min-height:36px; padding:0 10px; border:0; border-radius:9px; color:var(--muted); background:transparent; font-weight:600; font-size:13px; }
+.period-tabs button.active { color:var(--green); background:color-mix(in srgb,var(--green) 15%,var(--panel)); }
+.period-move button { display:grid; width:34px; padding:0; place-items:center; }
+.wallet-visibility { margin-left:auto; }
+.wallet-review { margin-top:16px; }
+.wallet-review h2 { margin:0 0 5px; font-size:19px; }
+.wallet-review p { margin:0 0 10px; color:var(--muted); font-size:13px; line-height:1.5; }
+.wallet-review summary { cursor:pointer; font-weight:650; }
+.wallet-review-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 0; border-top:1px solid var(--line); }
+.wallet-review-row>div:first-of-type { flex:1; min-width:95px; }
+.wallet-review-row small { display:block; color:var(--muted); margin-top:3px; }
+.wallet-review-actions { display:flex; gap:6px; }
+.wallet-card-bottom button { border:0; background:transparent; color:var(--green); font-size:12px; }
+.wallet-private :is(.wallet-summary h2,.account-balance,.mobile-wallet-heading strong,.mobile-wallet-row>strong) { color:transparent !important; position:relative; }
+.wallet-private :is(.wallet-summary h2,.account-balance,.mobile-wallet-heading strong,.mobile-wallet-row>strong)::after { content:"••••••"; color:var(--muted); position:absolute; left:0; top:0; }
+.table-provider { display:inline-flex; align-items:center; gap:8px; }
+.table-provider .provider-logo { width:28px; height:28px; object-fit:contain; }
+.transaction-card { display:flex; flex-direction:column; align-items:stretch; gap:10px; padding:14px; }
+.transaction-card-head,.transaction-provider-mark,.transaction-card-flow { display:flex; align-items:center; gap:9px; }
+.transaction-provider-mark { position:relative; flex-shrink:0; }
+.transaction-provider-mark .provider-logo { width:38px; height:38px; object-fit:contain; border-radius:10px; }
+.direction-badge { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:17px; height:17px; border-radius:5px; }
+.direction-badge.income { color:white; background:#287e54; }
+.direction-badge.expense { color:#592a2a; background:#efaaa9; }
+.transaction-card-title,.transaction-card-money { display:flex; flex-direction:column; gap:3px; min-width:0; }
 .transaction-card-title { flex:1; }
-.transaction-card-title strong { font-size:15px; line-height:1.25; }
-.transaction-card-title small,.transaction-card-money small { color:var(--muted); font-size:11px; }
-.transaction-card-money { flex:0 0 auto; align-items:flex-end; font-variant-numeric:tabular-nums; }
-.transaction-card-money strong { font-size:16px; }
-.transaction-card-flow { gap:7px; color:var(--muted); min-width:0; }
-.transaction-card-flow>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:5px 9px; border-radius:7px; background:var(--canvas); font-size:12px; font-weight:600; }
-.transaction-card-flow .wallet-chip { color:var(--green); background:color-mix(in srgb,var(--green) 13%,var(--panel)); }
-.transaction-card-category { align-self:flex-start; color:var(--muted); font-size:11px; font-weight:600; }
-.negative-text { color:#d76c71; }
-.dark .negative-text { color:#ffaaa9; }
-.period-overview { margin-bottom:18px; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--canvas); }
-.period-toolbar,.period-tabs,.period-move,.period-heading { display:flex; align-items:center; gap:6px; }
-.period-toolbar { justify-content:space-between; }
-.period-tabs { overflow:auto; scrollbar-width:none; }
-.period-tabs button,.period-move button { border:0; border-radius:9px; background:var(--panel); color:var(--muted); min-height:34px; padding:0 11px; font-weight:600; font-size:12px; }
-.period-tabs button.active { color:#182421; background:#c6d2d0; }
-.period-move button { display:grid; place-items:center; padding:0; width:32px; }
-.period-heading { flex-wrap:wrap; justify-content:space-between; margin:16px 0 10px; }
-.period-heading>strong { font-size:16px; }
-.period-heading>span { display:flex; flex-wrap:wrap; gap:12px; font-size:12px; }
-.period-heatmap { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
-.period-heatmap.months { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.period-heatmap>small { color:var(--muted); text-align:center; font-size:10px; }
-.period-heatmap button { min-height:38px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:1px solid transparent; border-radius:8px; color:var(--muted); background:var(--panel); font-size:12px; }
-.period-heatmap button.positive { background:color-mix(in srgb,#469b6b 25%,var(--panel)); color:var(--ink); }
-.period-heatmap button.negative { background:color-mix(in srgb,#d57776 22%,var(--panel)); color:var(--ink); }
-.period-heatmap button.selected { border-color:var(--green); }
-.period-heatmap button small { font-size:9px; }
-.mobile-wallet-chart { display:flex; overflow:hidden; gap:3px; height:9px; margin:15px 0 8px; border-radius:8px; }
-.mobile-wallet-chart span { min-width:3px; border-radius:5px; }
-.amounts-hidden :is(.hero-balance,.metric-value,.mobile-wallet-heading strong,.mobile-wallet-row>strong,.mobile-period-net>strong,.mobile-period-flow strong,.transaction-card-money strong,.transaction-card-money small,.transaction-amount,.table-amount,.account-balance,.detail-amount,.metric-foot,.period-heading>span,.cashflow-totals strong,.person-totals strong,.person-card-stats strong,.category-row>strong,.analytic-category strong) { color:transparent !important; text-shadow:none !important; position:relative; }
-.amounts-hidden :is(.hero-balance,.metric-value,.mobile-wallet-heading strong,.mobile-wallet-row>strong,.mobile-period-net>strong,.mobile-period-flow strong,.transaction-card-money strong,.transaction-amount,.table-amount,.account-balance,.detail-amount,.person-totals strong,.person-card-stats strong,.category-row>strong,.analytic-category strong)::after { content:"••••••"; color:var(--muted); position:absolute; left:0; top:0; }
-.amounts-hidden .hero-balance::after { color:white; }
-@media (max-width:760px) {
-  .app-shell.dark { --canvas:#101312; --panel:#1c211f; --line:#303735; --muted:#adb7b3; --ink:#edf0ee; --green:#88c5a1; }
+.transaction-card-title strong,.transaction-card-money strong { font-size:14px; line-height:1.3; }
+.transaction-card-money { align-items:flex-end; flex-shrink:0; }
+.transaction-card-title small,.transaction-card-money small,.transaction-card-category { color:var(--muted); font-size:11px; }
+.transaction-card-flow { min-width:0; gap:6px; color:var(--muted); }
+.transaction-card-flow>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 7px; border-radius:7px; background:var(--canvas); font-size:12px; }
+.transaction-card-flow .wallet-chip { color:var(--green); background:color-mix(in srgb,var(--green) 12%,var(--panel)); }
+.negative-text { color:#d77875; }
+.mobile-wallet-chart { display:none; }
+.mobile-import-button { display:none; }
+@media(max-width:760px) {
   .mobile-settings { display:grid; }
-  .top-actions .language-control,.top-actions .local-badge,.top-actions .theme-toggle,.top-actions .auth-button { display:none; }
-  .topbar { height:64px; }
-  .top-actions .privacy-toggle,.top-actions .mobile-settings { width:40px; height:40px; color:var(--muted); }
+  .top-actions .mobile-settings { width:40px; height:40px; }
   .page-content[data-page="Dashboard"] .page-heading { display:none; }
-  .page-content[data-page="Dashboard"] { padding-top:14px; }
-  .mobile-wallet-summary { background:var(--panel) !important; border:1px solid var(--line); border-radius:16px; padding:19px; }
+  .mobile-import-button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; border:0; border-radius:12px; background:#237953; color:white; font-weight:650; }
+  .mobile-wallet-summary { padding:16px; background:var(--panel); border-color:var(--line); }
   .mobile-wallet-summary::after { display:none; }
-  .mobile-wallet-heading>div>strong { color:var(--ink); }
-  .mobile-wallet-heading button { color:var(--muted); }
-  .mobile-wallet-list { margin-top:6px; padding-top:4px; border-top:0; }
-  .mobile-wallet-row { min-height:33px; }
-  .mobile-wallet-row>strong,.mobile-wallet-name { font-size:14px; }
-  .mobile-wallet-name small { display:none; }
-  .mobile-period-card,.mobile-insight-card { background:var(--panel); border-radius:16px; }
-  .mobile-period-tabs button.active { color:#182421; background:#c6d2d0; box-shadow:none; }
-  .dark .mobile-period-tabs button.active { color:#182421; background:#c6d2d0; }
-  .mobile-import-button { display:flex; justify-content:center; align-items:center; gap:8px; min-height:44px; border:0; border-radius:12px; color:#202a28; background:#c6d2d0; font-weight:700; }
+  .mobile-wallet-heading>div>strong { font-size:clamp(22px,6vw,30px); color:var(--ink); overflow-wrap:normal; }
+  .mobile-wallet-name { font-size:13px; }
+  .mobile-wallet-row>strong { font-size:13px; }
+  .mobile-wallet-row { gap:7px; }
+  .mobile-wallet-list { border-top:1px solid var(--line); }
   .dashboard-metrics,.dashboard-grid { display:none; }
   .transaction-mobile-list { display:block; }
   .transaction-desktop-table { display:none; }
-  .transaction-page { padding:0 !important; border:0; background:transparent; box-shadow:none; }
-  .transaction-page .period-overview { background:var(--panel); padding:13px; }
-  .transaction-page .table-toolbar { margin:10px 0; }
-  .transaction-card { background:var(--panel); padding:13px; border-radius:15px; }
-  .transaction-card-title strong { font-size:14px; }
-  .transaction-card-money strong { font-size:14px; }
-  .transaction-provider-mark .provider-logo { width:39px; height:39px; }
-  .wallet-grid .account-card { position:relative; isolation:isolate; overflow:hidden; min-height:190px; border:0; border-radius:17px; color:#fff; background:linear-gradient(120deg,#493047,#2d172c); }
-  .wallet-grid .account-card:has(.provider-telebirr) { background:linear-gradient(120deg,#3c5128,#253616); }
-  .wallet-grid .account-card::before { content:""; position:absolute; inset:0; z-index:-1; opacity:.23; background:repeating-conic-gradient(#ffffff25 0% 25%,transparent 0% 50%) 0 0/8px 8px; mask-image:radial-gradient(ellipse at 85% 5%,black,transparent 55%),radial-gradient(ellipse at 5% 100%,black,transparent 45%); }
-  .wallet-grid .account-card .account-number,.wallet-grid .account-card h3,.wallet-grid .account-card .account-balance { color:white; }
-  .wallet-grid .account-card .account-number { font-size:20px; letter-spacing:2px; }
-  .mobile-tab-bar { background:var(--panel); border-color:var(--line); backdrop-filter:none; }
-  .dark .mobile-tab.active { background:#c6d2d0; color:#182421; }
+  .transaction-page { padding:0; border:0; background:transparent; box-shadow:none; }
+  .transaction-period-controls { padding:6px 0; border:0; }
+  .transaction-page .table-toolbar { padding:10px 0; }
+  .transaction-card-head { gap:8px; }
+  .transaction-card { padding:12px; }
+  .transaction-card-title strong,.transaction-card-money strong { font-size:13px; }
+  .wallet-review-actions { width:100%; justify-content:flex-end; }
 }
-@media (min-width:761px) {
-  .mobile-import-button { display:none; }
+@media(min-width:761px) {
+  .transaction-mobile-list { display:none; }
 }
 
-.table-provider{display:inline-flex;align-items:center;gap:8px}.table-provider .provider-logo{width:28px;height:28px;object-fit:contain}
+.wallet-review-link{display:flex;align-items:center;gap:9px;width:100%;padding:12px 15px;margin:0 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--green);font-weight:600;text-align:left}.wallet-review-link span{flex:1}.wallet-private .mobile-wallet-chart{visibility:hidden}
 
-.amounts-hidden :is(.wallet-summary h2,.mobile-insight-card em,.cashflow-note strong,.detail-row strong,.period-heatmap button small,.day-activity,.original-sms,.mobile-wallet-chart,.chart-bars,.weekly-chart) { visibility:hidden !important; }
-.amounts-hidden .wallet-summary h2,.amounts-hidden .mobile-insight-card em,.amounts-hidden .cashflow-note strong,.amounts-hidden .detail-row strong { visibility:visible !important; color:transparent !important; position:relative; }
-.amounts-hidden :is(.wallet-summary h2,.mobile-insight-card em,.cashflow-note strong,.detail-row strong)::after { content:"••••••"; color:var(--muted); position:absolute; left:0; top:0; }
-@media(max-width:760px){.mobile-wallet-name small{display:block}.wallet-grid .account-card :is(.wallet-provider,.wallet-card-bottom,.account-status,.account-number span){color:#e3dce3}}
+@media(max-width:760px){.page-heading .eyebrow,.page-heading .page-subtitle{display:none}.page-heading{align-items:center;margin-bottom:14px}.page-heading h1{margin:0;font-size:23px}.mobile-wallet-heading>div>strong{white-space:nowrap;font-size:clamp(21px,6vw,30px)}.topbar{padding-top:env(safe-area-inset-top,0px)}.transaction-card-head{flex-wrap:nowrap}.transaction-card-title{overflow:hidden}.transaction-card-money{max-width:47%}.transaction-card-money strong{white-space:nowrap}.transaction-page .table-summary{padding:8px 0}}
+
+.transaction-period-label{margin:0;padding:0 18px 8px;color:var(--muted);font-size:12px}.transaction-period-controls{min-width:0}.period-tabs{min-width:0}.period-move{flex-shrink:0}
+@media(max-width:760px){.transaction-page .toolbar-filters .button:last-child{display:none}.transaction-period-label{padding:0 0 8px}}
