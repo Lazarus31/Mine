@@ -224,7 +224,7 @@ function categorize(message, isOwnTransfer) {
     ["Transportation", /\b(?:taxi|ride|transport|fuel|petrol|bus|parking)\b/i],
     ["Education", /\b(?:school|tuition|university|education|college)\b/i],
     ["Rent and housing", /\b(?:rent|rental|housing|landlord)\b/i],
-    ["Utilities", /\b(?:electric|water bill|telecom|utility)\b/i],
+    ["Utilities", /\b(?:electric|water bill|utility)\b/i],
     ["Entertainment", /\b(?:movie|cinema|music|streaming|game)\b/i],
     ["Healthcare", /\b(?:pharmacy|hospital|clinic|medical|health)\b/i],
     ["Shopping", /\b(?:shop|store|purchase|pos|supermarket|retail)\b/i],
@@ -270,14 +270,17 @@ export function parseSms(input) {
   const isOwnTransfer = /\b(own account|between my accounts|my other account|self transfer)\b/i.test(message);
   const transferAccounts = findTransferAccounts(message);
   const sender = findField(message, [
+    /\bfrom\s+account\s+[\d*Xx-]{4,}\s*\(([\p{L}][\p{L}\p{M} .'-]{1,80})\)/iu,
     /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
     /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
   const receiver = findField(message, [
+    /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)\s*\([\d*Xx-]{4,}\)/iu,
     /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
     /\bbeneficiary\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
-  const transferRecipient = findTransferRecipient(message);
+  const transferRecipient = findTransferRecipient(message)
+    || findField(message, [/\bdebited\s+for\s+(.+?)\s+with\s+(?:ETB|Birr|Br)\b/i]);
   const reference = findReference(message);
   const balanceMatch = message.match(/(?:balance|bal)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i)
     || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
@@ -318,7 +321,7 @@ export function parseSms(input) {
     balance: balanceMatch ? amountValue(balanceMatch[1]) : null,
     fee,
     feeBreakdown,
-    category: categorize(message, isOwnTransfer),
+    category: categorize(message.split(/\b(?:thanks for banking|thank you for banking|thank you for using|for any support)\b/i)[0], isOwnTransfer),
     isOwnTransfer,
     original: redactSmsText(message),
     demo: false,
