@@ -12,13 +12,15 @@ import {
 } from "lucide-react";
 import {
   DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
-  cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, refreshTransactionMeaning, splitSmsText, transactionFingerprint,
+  cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, hasWalletEvidence, parseSmsBatch, redactSmsText, refreshTransactionMeaning, splitSmsText, transactionFingerprint,
 } from "./data/finance.ts";
 import { exactAmountMatches, isPlaceholderParty, matchesTransactionSearch, sortTransactions, type TransactionSort } from "./data/transaction-meaning.ts";
 import { selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
+import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.ts";
 import { financeApi } from "./lib/api.ts";
 import TransactionDialog from "./components/TransactionReceipt.tsx";
+import WalletSetupDialog from "./components/WalletSetupDialog.tsx";
 import AuthDialog from "./components/AuthDialog.tsx";
 import OwnerConsole from "./components/OwnerConsole.tsx";
 import { LanguageContext, useTranslate } from "./i18n.ts";
@@ -160,7 +162,7 @@ function readAccountDetails(userId?: string): AccountDetails[] {
     if (!Array.isArray(parsed)) return [];
     const cleaned = parsed.filter((item) => item && typeof item === "object" && !Array.isArray(item)).map((item) => ({
       ...item,
-      accountNumber: maskAccountNumber(item.accountNumber),
+      accountNumber: normalizeWalletNumber(String(item.accountNumber || "")) || maskAccountNumber(item.accountNumber),
     }));
     if (JSON.stringify(cleaned) !== saved) {
       try {
@@ -207,7 +209,17 @@ function MineApp() {
   const [transactions, setTransactions] = useState(() => readStoredTransactions());
   const [accountDetails, setAccountDetails] = useState(() => readAccountDetails());
   const [walletDecisions, setWalletDecisions] = useState<WalletDecisions>(() => readWalletDecisions());
-  const [activePage, setActivePage] = useState("Dashboard");
+  const [activePage, setPageState] = useState("Dashboard");
+  const currentPage = useRef("Dashboard");
+  const pageHistory = useRef<string[]>([]);
+  const setActivePage = useCallback((page: string) => {
+    if (page === currentPage.current) return;
+    if (page === "Dashboard") pageHistory.current = [];
+    else pageHistory.current.push(currentPage.current);
+    currentPage.current = page;
+    setPageState(page);
+  }, []);
+  const [walletEditor, setWalletEditor] = useState<{ provider?: string; account?: string } | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<Transaction | null>(null);
@@ -254,6 +266,35 @@ function MineApp() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState<AuthMode>(() => resetToken ? "reset-confirm" : "signup");
   const [privacyBusy, setPrivacyBusy] = useState(false);
+  useEffect(() => {
+    const handleBack = (event: Event) => {
+      if (walletEditor) { event.preventDefault(); setWalletEditor(null); return; }
+      if (selected) { event.preventDefault(); setSelected(null); return; }
+      if (authDialog) {
+        event.preventDefault(); setAuthDialog(false);
+        if (resetToken) window.history.replaceState({}, "", window.location.pathname);
+        return;
+      }
+      if (importOpen) { event.preventDefault(); setImportOpen(false); return; }
+      if (smsOnboardingOpen) {
+        event.preventDefault();
+        if (!smsOnboardingBusy) {
+          saveLocalPreference("mine.smsOnboarding", "done");
+          setSmsOnboardingOpen(false);
+        }
+        return;
+      }
+      if (menuOpen) { event.preventDefault(); setMenuOpen(false); return; }
+      if (currentPage.current !== "Dashboard") {
+        event.preventDefault();
+        const previous = pageHistory.current.pop() || "Dashboard";
+        currentPage.current = previous;
+        setPageState(previous);
+      }
+    };
+    window.addEventListener("mine-back", handleBack);
+    return () => window.removeEventListener("mine-back", handleBack);
+  }, [walletEditor, selected, authDialog, resetToken, importOpen, smsOnboardingOpen, smsOnboardingBusy, menuOpen]);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const trackedPageView = useRef("");
 
@@ -343,14 +384,31 @@ function MineApp() {
       notify("Account details could not be saved in this browser.");
     }
   };
-  const walletSelection = useMemo(() => selectWallets(transactions, walletDecisions), [transactions, walletDecisions]);
+  const walletSelection = useMemo(() => selectWallets(transactions, walletDecisions, accountDetails), [transactions, walletDecisions, accountDetails]);
   const decideWallet = (provider: string, account: string, accepted: boolean) => {
     const next = { ...walletDecisions, [walletKey(provider, account)]: accepted };
     const key = authUser?.id ? scopedStorageKey("walletDecisions", authUser.id) : "mine.walletDecisions";
     try { window.localStorage.setItem(key, JSON.stringify(next)); setWalletDecisions(next); }
     catch { notify("Wallet preferences could not be saved."); }
   };
+  const saveManualWallet = (value: Omit<AccountDetails, "id">) => {
+    const existing = accountDetails.find(item => item.provider === value.provider &&
+      walletKey(item.provider, item.accountNumber) === walletKey(value.provider, value.accountNumber));
+    const next = accountDetails.filter(item => item.id !== existing?.id).map(item =>
+      value.useUnidentifiedBalance && item.provider === value.provider ? { ...item, useUnidentifiedBalance: false } : item);
+    next.push({ ...value, id: existing?.id || globalThis.crypto?.randomUUID?.() || "wallet-" + Date.now() });
+    persistAccountDetails(next);
+    decideWallet(value.provider, value.accountNumber, true);
+    setWalletEditor(null);
+    notify("Account saved on this device.");
+  };
   const realTransactions = transactions.filter((item) => !item.demo);
+  const missingProviders = [...new Set(realTransactions.map(item => item.provider))]
+    .filter(provider => PROVIDERS.includes(provider) && provider !== "Other provider" &&
+      !walletSelection.candidates.some(item => item.provider === provider) &&
+      !walletSelection.discovered.some(item => item.provider === provider) &&
+      !realTransactions.some(item => item.provider === provider && hasWalletEvidence(item) && Boolean(getOwnedAccountNumber(item))) &&
+      !accountDetails.some(item => !item.demo && item.provider === provider));
   const metrics = useMemo(() => {
     const relevantTransactions = transactions.filter(item => !item.isOwnTransfer);
     return {
@@ -642,6 +700,7 @@ function MineApp() {
 
       <main className="main-area">
         <header className="topbar">
+          {activePage !== "Dashboard" && <button className="icon-button page-back" onClick={() => window.dispatchEvent(new Event("mine-back", { cancelable: true }))} aria-label={t("Go back")}><ChevronLeft size={21}/></button>}
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label={t(menuOpen ? "Close navigation menu" : "Open menu")} aria-expanded={menuOpen}><Menu size={20} /></button>
           <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser?.offline ? t("Offline account") : authUser ? t("Personal account") : t("Local demo")}</small></span></div>
             <div className="breadcrumbs"><span>Mine</span><span className="crumb-slash">/</span><strong>{t(activePage)}</strong></div>
@@ -668,11 +727,13 @@ function MineApp() {
 
           {activePage === "Dashboard" && <Dashboard transactions={transactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} onImport={() => setImportOpen(true)} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} />}
           {activePage === "Dashboard" && walletSelection.pending.length > 0 && <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Review detected wallets")} · {walletSelection.pending.length}</span><ChevronRight size={17}/></button>}
+          {activePage === "Dashboard" && (missingProviders.length > 0 || walletSelection.discovered.some(item => !item.displayNumber) || (realTransactions.length > 0 && walletSelection.confirmed.some(item => !item.displayNumber))) &&
+            <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Add missing account numbers")}</span><ChevronRight size={17}/></button>}
           {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
           {activePage === "People" && <PeoplePage items={transactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} />}
           {activePage === "Calendar" && <CalendarPage items={transactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
           {activePage === "Analytics" && <AnalyticsPage items={transactions} dateRange={dateRange} setDateRange={setDateRange} />}
-          {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} />}
+          {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
           {activePage === "Owner console" && authUser?.role !== "owner" && <EmptyPanel title="Owner sign-in required" detail="Sign in with the configured owner email to open the management console." />}
           {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { clearLocalAccountData(authUser?.id); persist([]); persistAccountDetails([]); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); persistAccountDetails([]); notify("Demo data restored."); }} />}
@@ -687,6 +748,10 @@ function MineApp() {
         ))}
       </nav>
 
+      {walletEditor && <WalletSetupDialog provider={walletEditor.provider} account={walletEditor.account} saved={accountDetails}
+        unidentifiedProviders={[...walletSelection.candidates.filter(item => !item.account).map(item => item.provider),
+          ...accountDetails.filter(item => item.useUnidentifiedBalance).map(item => item.provider)]}
+        onClose={() => setWalletEditor(null)} onSave={saveManualWallet} />}
       {importOpen && <ImportDialog smsText={smsText} setSmsText={setSmsText} onClose={() => setImportOpen(false)} onImport={importMessages} fileRef={fileRef} authUser={authUser} onReport={submitParserReport} />}
       {authDialog && <AuthDialog initialMode={authMode} resetToken={resetToken} googleSignInEnabled={Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID) && !Capacitor.isNativePlatform()} onGoogleSignIn={completeGoogleAuth} onClose={closeAuthDialog} onSubmit={completeAuth} onModeChange={setAuthMode} />}
       {smsOnboardingOpen && <div className="modal-backdrop sms-onboarding-backdrop">
@@ -987,7 +1052,7 @@ function AnalyticsPage({ items, dateRange, setDateRange }: AnalyticsProps) {
   </>;
 }
 
-function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, onToggleHidden }: WalletProps) {
+function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, onToggleHidden, onAddAccount, onRemoveAccount, missingProviders }: WalletProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
   const name = (provider: string) => provider === "Commercial Bank of Ethiopia" ? "CBE" : provider;
@@ -997,20 +1062,43 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
       <div><p>{t("Total balances")}</p><h2>{money(balances.total)}</h2></div>
       <button className="icon-button wallet-visibility" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
     </section>
-    <div className="accounts-heading"><div><h2>{t("Wallets")}</h2><p>{t("Wallets are identified from your transaction messages. Review unclear accounts.")}</p></div></div>
+    <div className="accounts-heading"><div><h2>{t("Wallets")}</h2><p>{t("Wallets are identified from your transaction messages. Review unclear accounts.")}</p></div><button className="button button-primary wallet-add-button" onClick={() => onAddAccount()}><Plus size={17}/>{t("Add account")}</button></div>
     <section className="wallet-grid">{balances.accounts.map(account => {
       const detail = savedAccounts.find(item => walletKey(item.provider, item.accountNumber) === walletKey(account.provider, account.account));
       return <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>
         <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{name(account.provider)}</span><strong className="account-balance">{money(account.balance)}</strong></div>
         <p className="account-number">{selection.confirmed.find(item => walletKey(item.provider, item.account) === walletKey(account.provider, account.account))?.displayNumber || account.account || t("Account number not provided")}</p>
         {detail?.holderName && <h3>{detail.holderName}</h3>}
-        <div className="wallet-card-bottom"><span>{account.date ? prettyDate(account.date, language) : t("Date not provided")}</span><button onClick={() => onDecision(account.provider, account.account, false)}>{t("Remove from wallets")}</button></div>
+        <div className="wallet-card-bottom"><span>{account.date ? prettyDate(account.date, language) : t("Date not provided")}</span>
+          {!selection.confirmed.find(item => walletKey(item.provider, item.account) === walletKey(account.provider, account.account))?.displayNumber &&
+            <button onClick={() => onAddAccount(account.provider, account.account)}>{t("Add full number")}</button>}
+          {detail && <button onClick={() => onAddAccount(detail.provider, detail.accountNumber)}>{t("Edit account")}</button>}
+          <button onClick={() => { onDecision(account.provider, account.account, false); if (detail) onRemoveAccount(detail.id); }}>{t("Remove from wallets")}</button></div>
       </article>;
-    })}</section>
+    })}
+    {selection.discovered.map(account => <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>
+      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{name(account.provider)}</span></div>
+      <p className="account-number">{account.displayNumber || account.account}</p><p className="wallet-no-balance">{t("Balance not available")}</p>
+      <div className="wallet-card-bottom">
+        {!account.displayNumber && <button onClick={() => onAddAccount(account.provider, account.account)}>{t("Add full number")}</button>}
+        <button onClick={() => onDecision(account.provider, account.account, false)}>{t("Remove from wallets")}</button>
+      </div>
+    </article>)}
+    {selection.manualOnly.map(account => <article className="wallet-card account-card" key={account.id}>
+      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{name(account.provider)}</span></div>
+      <p className="account-number">{account.accountNumber}</p><h3>{account.accountName}</h3>
+      <p className="wallet-no-balance">{t("Balance not available")}</p>
+      <div className="wallet-card-bottom"><button onClick={() => onAddAccount(account.provider, account.accountNumber)}>{t("Edit account")}</button>
+        <button onClick={() => onRemoveAccount(account.id)}>{t("Remove from wallets")}</button></div>
+    </article>)}</section>
     {Object.entries(selection.suggestions).map(([key, number]) => <section className="wallet-review panel" key={key}>
       <h2>{t("Check your Telebirr number")}</h2>
       <p>{t("This number appeared in an airtime recharge. Confirm it only if it belongs to you.")}</p>
       <div className="wallet-number-suggestion"><strong>{number}</strong><button className="button button-primary" onClick={() => onDecision("Telebirr", number, true)}>{t("Use this number")}</button></div>
+    </section>)}
+    {missingProviders.map(provider => <section className="wallet-review panel" key={provider}>
+      <h2>{name(provider)}</h2><p>{t("Add your account number to identify this wallet.")}</p>
+      <button className="button button-secondary" onClick={() => onAddAccount(provider)}>{t("Add account")}</button>
     </section>)}
     {selection.pending.length > 0 && <section className="wallet-review panel"><h2>{t("Review detected wallets")}</h2><p>{t("Choose which accounts belong to you. Unconfirmed wallets are excluded from totals.")}</p>
       {selection.pending.map(account => <div className="wallet-review-row" key={walletKey(account.provider, account.account)}>
@@ -1018,7 +1106,7 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
         <div className="wallet-review-actions"><button className="button button-secondary" onClick={() => onDecision(account.provider, account.account, false)}>{t("Exclude")}</button><button className="button button-primary" onClick={() => onDecision(account.provider, account.account, true)}>{t("Confirm wallet")}</button></div>
       </div>)}
     </section>}
-    {!balances.accounts.length && !selection.pending.length && <EmptyPanel title="No wallets yet" detail="Import a balance SMS to find wallets for review."/>}
+    {!balances.accounts.length && !selection.pending.length && !selection.manualOnly.length && !selection.discovered.length && !missingProviders.length && <EmptyPanel title="No wallets yet" detail="Import a balance SMS to find wallets for review."/>}
     {selection.excluded.length > 0 && <details className="wallet-review panel"><summary>{t("Excluded wallets")} ({selection.excluded.length})</summary>
       {selection.excluded.map(account => <div className="wallet-review-row" key={walletKey(account.provider, account.account)}><div><strong>{name(account.provider)}</strong><small>{account.account || t("Account number not provided")}</small></div><button className="button button-secondary" onClick={() => onDecision(account.provider, account.account, true)}>{t("Confirm wallet")}</button></div>)}
     </details>}

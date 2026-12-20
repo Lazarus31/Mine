@@ -26,6 +26,8 @@ export interface AnalyticsProps { items: Transaction[]; dateRange: string; setDa
 export interface WalletProps {
   balances: Balances; selection: ReturnType<typeof import("./data/wallet-selection.ts").selectWallets>; savedAccounts: AccountDetails[];
   onDecision: (provider: string, account: string, accepted: boolean) => void; hidden: boolean; onToggleHidden: () => void;
+  onAddAccount: (provider?: string, account?: string) => void; onRemoveAccount: (id: string) => void;
+  missingProviders: string[];
 }
 export interface SettingsProps {
   darkMode: boolean; setDarkMode: (value: boolean) => void; authUser: MineUser | null; privacyBusy: boolean;

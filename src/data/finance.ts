@@ -332,6 +332,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     provider,
     account: maskAccountNumber(account),
     walletNumber,
+    ownedAccountNumber: /^\d{8,20}$/.test(account.replace(/[\s-]/g, "")) ? account.replace(/[\s-]/g, "") : "",
     sourceAccount: maskAccountNumber(transferAccounts.source || (type === "out" ? account : "")),
     destinationAccount: maskAccountNumber(transferAccounts.destination || (type === "in" ? account : "")),
     accountHolder,

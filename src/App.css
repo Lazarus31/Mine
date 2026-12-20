@@ -927,3 +927,25 @@ button { -webkit-tap-highlight-color:transparent; }
   .analytics-metrics .metric-value { font-size:clamp(15px,4vw,21px); }
   .analytics-categories .panel-heading h2,.weekly-chart .panel-heading h2 { font-size:19px; }
 }
+
+
+.page-back { display:none; }
+.wallet-setup-dialog { width:min(440px,calc(100vw - 24px)); max-height:calc(100dvh - 28px); overflow:auto; padding:20px; }
+.wallet-setup-dialog>p { color:var(--muted); font-size:14px; line-height:1.5; }
+.wallet-setup-dialog form,.wallet-setup-dialog form label { display:flex; flex-direction:column; gap:7px; }
+.wallet-setup-dialog form { gap:14px; }
+.wallet-setup-dialog form label { color:var(--ink); font-size:14px; font-weight:600; }
+.wallet-setup-dialog input:not([type=checkbox]),.wallet-setup-dialog select {
+  width:100%; min-height:46px; padding:0 11px; border:1px solid var(--line);
+  border-radius:10px; background:var(--panel); color:var(--ink); font-size:16px;
+}
+.wallet-setup-dialog form .wallet-link-option { flex-direction:row; align-items:center; gap:9px; font-weight:500; }
+.wallet-link-option input { width:20px; height:20px; flex:none; accent-color:var(--green); }
+.wallet-add-button { min-height:44px; }
+.wallet-no-balance { color:var(--muted); font-size:14px; }
+@media(max-width:760px) {
+  .page-back { display:grid; width:40px; height:44px; flex:none; }
+  .topbar:has(.page-back) { gap:4px; padding-inline:8px; }
+  .accounts-heading { flex-wrap:wrap; gap:10px; }
+  .wallet-setup-dialog { padding:16px; }
+}

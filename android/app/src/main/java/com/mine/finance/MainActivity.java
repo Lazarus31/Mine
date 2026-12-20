@@ -2,6 +2,8 @@ package com.mine.finance;
 
 import android.os.Bundle;
 import android.view.View;
+import android.app.AlertDialog;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.EdgeToEdge;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -13,6 +15,19 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SmsInboxPlugin.class);
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() == null || getBridge().getWebView() == null) {
+                    confirmMinimize();
+                    return;
+                }
+                getBridge().getWebView().evaluateJavascript(
+                    "window.dispatchEvent(new Event('mine-back', {cancelable:true}))",
+                    result -> { if ("true".equals(result)) confirmMinimize(); }
+                );
+            }
+        });
         EdgeToEdge.enable(this);
         View content = findViewById(android.R.id.content);
         ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
@@ -22,5 +37,13 @@ public class MainActivity extends BridgeActivity {
             return new WindowInsetsCompat.Builder(insets).setInsets(bars, Insets.NONE).build();
         });
         ViewCompat.requestApplyInsets(content);
+    }
+
+    private void confirmMinimize() {
+        new AlertDialog.Builder(this)
+            .setMessage("Minimize Mine?")
+            .setNegativeButton("Stay", null)
+            .setPositiveButton("Minimize", (dialog, which) -> moveTaskToBack(true))
+            .show();
     }
 }
