@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSms } from "./finance.js";
+import { parseSms } from "./finance.ts";
 
 test("extracts CBE account sender and debit beneficiary", () => {
   const incoming = parseSms("You have received ETB 10,000.00 from account 1********7367 (Test Sender) to your account 1********7988. Your current balance is ETB 10,983.44. Thanks for Banking with CBE.");

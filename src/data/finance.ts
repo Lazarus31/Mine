@@ -25,7 +25,9 @@ export const CATEGORIES = [
 
 const makeId = () => globalThis.crypto?.randomUUID?.() || `txn-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const sample = (id, amount, type, provider, person, category, date, details = {}) => ({
+interface SampleDetails { time?: string; reference?: string; balance?: number; fee?: number; description?: string; phone?: string; account?: string; original?: string; isOwnTransfer?: boolean }
+
+const sample = (id: string, amount: number, type: "in" | "out", provider: string, person: string, category: string, date: string, details: SampleDetails = {}) => ({
   id, amount, type, provider, person, category, date, time: details.time || "",
   reference: details.reference || "", balance: details.balance ?? null, fee: details.fee || 0,
   description: details.description || category, phone: details.phone || "",
@@ -219,7 +221,7 @@ function categorize(message, isOwnTransfer) {
   if (isOwnTransfer) return "Transfers between own accounts";
   if (/\b(?:data|internet|bundle|package|mb|gb|megabytes?|gigabytes?)\b/i.test(message)) return "Data packages";
   if (/\b(?:airtime|recharge|top.?up|mobile credit)\b/i.test(message)) return "Airtime";
-  const rules = [
+  const rules: [string, RegExp][] = [
     ["Food and groceries", /\b(?:restaurant|cafe|coffee|grocery|market|food|bakery|supermarket)\b|ቡና|ምግብ/i],
     ["Transportation", /\b(?:taxi|ride|transport|fuel|petrol|bus|parking)\b/i],
     ["Education", /\b(?:school|tuition|university|education|college)\b/i],

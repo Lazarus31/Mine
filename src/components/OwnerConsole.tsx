@@ -1,8 +1,8 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { AlertTriangle, Check, RefreshCw, Shield, Trash2, Users, Wallet } from "lucide-react";
-import { financeApi } from "../lib/api.js";
-import { formatBirr, formatDate } from "../data/finance.js";
-import { LanguageContext, useTranslate } from "../i18n.js";
+import { financeApi } from "../lib/api.ts";
+import { formatBirr, formatDate } from "../data/finance.ts";
+import { LanguageContext, useTranslate } from "../i18n.ts";
 
 export default function OwnerConsole() {
   const { language } = useContext(LanguageContext);

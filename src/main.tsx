@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Capacitor } from '@capacitor/core'
 import { GoogleOAuthProvider } from '@react-oauth/google'
 import './index.css'
-import App from './App.jsx'
+import App from './App.tsx'
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 const app = googleClientId && !Capacitor.isNativePlatform()

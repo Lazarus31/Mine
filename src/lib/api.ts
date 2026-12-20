@@ -1,6 +1,6 @@
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
-export async function financeApi(path, options = {}) {
+export async function financeApi(path: string, options: RequestInit & { timeoutMs?: number } = {}) {
   const { timeoutMs = 8_000, signal, ...requestOptions } = options;
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -19,16 +19,13 @@ export async function financeApi(path, options = {}) {
     if (response.status === 204) return null;
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(payload.error || "The request could not be completed.");
-      error.code = payload.code || "REQUEST_FAILED";
-      error.status = response.status;
+      const error = Object.assign(new Error(payload.error || "The request could not be completed."), { code: payload.code || "REQUEST_FAILED", status: response.status });
       throw error;
     }
     return payload;
   } catch (error) {
     if (controller.signal.aborted && !signal?.aborted) {
-      const timeoutError = new Error("The API request timed out. Check your connection and try again.");
-      timeoutError.code = "REQUEST_TIMEOUT";
+      const timeoutError = Object.assign(new Error("The API request timed out. Check your connection and try again."), { code: "REQUEST_TIMEOUT" });
       throw timeoutError;
     }
     throw error;

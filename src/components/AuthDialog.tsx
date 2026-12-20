@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, LockKeyhole, X } from "lucide-react";
 import { GoogleLogin } from "@react-oauth/google";
-import { useTranslate } from "../i18n.js";
+import { useTranslate } from "../i18n.ts";
 
 export default function AuthDialog({ initialMode, resetToken = "", googleSignInEnabled = false, onGoogleSignIn, onClose, onSubmit, onModeChange }) {
   const t = useTranslate();

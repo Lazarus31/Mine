@@ -9,7 +9,7 @@ import {
   parseSms,
   redactSmsText,
   transactionFingerprint,
-} from "./finance.js";
+} from "./finance.ts";
 
 test("formats transaction dates in Amharic while retaining a localized missing-date label", () => {
   const locale = "am-ET-u-ca-gregory";

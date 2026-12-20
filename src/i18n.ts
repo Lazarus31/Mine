@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext } from "react";
 
-export const LanguageContext = createContext({ language: "en", setLanguage: () => {} });
+export const LanguageContext = createContext<{ language: string; setLanguage: (language: string) => void }>({ language: "en", setLanguage: () => {} });
 
 const amharic = {
   "From": "ከ",

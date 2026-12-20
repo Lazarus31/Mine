@@ -10,15 +10,15 @@ import {
 import {
   CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
   cashFlowAmount, filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, splitSmsText, transactionFingerprint,
-} from "./data/finance.js";
+} from "./data/finance.ts";
 import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.ts";
-import { financeApi } from "./lib/api.js";
-import AuthDialog from "./components/AuthDialog.jsx";
-import OwnerConsole from "./components/OwnerConsole.jsx";
-import { LanguageContext, useTranslate } from "./i18n.js";
+import { financeApi } from "./lib/api.ts";
+import AuthDialog from "./components/AuthDialog.tsx";
+import OwnerConsole from "./components/OwnerConsole.tsx";
+import { LanguageContext, useTranslate } from "./i18n.ts";
 import "./App.css";
 
-const SmsInbox = registerPlugin("SmsInbox");
+const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: any[] }> }>("SmsInbox");
 
 const navigation = [
   { label: "Overview", items: [{ name: "Dashboard", icon: LayoutDashboard }, { name: "Transactions", icon: ArrowLeftRight }] },
@@ -91,7 +91,7 @@ function clearLocalPreference(key) {
   }
 }
 
-function readStoredTransactions(userId) {
+function readStoredTransactions(userId = undefined) {
   try {
     const legacyGuestKey = "finora.transactions";
     const key = userId ? scopedStorageKey("transactions", userId) : legacyGuestKey;
@@ -134,7 +134,7 @@ function readCategoryRules(userId) {
   }
 }
 
-function readAccountDetails(userId) {
+function readAccountDetails(userId = undefined) {
   try {
     const key = userId ? scopedStorageKey("accountDetails", userId) : "mine.accountDetails";
     const saved = window.localStorage.getItem(key) || "[]";
@@ -670,7 +670,7 @@ function MineApp() {
           {transactions.some((item) => item.demo) && <div className="demo-banner"><span className="demo-dot" /><strong>{t("Demo data")}</strong><span>{t("Sample transactions are shown to help you explore. Import your SMS to see your own financial picture.")}</span><button onClick={() => setActivePage("Settings")}>{t("Learn more")} <ArrowRight size={13} /></button></div>}
 
           {activePage === "Dashboard" && <Dashboard transactions={transactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} />}
-          {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} onCategory={updateCategory} />}
+          {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
           {activePage === "People" && <PeoplePage items={transactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} />}
           {activePage === "Calendar" && <CalendarPage items={transactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
           {activePage === "Analytics" && <AnalyticsPage items={transactions} dateRange={dateRange} setDateRange={setDateRange} />}
@@ -732,8 +732,8 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   const mobileCategories = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
     result[item.category || "Other"] = (result[item.category || "Other"] || 0) + item.amount;
     return result;
-  }, {});
-  const [topIdentifiedCategory] = Object.entries(mobileCategories).filter(([name]) => name !== "Other").sort((a, b) => b[1] - a[1]);
+  }, {} as Record<string, number>);
+  const [topIdentifiedCategory] = numericEntries(mobileCategories).filter(([name]) => name !== "Other").sort((a, b) => b[1] - a[1]);
   const mobileTopCategory = topIdentifiedCategory && topIdentifiedCategory[1] > (mobileCategories.Other || 0) ? topIdentifiedCategory : null;
   const mobileRangeLabel = t(mobileRange === "Today" ? "Day" : mobileRange === "This week" ? "Week" : mobileRange === "This month" ? "Month" : mobileRange === "This quarter" ? "Quarter" : "Year");
   const periodTransactions = filterTransactionsByPeriod(transactions, dateRange);
@@ -748,8 +748,8 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   const categories = periodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
     result[item.category || "Other"] = (result[item.category || "Other"] || 0) + item.amount;
     return result;
-  }, {});
-  const topCategories = Object.entries(categories).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  }, {} as Record<string, number>);
+  const topCategories = numericEntries(categories).sort((a, b) => b[1] - a[1]).slice(0, 4);
   return <>
     <section className="mobile-overview" aria-label={t("Financial overview")}>
       <article className="mobile-wallet-summary">
@@ -920,12 +920,12 @@ function AnalyticsPage({ items, dateRange, setDateRange }) {
   });
   const max = Math.max(...days.flatMap((day) => [day.income, day.expense]), 1);
   const fees = filtered.reduce((sum, item) => sum + (item.fee || 0), 0);
-  const categories = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => { const category = item.category || "Other"; sum[category] = (sum[category] || 0) + item.amount; return sum; }, {});
+  const categories = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => { const category = item.category || "Other"; sum[category] = (sum[category] || 0) + item.amount; return sum; }, {} as Record<string, number>);
   return <>
     <section className="analytics-toolbar"><div><strong>{t("Reporting period")}</strong><span>{t("All figures calculated from transaction records")}</span></div><select value={dateRange} onChange={(e) => setDateRange(e.target.value)}><option>This week</option><option>This month</option><option>This year</option></select></section>
     <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={`${filtered.length} transactions`} icon={CreditCard} tone="blue" /></section>
     <div className="analytics-grid"><section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div><div className="column-chart">{days.map((day) => <div className="chart-column-group" key={day.label}><div className="chart-columns"><div className="chart-column income-column" style={{ height: `${Math.max(day.income / max * 100, day.income ? 8 : 2)}%` }} title={`${t("Income")} ${money(day.income)}`} /><div className="chart-column expense-column" style={{ height: `${Math.max(day.expense / max * 100, day.expense ? 8 : 2)}%` }} title={`${t("Expenses")} ${money(day.expense)}`} /></div><span>{day.label}</span></div>)}</div></section>
-      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Spending categories")}</h2><p>{t(dateRange)}</p></div></div>{Object.keys(categories).length ? Object.entries(categories).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, value]) => <div className="analytic-category" key={name}><div><span>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: `${value / Math.max(totals.out, 1) * 100}%` }} /></div></div>) : <EmptyState title="No spending data" detail="Expenses will be categorized here." />}</section></div>
+      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Spending categories")}</h2><p>{t(dateRange)}</p></div></div>{Object.keys(categories).length ? numericEntries(categories).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, value]) => <div className="analytic-category" key={name}><div><span>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: `${value / Math.max(totals.out, 1) * 100}%` }} /></div></div>) : <EmptyState title="No spending data" detail="Expenses will be categorized here." />}</section></div>
     <div className="insight-card"><span className="insight-icon"><CircleHelp size={18} /></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Moving money between your own accounts won’t be counted as income or spending.")} {t("Categories come from SMS details; unclear transactions stay in Other. Cash flow uses a total only when the bank message states one.")}</p></div></div>
   </>;
 }
@@ -1081,7 +1081,7 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
   return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
     <div className="modal-heading"><div><span className="modal-icon"><CloudUpload size={19} /></span><div><h2 id="import-title">{t("Import transactions")}</h2><p>{t("Private by design. Your messages stay on this device.")}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div>
     <div className="import-tabs"><button className="import-tab active"><FileText size={15} /> {t("Paste SMS")}</button><button className="import-tab" onClick={() => fileRef.current?.click()}><Download size={15} /> {t("Upload file")}</button></div>
-    <label className="field-label" htmlFor="sms-message">{t("Bank or mobile money message")}</label><textarea id="sms-message" rows="5" value={smsText} onChange={(e) => setSmsText(e.target.value)} placeholder={t("Paste a transaction SMS here, for example:")} />
+    <label className="field-label" htmlFor="sms-message">{t("Bank or mobile money message")}</label><textarea id="sms-message" rows={5} value={smsText} onChange={(e) => setSmsText(e.target.value)} placeholder={t("Paste a transaction SMS here, for example:")} />
     {smsText.trim() && (preview?.amount
       ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${preview.provider} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description)}</strong><small>{item.provider} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
       : <div className="parse-preview"><CircleHelp size={16} /><div><strong>{t("Message not recognized yet")}</strong><span>{t("We couldn’t confidently identify a transaction amount and direction.")}</span></div></div>)}
@@ -1144,7 +1144,7 @@ function CategoryIcon({ name }) {
   return <Icon size={16} />;
 }
 
-function EmptyState({ title, detail, action }) {
+function EmptyState({ title, detail, action = undefined }) {
   const t = useTranslate();
   return <div className="empty-state"><span className="empty-icon"><FileText size={20} /></span><strong>{t(title)}</strong><p>{t(detail)}</p>{action && <button className="button button-primary" onClick={action}><Plus size={15} /> {t("Import SMS")}</button>}</div>;
 }
@@ -1216,3 +1216,7 @@ function readSmsCsv(contents) {
 }
 
 export default App;
+
+function numericEntries(values: Record<string, number>): [string, number][] {
+  return Object.entries(values) as [string, number][];
+}
