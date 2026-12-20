@@ -3,8 +3,12 @@ import { createContext, useCallback, useContext } from "react";
 export const LanguageContext = createContext({ language: "en", setLanguage: () => {} });
 
 const amharic = {
+  "From": "ከ",
+  "To": "ወደ",
+  "Owner sign-in required": "የባለቤት መግቢያ ያስፈልጋል",
+  "Sign in with the configured owner email to open the management console.": "የአስተዳደር ገጹን ለመክፈት በተዘጋጀው የባለቤት ኢሜይል ይግቡ።",
   "Overview": "አጠቃላይ እይታ",
-  "Your finances": "የገንዘብ እንቅስቃሴዎ",
+  "Your finances": "የገንዘብ ጉዳዮችዎ",
   "Administration": "አስተዳደር",
   "Dashboard": "ዳሽቦርድ",
   "Transactions": "ግብይቶች",
@@ -13,7 +17,7 @@ const amharic = {
   "Analytics": "ትንታኔ",
   "All accounts": "ሁሉም ሂሳቦች",
   "Home": "መነሻ",
-  "Wallets": "የኪስ ቦርሳዎች",
+  "Wallets": "የገንዘብ መለያዎች",
   "Day": "ቀን",
   "Week": "ሳምንት",
   "Month": "ወር",
@@ -33,7 +37,7 @@ const amharic = {
   "Receipt available": "ደረሰኙ አለ",
   "Not included in message": "በመልዕክቱ ውስጥ የለም",
   "Open transaction receipt": "የግብይት ደረሰኙን ክፈት",
-  "Mine wallet": "የእኔ ቦርሳ",
+  "Mine wallet": "የእኔ የገንዘብ መለያ",
   "Sender not identified": "ላኪው አልታወቀም",
   "Recipient not identified": "ተቀባዩ አልታወቀም",
   "Name not identified": "ስሙ አልታወቀም",
@@ -267,7 +271,7 @@ const amharic = {
   "Owner": "ባለቤት",
   "No financial data": "የገንዘብ መረጃ የለም",
   "Financial calendar": "የገንዘብ ቀን መቁጠሪያ",
-  "YOUR FINANCES": "የገንዘብ እንቅስቃሴዎ",
+  "YOUR FINANCES": "የገንዘብ ጉዳዮችዎ",
   "Demo data": "የሙከራ መረጃ",
   "Sample transactions are shown to help you explore. Import your SMS to see your own financial picture.": "ለሙከራ ምሳሌ ግብይቶች ታይተዋል። የራስዎን የገንዘብ ሁኔታ ለማየት SMS ያስገቡ።",
   "Learn more": "ተጨማሪ ይወቁ",
@@ -449,7 +453,7 @@ const amharic = {
   "You can deny this and continue with manual paste or file import. Android may ask for permission again in system settings.": "ይህን መከልከልና በእጅ በመለጠፍ ወይም ፋይል በማስገባት መቀጠል ይችላሉ። Android በስርዓት ቅንብሮች ውስጥ ፈቃዱን እንደገና ሊጠይቅ ይችላል።",
   "Reading SMS…": "SMS በማንበብ ላይ…",
   "Allow SMS import": "የSMS ማስገባትን ፍቀድ",
-  "Not now": "አሁን አይደለም",
+  "Not now": "በኋላ",
   "SMS permission was denied. You can enable it later in Android settings.": "የSMS ፈቃድ ተከልክሏል። በኋላ በAndroid ቅንብሮች ውስጥ ማብራት ይችላሉ።",
 };
 
