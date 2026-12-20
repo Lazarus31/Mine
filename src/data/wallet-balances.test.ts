@@ -24,7 +24,7 @@ test("balances from messages in the same minute use seconds", () => {
 test("a wallet correction changes the total without changing the transaction", () => {
   const item = parseSms("You have transferred ETB 200 to Genet Girma (2519****6210). Your current E-Money Account balance is ETB 4281.70. Thank you for using telebirr.");
   assert.ok(item);
-  const result = selectWallets([item], {}, [], { "Telebirr|": { amount: 1281.70, updatedAt: Date.now() } });
+  const result = selectWallets([item], {}, [{ id: "wallet", provider: "Telebirr", accountNumber: "251952474336", accountName: "Telebirr", holderName: "", useUnidentifiedBalance: true }], { "Telebirr|4336": { amount: 1281.70, updatedAt: Date.now() } });
   assert.equal(result.total, 1281.70);
   assert.equal(result.confirmed[0].manualBalance, true);
   assert.equal(item.balance, 4281.70);

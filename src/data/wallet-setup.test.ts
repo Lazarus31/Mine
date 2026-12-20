@@ -28,7 +28,7 @@ test("links an unidentified balance only with explicit, unique confirmation", ()
   const item = parseSms("You have transferred ETB 200 to Genet (2519****6210). Your current E-Money Account balance is ETB 1281.70. Thank you for using telebirr.");
   assert.ok(item);
   const saved = account("251952474336");
-  assert.equal(selectWallets([item], {}, [saved]).confirmed[0].account, "");
+  assert.equal(selectWallets([item], {}, [saved]).confirmed.length, 0);
   const linked = selectWallets([item], {}, [{ ...saved, useUnidentifiedBalance: true }]);
   assert.equal(linked.confirmed[0].account, "•••• 4336");
   assert.equal(linked.confirmed[0].displayNumber, "251952474336");

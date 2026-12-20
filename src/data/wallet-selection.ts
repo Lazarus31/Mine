@@ -14,7 +14,11 @@ export function selectWallets(transactions: Transaction[], decisions: WalletDeci
   const real = transactions.filter(item => !item.demo);
   const demo = !real.length && transactions.some(item => item.demo);
   const suggestions: Record<string, string> = {};
-  const candidates = getAccountBalances(demo ? transactions : real).accounts.map(account => {
+  const balanceRecords = real.map(item => {
+    const linked = !getOwnedAccountNumber(item) && linkedManualAccount(item.provider, savedAccounts);
+    return linked ? { ...item, original: undefined, account: maskAccountNumber(linked.accountNumber) } : item;
+  });
+  const candidates = getAccountBalances(demo ? transactions : balanceRecords).accounts.map(account => {
     const linked = !account.account && linkedManualAccount(account.provider, savedAccounts);
     if (linked) return { ...account, account: maskAccountNumber(linked.accountNumber) };
     if (account.provider !== "Telebirr" || account.account) return account;
@@ -34,7 +38,7 @@ export function selectWallets(transactions: Transaction[], decisions: WalletDeci
     const key = walletKey(item.provider, item.account);
     const manual = savedAccounts.some(saved => !saved.demo && saved.provider === item.provider &&
       walletKey(saved.provider, saved.accountNumber) === key && Boolean(normalizeWalletNumber(saved.accountNumber)));
-    return decisions[key] ?? (manual || demo || (providerCounts.get(item.provider) === 1 && evidenced.has(key)));
+    return Boolean(item.account) && (decisions[key] ?? (manual || demo || (providerCounts.get(item.provider) === 1 && evidenced.has(key))));
   });
   const pending = candidates.filter(item => {
     const key = walletKey(item.provider, item.account);
@@ -48,15 +52,17 @@ export function selectWallets(transactions: Transaction[], decisions: WalletDeci
       normalizeWalletNumber(item.accountNumber));
     const owned = real.find(item => item.provider === account.provider && item.ownedAccountNumber &&
       walletKey(item.provider, item.ownedAccountNumber) === walletKey(account.provider, account.account));
-    const matching = account.provider === "Telebirr" && real.find(item => item.provider === "Telebirr" && (item.walletNumber || item.phone) &&
-      (item.walletNumber || item.phone || "").replace(/\D/g, "").length >= 10 &&
-      (item.walletNumber || item.phone || "").replace(/\D/g, "").endsWith(lastFour) &&
+    const matching = account.provider === "Telebirr" && real.find(item => item.provider === "Telebirr" && item.walletNumber &&
+      item.walletNumber.replace(/\D/g, "").length >= 10 &&
+      item.walletNumber.replace(/\D/g, "").endsWith(lastFour) &&
       (getOwnedAccountNumber(item).replace(/\D/g, "").endsWith(lastFour) ||
         suggestedWalletNumber(item).replace(/\D/g, "").endsWith(lastFour)));
+    const confirmedTarget = account.provider === "Telebirr" && decisions[walletKey(account.provider, account.account)]
+      ? real.find(item => item.provider === "Telebirr" && item.rechargeTargetNumber?.replace(/\D/g, "").endsWith(lastFour))?.rechargeTargetNumber : "";
     const source = real.find(item => item.id === account.sourceId);
     const corrected = effectiveWalletBalance(account.balance, overrides[walletKey(account.provider, account.account)], source?.timestamp);
-    return { ...account, ...corrected, displayNumber: manual?.accountNumber || owned?.ownedAccountNumber ||
-      (lastFour && matching ? matching.walletNumber || matching.phone || "" : "") };
+    return { ...account, ...corrected, displayNumber: manual?.accountNumber || owned?.ownedAccountNumber || confirmedTarget ||
+      (lastFour && matching ? matching.walletNumber || "" : "") };
   });
   const manualOnly = savedAccounts.filter(saved => !saved.demo && normalizeWalletNumber(saved.accountNumber) &&
     !candidates.some(item => walletKey(item.provider, item.account) === walletKey(saved.provider, saved.accountNumber)));
@@ -73,4 +79,26 @@ export function selectWallets(transactions: Transaction[], decisions: WalletDeci
   }
   return { candidates, confirmed: withDisplayNumbers, pending, excluded, suggestions, manualOnly,
     discovered: [...discovered.values()], total: withDisplayNumbers.reduce((sum, item) => sum + item.balance, 0) };
+}
+
+export function attachLinkedWallets(items: Transaction[], saved: AccountDetails[], decisions: WalletDecisions = {}) {
+  const suggestions = new Map<string, Set<string>>();
+  for (const item of items) {
+    const number = suggestedWalletNumber(item);
+    if (number) {
+      const numbers = suggestions.get(item.provider) || new Set<string>();
+      numbers.add(number);
+      suggestions.set(item.provider, numbers);
+    }
+  }
+  return items.map(item => {
+    if (item.demo || getOwnedAccountNumber(item)) return item;
+    const linked = linkedManualAccount(item.provider, saved);
+    const suggested = suggestions.get(item.provider);
+    const confirmed = suggested?.size === 1 ? [...suggested][0] : "";
+    const number = linked?.accountNumber || (confirmed && decisions[walletKey(item.provider, confirmed)] ? confirmed : "");
+    if (!number) return item;
+    const account = maskAccountNumber(number);
+    return { ...item, account, ...(item.type === "in" ? { destinationAccount: account } : { sourceAccount: account }) };
+  });
 }

@@ -23,7 +23,7 @@ test("distinguishes data, airtime, transfers and known purposes", () => {
   assert.deepEqual(transactionMeaning("You have transferred ETB 200 to Genet Girma", "out", false, "Telebirr"),
     { category: "Transfers", description: "Money transfer" });
   assert.equal(transactionMeaning("Your account was debited for university fees", "out").category, "Education");
-  assert.equal(transactionMeaning("You paid ETB 50 at an unknown merchant", "out").category, "Other");
+  assert.equal(transactionMeaning("You paid ETB 50 at an unknown merchant", "out").category, "Uncategorized");
   assert.equal(transactionMeaning("You withdrew ETB 500 at ATM", "out").category, "Cash withdrawals");
 });
 

@@ -13,16 +13,28 @@ export function isPlaceholderParty(value?: string) {
 }
 
 export function transactionMeaning(message: string, type: TransactionDirection, own = false, provider = "") {
-  const text = transactionContent(message);
+  const content = transactionContent(message);
+  const transfer = /\b(?:transfer(?:red)?|sent|send)\b/i.test(content) ||
+    /\breceived\b[^.\n]{0,65}\bfrom\b/i.test(content);
+  const purpose = content.match(/\bdebited\s+for\s+(.+?)\s+with\s+(?:ETB|Birr|Br)\b/i)?.[1]?.trim() ||
+    (transfer ? content.match(/\bfor\s+([^.;\n]{2,80}?)(?=\s+(?:on|with|your|the service)\b|[.;\n]|$)/i)?.[1]?.trim() : "");
+  // Names and account details are not evidence of a spending purpose.
+  const text = transfer ? (purpose || "") : content;
   if (own) return { category: "Transfers between own accounts", description: "Own-account transfer" };
+  if (/\b(?:data\s+(?:bundle|package|plan|purchase|subscription)|internet\s+(?:bundle|package|plan)|mobile\s+data|bought\s+data|activated\s+data)\b/i.test(text))
+    return { category: "Data packages", description: "Data package purchase" };
   if (/\b(?:data\s+(?:package|bundle|plan|purchase)|internet\s+(?:package|bundle|plan)|mobile data|(?:\d+(?:\.\d+)?)\s*(?:gb|mb))\b/i.test(text) ||
       /\b(?:purchased|bought|recharged|activated)\b[^;\n]{0,80}\b(?:data|internet|bundle)\b/i.test(text))
     return { category: "Data packages", description: "Data package purchase" };
-  if (/\b(?:airtime|mobile credit|airtime recharge|top.?up|recharg(?:e|ed))\b/i.test(text))
+  if (/\b(?:airtime|mobile credit|airtime recharge|airtime top.?up)\b/i.test(text))
     return { category: "Airtime", description: "Airtime recharge" };
   if (/\b(?:cash withdrawal|withdraw(?:n|al)?|withdrew|atm withdrawal)\b/i.test(text))
     return { category: "Cash withdrawals", description: "Cash withdrawal" };
   const rules: [string, RegExp][] = [
+    ["Bill payments", /\b(?:bill payment|paid (?:a |the )?bill|bills? paid|biller|payment for (?:a |the )?bill)\b/i],
+    ["Merchant payments", /\b(?:merchant payment|paid (?:to )?merchant|payment to (?:a )?merchant|merchant pay|pay merchant)\b/i],
+    ["Deposits", /\b(?:cash deposit|bank deposit|deposited|deposit received|deposit of)\b/i],
+    ["Service payments", /\b(?:service payment|paid for (?:a )?service|payment for services|service fee payment)\b/i],
     ["Food and groceries", /\b(?:restaurant|cafe|coffee|grocery|groceries|market|food|bakery|supermarket)\b|ቡና|ምግብ/i],
     ["Transportation", /\b(?:taxi|ride|transport|fuel|petrol|bus|parking)\b/i],
     ["Education", /\b(?:school|tuition|univers(?:ity|tyd|ty)|education|college)\b/i],
@@ -35,13 +47,12 @@ export function transactionMeaning(message: string, type: TransactionDirection, 
     ["Bank fees", /\b(?:bank fee|account maintenance fee|transaction fee charged)\b/i],
   ];
   const category = rules.find(([, pattern]) => pattern.test(text))?.[0];
-  const transfer = /\b(?:transfer(?:red)?|sent|send)\b/i.test(text);
   const description = transfer ? (provider === "Telebirr" ? "Money transfer" : "Bank transfer")
     : /\b(?:pos purchase|card payment)\b/i.test(text) ? "Card payment"
     : /\b(?:salary|payroll)\b/i.test(text) ? "Salary deposit"
     : /\b(?:paid|payment|purchase(?:d|s)?)\b/i.test(text) ? "Payment"
     : type === "in" ? "Money received" : "Account debit";
-  return { category: category || (transfer ? "Transfers" : "Other"), description };
+  return { category: category || (transfer ? "Transfers" : "Uncategorized"), description: purpose || description };
 }
 
 export function exactAmountMatches(amount: number, query: string) {

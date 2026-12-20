@@ -58,9 +58,9 @@ test("identifies a mobile wallet balance without treating the recipient phone as
   const item = parseSms("You have transferred ETB 200 to Genet Girma (2519****6210). Your current E-Money Account balance is ETB 1281.70. Thank you for using telebirr.");
   assert.ok(item);
   const selection = selectWallets([item], {});
-  assert.equal(selection.confirmed.length, 1);
-  assert.equal(selection.confirmed[0].account, "");
-  assert.equal(selection.total, 1281.70);
+  assert.equal(selection.confirmed.length, 0);
+  assert.equal(selection.pending.length, 1);
+  assert.equal(selection.total, 0);
 });
 
 test("reads an explicitly named Telebirr owner number", () => {
@@ -82,7 +82,7 @@ test("offers an airtime number for confirmation without assuming ownership", () 
   const item = parseSms("You have recharged ETB 10.00 airtime for 251952474336 on 17/12/2026 19:35:07. Your current balance is ETB 1,483.70. Thank you for using telebirr.");
   assert.ok(item);
   const selection = selectWallets([item], {});
-  assert.equal(selection.confirmed[0].account, "");
+  assert.equal(selection.pending[0].account, "");
   assert.equal(selection.suggestions["Telebirr|"], "•••• 4336");
   const confirmed = selectWallets([item], { "Telebirr|4336": true });
   assert.equal(confirmed.confirmed[0].account, "•••• 4336");

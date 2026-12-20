@@ -23,9 +23,14 @@ export const CATEGORIES = [
   "Data packages",
   "Transfers",
   "Cash withdrawals",
+  "Bill payments",
+  "Merchant payments",
+  "Deposits",
+  "Service payments",
   "Bank fees",
   "Transfers between own accounts",
   "Other",
+  "Uncategorized",
 ];
 
 const makeId = () => globalThis.crypto?.randomUUID?.() || `txn-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -149,7 +154,7 @@ function findTransferRecipient(message: string) {
 }
 
 function findTransactionFees(message: string) {
-  const labels = /(?:service\s+charge|transaction\s+fee|\bfee\b|\bvat(?:\s*\([^)]*\))?|\bdisaster\s+recovery(?:\s*\([^)]*\))?|\bcharge\b)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/gi;
+  const labels = /(?:service\s+(?:charge|fee)|transaction\s+fee|\bvat(?:\s*\([^)]*\))?(?:\s+on\s+(?:the\s+)?service\s+fee)?|\bdisaster\s+recovery(?:\s*\([^)]*\))?|\bfee\b|\bcharge\b)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/gi;
   let total = 0;
   let match;
   while ((match = labels.exec(message))) {
@@ -170,8 +175,8 @@ function findFeeBreakdown(message: string, total: number) {
     const match = message.match(pattern);
     return match ? amountValue(match[1]) : 0;
   };
-  const serviceCharge = amountAfter(/\bservice\s+charge\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
-  const vat = amountAfter(/\bvat(?:\s*\([^)]*\))?\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
+  const serviceCharge = amountAfter(/\bservice\s+(?:charge|fee)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
+  const vat = amountAfter(/\bvat(?:\s*\([^)]*\))?(?:\s+on\s+(?:the\s+)?service\s+fee)?\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
   const disasterRecovery = amountAfter(/\bdisaster\s+recovery(?:\s*\([^)]*\))?\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
   return {
     serviceCharge,
@@ -204,13 +209,11 @@ export function getOwnedAccountNumber(item: { original?: string; account?: strin
   if (!item.original) return item.account || "";
   const explicit = findOwnedAccount(item.original) || (item.provider === "Telebirr" ? findOwnedMobileNumber(item.original) : "");
   if (explicit) return explicit;
+  // Telebirr transfer and recharge numbers describe the other party or top-up
+  // target. A balance alone cannot establish the owner's phone number.
+  if (item.provider === "Telebirr") return "";
   const transfer = findTransferAccounts(item.original);
-  if (item.type === "in") {
-    if (transfer.destination) return transfer.destination;
-    return item.account && maskAccountNumber(item.account) !== maskAccountNumber(transfer.source) ? item.account : "";
-  }
-  if (item.type === "out") return transfer.source || item.account || "";
-  return item.account || "";
+  return item.type === "in" ? transfer.destination : item.type === "out" ? transfer.source : "";
 }
 
 // Identify the wallet described by a transaction, using the account on the
@@ -229,6 +232,8 @@ export function hasWalletEvidence(item: { original?: string; account?: string; t
 export function splitSmsText(value: string) {
   const text = String(value || "").trim();
   if (!text) return [];
+  const greetings = text.split(/(?=Dear\s+(?:Mr\.?\s+)?[\p{L}])/u).map(part => part.trim()).filter(Boolean);
+  if (greetings.length > 1 && greetings.every(part => parseSms(part))) return greetings;
   const blocks = text.split(/\r?\n\s*\r?\n+/).map((part) => part.trim()).filter(Boolean);
   if (blocks.length > 1) {
     const parsedBlocks = blocks.filter((block) => parseSms(block));
@@ -306,7 +311,10 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
   const fee = findTransactionFees(message);
   const feeBreakdown = findFeeBreakdown(message, fee);
-  const phone = message.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?[\d*Xx]){8}\b/)?.[0].replace(/[\s-]/g, "") || "";
+  const partyText = type === "in"
+    ? content.match(/\bfrom\s+[^.\n]{1,100}/i)?.[0] || ""
+    : content.match(/\bto\s+[^.\n]{1,100}/i)?.[0] || "";
+  const phone = partyText.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?[\d*Xx]){8}(?![\d*Xx])/)?.[0].replace(/[\s-]/g, "") || "";
   const time = message.match(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)?\b/i)?.[0] || "";
   const provider = providerFrom(message, sms.senderId || sms.address);
   const account = getOwnedAccountNumber({ original: message, type, provider });
@@ -314,7 +322,11 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     ? (findOwnedMobileNumber(message) || findOwnedAccount(message)).replace(/[\s-]/g, "")
     : "";
   const walletNumber = /^(?:\+?251|0)9\d{8}$/.test(explicitWalletNumber) ? explicitWalletNumber : "";
+  const rechargeTarget = provider === "Telebirr" && /\b(?:airtime|recharg(?:e|ed)|top.?up)\b/i.test(content)
+    ? content.match(/\bfor\s+((?:\+?251|0)9\d{8})\b/i)?.[1] || "" : "";
   const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
+  const ownerNameHint = message.replace(/\\\s*/g, " ")
+    .match(/^Dear\s+(?:(?:Mr|Mrs|Ms|Miss)\.?\s+)?([\p{L}][\p{L}\p{M} .'-]{1,65}?)(?=\s+(?:you|your)\b|[,!])/iu)?.[1]?.trim() || "";
   const meaning = transactionMeaning(content, type, isOwnTransfer, provider);
   const person = (type === "in" ? sender : transferRecipient || receiver) || sender || transferRecipient || receiver;
   const timestamp = sms.timestamp || sms.date;
@@ -325,17 +337,19 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     messageId: sms.messageId || sms.id || "",
     amount,
     type,
-    sender,
-    receiver,
+    sender: type === "in" ? sender : "",
+    receiver: type === "out" ? receiver || transferRecipient : "",
     person,
     phone,
     provider,
     account: maskAccountNumber(account),
     walletNumber,
+    rechargeTargetNumber: rechargeTarget,
     ownedAccountNumber: /^\d{8,20}$/.test(account.replace(/[\s-]/g, "")) ? account.replace(/[\s-]/g, "") : "",
     sourceAccount: maskAccountNumber(transferAccounts.source || (type === "out" ? account : "")),
     destinationAccount: maskAccountNumber(transferAccounts.destination || (type === "in" ? account : "")),
     accountHolder,
+    ownerNameHint,
     reference,
     receiptUrl: receipt.url,
     receiptHost: receipt.host,
@@ -356,12 +370,19 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
 
 export function refreshTransactionMeaning(item: Transaction): Transaction {
   if (item.demo || !item.original) return item;
+  const parsed = parseSms({ body: item.original, senderId: item.provider });
   const meaning = transactionMeaning(item.original, item.type, item.isOwnTransfer, item.provider);
   return {
     ...item, ...meaning,
-    person: isPlaceholderParty(item.person) ? "" : item.person,
-    sender: isPlaceholderParty(item.sender) ? "" : item.sender,
-    receiver: isPlaceholderParty(item.receiver) ? "" : item.receiver,
+    ...(parsed ? {
+      person: parsed.person || "", sender: parsed.sender || "", receiver: parsed.receiver || "",
+      phone: parsed.phone || "", sourceAccount: parsed.sourceAccount, destinationAccount: parsed.destinationAccount,
+      ownerNameHint: parsed.ownerNameHint, account: parsed.account,
+    } : {
+      person: isPlaceholderParty(item.person) ? "" : item.person,
+      sender: isPlaceholderParty(item.sender) ? "" : item.sender,
+      receiver: isPlaceholderParty(item.receiver) ? "" : item.receiver,
+    }),
   };
 }
 
@@ -371,7 +392,8 @@ export function parseSmsBatch(messages: Parameters<typeof parseSms>[0][]) {
 
 export function cashFlowAmount(item: Partial<Transaction>) {
   const amount = Number(item?.amount) || 0;
-  if (item?.type !== "out" || item?.totalAmount == null) return amount;
+  if (item?.type !== "out") return amount;
+  if (item.totalAmount == null) return Math.round((amount + (Number(item.fee) || 0)) * 100) / 100;
   const reportedTotal = Number(item.totalAmount);
   return Number.isFinite(reportedTotal) && reportedTotal >= amount ? reportedTotal : amount;
 }

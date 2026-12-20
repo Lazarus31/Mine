@@ -3,7 +3,7 @@ export interface Transaction extends TransactionDetails {
   id: string; amount: number; provider: string; date: string;
   time?: string; timestamp?: number; reference?: string; balance?: number | null; fee?: number;
   totalAmount?: number | null; messageId?: string; original?: string; demo?: boolean;
-  walletNumber?: string; ownedAccountNumber?: string; receiptUrl?: string; receiptHost?: string; accountHolder?: string;
+  walletNumber?: string; rechargeTargetNumber?: string; ownedAccountNumber?: string; receiptUrl?: string; receiptHost?: string; accountHolder?: string; ownerNameHint?: string;
   feeBreakdown?: { serviceCharge: number; vat: number; disasterRecovery: number; other: number };
 }
 export interface AccountDetails {

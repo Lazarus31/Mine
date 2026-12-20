@@ -72,7 +72,7 @@ test("parses Telebirr transfers, Amharic names, spaced phone numbers, and fees",
   assert.equal(transaction.provider, "Telebirr");
   assert.equal(transaction.type, "out");
   assert.equal(transaction.person, "አበበ አለሙ");
-  assert.equal(transaction.phone, "+251911234567");
+  assert.equal(transaction.phone, "");
   assert.equal(transaction.balance, 1000);
   assert.equal(transaction.fee, 2);
 });
@@ -103,7 +103,7 @@ test("does not infer shopping from deposit or business from the substring bus", 
   const salary = parseSms("CBE: Your account was credited ETB 2,000.00 as salary deposit.");
   const business = parseSms("CBE: You paid ETB 500.00 for a business invoice.");
 
-  assert.equal(deposit.category, "Other");
+  assert.equal(deposit.category, "Deposits");
   assert.equal(salary.category, "Business");
   assert.equal(business.category, "Business");
 });

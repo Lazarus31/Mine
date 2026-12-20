@@ -7,7 +7,7 @@ import {
   ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, BarChart3,
   Bell, CalendarDays, Check, Eye, EyeOff, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, CloudUpload, CreditCard, Download, FileText, Filter,
-  LayoutDashboard, LockKeyhole, Menu, MoreHorizontal, Moon, Plus, Search,
+  HandCoins, LayoutDashboard, LockKeyhole, Menu, MoreHorizontal, Moon, Plus, Search,
   Settings, Shield, ShieldCheck, Sun, Users, Wallet, X,
 } from "lucide-react";
 import {
@@ -15,12 +15,13 @@ import {
   cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, hasWalletEvidence, parseSmsBatch, redactSmsText, refreshTransactionMeaning, splitSmsText, transactionFingerprint,
 } from "./data/finance.ts";
 import { exactAmountMatches, isPlaceholderParty, matchesTransactionSearch, sortTransactions, type TransactionSort } from "./data/transaction-meaning.ts";
-import { selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
+import { attachLinkedWallets, selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
 import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
 import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.ts";
 import { financeApi } from "./lib/api.ts";
 import TransactionDialog from "./components/TransactionReceipt.tsx";
+import FinancialPlanning from "./components/FinancialPlanning.tsx";
 import WalletSetupDialog from "./components/WalletSetupDialog.tsx";
 import CopyAccountButton from "./components/CopyAccountButton.tsx";
 import WalletBalanceDialog from "./components/WalletBalanceDialog.tsx";
@@ -29,12 +30,13 @@ import OwnerConsole from "./components/OwnerConsole.tsx";
 import { LanguageContext, useTranslate } from "./i18n.ts";
 import "./App.css";
 import "./mobile-polish.css";
+import "./planning.css";
 
 const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }> }>("SmsInbox");
 
 const navigation = [
   { label: "Overview", items: [{ name: "Dashboard", icon: LayoutDashboard }, { name: "Transactions", icon: ArrowLeftRight }] },
-  { label: "Your finances", items: [{ name: "People", icon: Users }, { name: "Calendar", icon: CalendarDays }, { name: "Analytics", icon: BarChart3 }, { name: "All accounts", icon: Wallet }] },
+  { label: "Your finances", items: [{ name: "People", icon: Users }, { name: "Calendar", icon: CalendarDays }, { name: "Analytics", icon: BarChart3 }, { name: "Debts & limits", icon: HandCoins }, { name: "All accounts", icon: Wallet }] },
 ];
 
 const mobileNavigation = [
@@ -53,6 +55,7 @@ const titleMap: Record<string, string[]> = {
   People: ["People", "The people connected to your money."],
   Calendar: ["Financial calendar", "Your money, day by day."],
   Analytics: ["Analytics", "Understand where your money goes."],
+  "Debts & limits": ["Debts & limits", "Track repayments and keep spending within your limits."],
   "All accounts": ["All accounts", "Your accounts, balances, and account details."],
   Settings: ["Settings", "Your preferences and privacy controls."],
   "Owner console": ["Owner console", "Manage access, opt-in usage insights, and shared account summaries."],
@@ -68,8 +71,8 @@ function scopedStorageKey(base: string, userId: string | undefined) {
 
 function clearLocalAccountData(userId: string | undefined) {
   const keys = userId
-    ? ["transactions", "categoryRules", "accountDetails", "walletDecisions", "balanceOverrides"].map((base) => scopedStorageKey(base, userId))
-    : ["finora.transactions", "finora.categoryRules", "mine.accountDetails", "mine.walletDecisions", "mine.balanceOverrides"];
+    ? ["transactions", "categoryRules", "accountDetails", "walletDecisions", "balanceOverrides", "planning"].map((base) => scopedStorageKey(base, userId))
+    : ["finora.transactions", "finora.categoryRules", "mine.accountDetails", "mine.walletDecisions", "mine.balanceOverrides", "mine.planning"];
   try {
     keys.forEach((key) => window.localStorage.removeItem(key));
     if (userId && readLocalPreference("mine.lastUserId") === userId) window.localStorage.removeItem("mine.lastUserId");
@@ -123,8 +126,8 @@ function readStoredTransactions(userId?: string): Transaction[] {
         ...repaired, category,
         ...(item.original ? { original } : {}),
         account: maskAccountNumber(item.original ? getOwnedAccountNumber(item) : item.account),
-        sourceAccount: item.sourceAccount ? maskAccountNumber(item.sourceAccount) : "",
-        destinationAccount: item.destinationAccount ? maskAccountNumber(item.destinationAccount) : "",
+        sourceAccount: repaired.sourceAccount ? maskAccountNumber(repaired.sourceAccount) : "",
+        destinationAccount: repaired.destinationAccount ? maskAccountNumber(repaired.destinationAccount) : "",
         receiptUrl: receipt.url,
         receiptHost: receipt.host,
       };
@@ -406,6 +409,7 @@ function MineApp() {
     }
   };
   const walletSelection = useMemo(() => selectWallets(transactions, walletDecisions, accountDetails, balanceOverrides), [transactions, walletDecisions, accountDetails, balanceOverrides]);
+  const displayTransactions = useMemo(() => attachLinkedWallets(transactions, accountDetails, walletDecisions), [transactions, accountDetails, walletDecisions]);
   const editingBalance = balanceEditor && walletSelection.confirmed.find(item =>
     walletKey(item.provider, item.account) === walletKey(balanceEditor.provider, balanceEditor.account));
   const updateBalanceOverride = (provider: string, account: string, amount: number | null) => {
@@ -688,12 +692,12 @@ function MineApp() {
     if (selected?.id === id) setSelected({ ...selected, category });
   };
 
-  const filteredTransactions = useMemo(() => transactions.filter((item) => {
+  const filteredTransactions = useMemo(() => displayTransactions.filter((item) => {
     const term = search.trim().toLowerCase();
     const matchesSearch = matchesTransactionSearch(item, term, [t(item.category || "Other"), t(transactionReason(item)), t(item.provider)]);
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
-  }), [transactions, search, filter, t]);
+  }), [displayTransactions, search, filter, t]);
 
   if (authLoading) {
     return <div className="auth-loading-screen"><img src="/icons/mine-logo.png" alt="" /><strong>Mine</strong><span>{t("Loading your workspace…")}</span></div>;
@@ -761,13 +765,15 @@ function MineApp() {
           {transactions.some((item) => item.demo) && <div className="demo-banner"><span className="demo-dot" /><strong>{t("Demo data")}</strong><span>{t("Sample transactions are shown to help you explore. Import your SMS to see your own financial picture.")}</span><button onClick={() => setActivePage("Settings")}>{t("Learn more")} <ArrowRight size={13} /></button></div>}
 
           {activePage === "Dashboard" && <Dashboard transactions={transactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} onImport={() => setImportOpen(true)} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} />}
+          {activePage === "Dashboard" && <button className="planning-shortcut" onClick={() => setActivePage("Debts & limits")}><HandCoins size={20}/><span><strong>Debts & spending limits</strong><small>Repayments, reminders and spending alerts</small></span><ChevronRight size={19}/></button>}
           {activePage === "Dashboard" && walletSelection.pending.length > 0 && <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Review detected wallets")} · {walletSelection.pending.length}</span><ChevronRight size={17}/></button>}
           {activePage === "Dashboard" && (missingProviders.length > 0 || walletSelection.discovered.some(item => !item.displayNumber) || (realTransactions.length > 0 && walletSelection.confirmed.some(item => !item.displayNumber))) &&
             <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Add missing account numbers")}</span><ChevronRight size={17}/></button>}
           {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
-          {activePage === "People" && <PeoplePage items={transactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={setPersonDetail} />}
-          {activePage === "Calendar" && <CalendarPage items={transactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
-          {activePage === "Analytics" && <AnalyticsPage items={transactions} dateRange={dateRange} setDateRange={setDateRange} />}
+          {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={setPersonDetail} />}
+          {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
+          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} />}
+          <FinancialPlanning key={authUser?.id || "guest"} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
           {activePage === "Owner console" && authUser?.role !== "owner" && <EmptyPanel title="Owner sign-in required" detail="Sign in with the configured owner email to open the management console." />}
@@ -1151,7 +1157,7 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
     {selection.pending.length > 0 && <section className="wallet-review panel"><h2>{t("Review detected wallets")}</h2><p>{t("Choose which accounts belong to you. Unconfirmed wallets are excluded from totals.")}</p>
       {selection.pending.map(account => <div className="wallet-review-row" key={walletKey(account.provider, account.account)}>
         <ProviderLogo name={account.provider}/><div><strong>{t(name(account.provider))}</strong><small>{account.account || t("Account number not provided")}</small></div>
-        <div className="wallet-review-actions"><button className="button button-secondary" onClick={() => onDecision(account.provider, account.account, false)}>{t("Exclude")}</button><button className="button button-primary" onClick={() => onDecision(account.provider, account.account, true)}>{t("Confirm wallet")}</button></div>
+        <div className="wallet-review-actions"><button className="button button-secondary" onClick={() => onDecision(account.provider, account.account, false)}>{t("Exclude")}</button><button className="button button-primary" onClick={() => account.account ? onDecision(account.provider, account.account, true) : onAddAccount(account.provider)}>{t(account.account ? "Confirm wallet" : "Add account number")}</button></div>
       </div>)}
     </section>}
     {!balances.accounts.length && !selection.pending.length && !selection.manualOnly.length && !selection.discovered.length && !missingProviders.length && <EmptyPanel title="No wallets yet" detail="Import a balance SMS to find wallets for review."/>}
