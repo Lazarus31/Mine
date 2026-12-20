@@ -11,6 +11,7 @@ import {
   CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
   cashFlowAmount, filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, splitSmsText, transactionFingerprint,
 } from "./data/finance.js";
+import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.js";
 import { financeApi } from "./lib/api.js";
 import AuthDialog from "./components/AuthDialog.jsx";
 import OwnerConsole from "./components/OwnerConsole.jsx";
@@ -598,7 +599,7 @@ function MineApp() {
 
   const filteredTransactions = transactions.filter((item) => {
     const term = search.trim().toLowerCase();
-    const matchesSearch = !term || [item.person, item.sender, item.receiver, item.phone, item.reference, item.provider, item.description, item.receiptUrl]
+    const matchesSearch = !term || [item.person, item.sender, item.receiver, item.phone, item.sourceAccount, item.destinationAccount, item.account, item.reference, item.provider, item.description, item.category]
       .filter(Boolean).some((value) => value.toLowerCase().includes(term));
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
@@ -842,8 +843,10 @@ function PeoplePage({ items, query, setQuery, onSelect }) {
     items.forEach((item) => {
       const name = item.person || item.sender || item.receiver;
       if (!name || name === "Unknown") return;
-      if (!map.has(name)) map.set(name, { name, items: [], received: 0, sent: 0, phone: item.phone });
-      const person = map.get(name);
+      const key = partyKey(item);
+      if (!key) return;
+      if (!map.has(key)) map.set(key, { key, name, items: [], received: 0, sent: 0, phone: counterpartyAccount(item) });
+      const person = map.get(key);
       person.items.push(item);
       if (item.type === "in") person.received += item.amount;
       else person.sent += item.amount;
@@ -854,7 +857,7 @@ function PeoplePage({ items, query, setQuery, onSelect }) {
   return <>
     <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} /><span className="visually-hidden">{t("Search people or phone numbers...")}</span></div><span className="muted-copy">{people.length} {t("people found")}</span></div>
     {person ? <section className="panel person-detail"><button className="back-link" onClick={() => setPerson(null)}><ChevronLeft size={16} /> {t("All people")}</button><div className="person-profile"><div className="avatar person-avatar">{person.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div><div><h2>{person.name}</h2><p>{person.phone || t("No phone number in messages")} · {person.items.length} {t("transactions")}</p></div></div><div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(person.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(person.sent)}</strong></div></div><TransactionRows items={person.items} onSelect={onSelect} /></section>
-      : people.length ? <section className="people-grid">{people.map((entry) => <button className="panel person-card" key={entry.name} onClick={() => setPerson(entry)}><div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16} /></div><h3>{entry.name}</h3><p>{entry.phone || `${entry.items.length} ${t("transactions")}`}</p><div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div></button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here." />}
+      : people.length ? <section className="people-grid">{people.map((entry) => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}><div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16} /></div><h3>{entry.name}</h3><p>{entry.phone || `${entry.items.length} ${t("transactions")}`}</p><div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div></button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here." />}
   </>;
 }
 
@@ -1119,14 +1122,14 @@ function TransactionRows({ items, onSelect }) {
     const accountFlow = item.sourceAccount || item.destinationAccount
       ? `${item.sourceAccount || "—"} → ${item.destinationAccount || "—"}`
       : flow;
-    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(item.description) || t("Transaction")} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{accountFlow}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.totalAmount != null && item.totalAmount !== item.amount && <small>{t("Total debit")}: {money(item.totalAmount)}</small>}{item.fee > 0 && item.totalAmount == null && <small>{t("Fees")}: {money(item.fee)}</small>}{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
+    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(transactionReason(item))} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{t(item.type === "in" ? "From" : "To")} · {counterpartyAccount(item) || accountFlow}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.totalAmount != null && item.totalAmount !== item.amount && <small>{t("Total debit")}: {money(item.totalAmount)}</small>}{item.fee > 0 && item.totalAmount == null && <small>{t("Fees")}: {money(item.fee)}</small>}{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
   })}</div>;
 }
 
 function TransactionTable({ items, onSelect }) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
-  return <div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || t(item.description) || item.provider}</strong><small>{t(item.category || "Uncategorized")}</small></span></td><td>{item.provider}</td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>;
+  return <div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td>{item.provider}</td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>;
 }
 
 function CategoryIcon({ name }) {
