@@ -660,7 +660,7 @@ function MineApp() {
           </div>
           {transactions.some((item) => item.demo) && <div className="demo-banner"><span className="demo-dot" /><strong>{t("Demo data")}</strong><span>{t("Sample transactions are shown to help you explore. Import your SMS to see your own financial picture.")}</span><button onClick={() => setActivePage("Settings")}>{t("Learn more")} <ArrowRight size={13} /></button></div>}
 
-          {activePage === "Dashboard" && <Dashboard transactions={transactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
+          {activePage === "Dashboard" && <Dashboard transactions={transactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} onImport={() => setImportOpen(true)} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} />}
           {activePage === "Dashboard" && walletSelection.pending.length > 0 && <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Review detected wallets")} · {walletSelection.pending.length}</span><ChevronRight size={17}/></button>}
           {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
           {activePage === "People" && <PeoplePage items={transactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} />}
@@ -715,7 +715,7 @@ function MineApp() {
   );
 }
 
-function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect, onImport }: DashboardProps) {
+function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect, onImport, hidden, onToggleHidden }: DashboardProps) {
   const t = useTranslate();
   const [mobileRange, setMobileRange] = useState("This week");
   const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, mobileRange);
@@ -745,9 +745,25 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   return <>
     <section className="mobile-overview" aria-label={t("Financial overview")}>
       <article className="mobile-wallet-summary">
-        <div className="mobile-wallet-heading"><div><span>{t("Total balances")}</span><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div><button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16} /></button></div>
-        {balances.accounts.length ? <><div className="mobile-wallet-chart" aria-hidden="true">{balances.accounts.map((account, index) => <span key={index} style={{flex: Math.max(account.balance, 0), background: account.provider === "Telebirr" ? "#76955e" : account.provider === "Commercial Bank of Ethiopia" ? "#a46c9f" : "#6d8eb5"}}/>)}</div><div className="mobile-wallet-list">{balances.accounts.slice(0, 3).map((account) => <div className="mobile-wallet-row" key={`${account.provider}-${account.account || "account"}`}><span className="mobile-wallet-dot" style={{background: account.provider === "Telebirr" ? "#76955e" : account.provider === "Commercial Bank of Ethiopia" ? "#a46c9f" : "#6d8eb5"}} /><span className="mobile-wallet-name">{account.provider === "Commercial Bank of Ethiopia" ? "CBE" : t(account.provider)} <small>{account.account || t("No account number")}</small></span><strong>{money(account.balance)}</strong></div>)}</div></> : <p className="mobile-wallet-empty">{t("Import a balance SMS to see your wallets here.")}</p>}
+        <div className="mobile-card-top">
+          <span className="mobile-card-brand"><Wallet size={19} /> {t("Total balances")}</span>
+          <div className="mobile-card-actions">
+            <button className="mobile-card-eye" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
+            <button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16} /></button>
+          </div>
+        </div>
+        <div className="mobile-wallet-heading">
+          <div><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div>
+        </div>
+        <p className="mobile-card-caption">{t(balances.accounts.length ? "Latest SMS-confirmed balances" : "Import a balance SMS to see your wallets here.")}</p>
       </article>
+      {balances.accounts.length > 0 && <div className="mobile-wallet-breakdown">
+        {balances.accounts.map((account) => <div className="mobile-wallet-row" key={account.provider + account.account}>
+          <span className="mobile-wallet-dot" style={{background: account.provider === "Telebirr" ? "#76955e" : account.provider === "Commercial Bank of Ethiopia" ? "#a46c9f" : "#6d8eb5"}} />
+          <span className="mobile-wallet-name">{account.provider === "Commercial Bank of Ethiopia" ? "CBE" : t(account.provider)} <small>{account.account || t("No account number")}</small></span>
+          <strong>{money(account.balance)}</strong>
+        </div>)}
+      </div>}
 
       <button className="mobile-import-button" onClick={onImport}><CloudUpload size={18}/>{t("Import SMS")}</button><article className="mobile-period-card">
         <div className="mobile-section-heading"><h2>{t("Current periods")}</h2><span>{mobilePeriodTransactions.length} {t("transactions")}</span></div>
@@ -904,15 +920,21 @@ function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onS
   while (cells.length % 7) cells.push(null);
   const selectedItems = items.filter((item) => item.date?.slice(0, 10) === selectedDay);
   const today = getTodayAddis();
-  const changeMonth = (step: number) => setMonth(new Date(Date.UTC(year, monthIndex + step, 15)));
+  const changeMonth = (step: number) => {
+    const next = new Date(Date.UTC(year, monthIndex + step, 15));
+    const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+    const day = Math.min(Number(selectedDay.slice(-2)) || 1, last);
+    setMonth(next);
+    setSelectedDay(next.toISOString().slice(0, 7) + "-" + String(day).padStart(2, "0"));
+  };
   return <div className="calendar-layout"><section className="panel calendar-panel">
     <div className="calendar-heading"><div><h2>{month.toLocaleDateString(dateLocale, { month: "long", year: "numeric", timeZone: "UTC" })}</h2><p>{t("Income and expenses by day")}</p></div><div className="calendar-controls"><button className="button button-secondary today-button" onClick={() => { const todayDate = getTodayAddis(); const [todayYear, todayMonth] = todayDate.split("-").map(Number); setMonth(new Date(Date.UTC(todayYear, todayMonth - 1, 15))); setSelectedDay(todayDate); }}>{t("Today")}</button><button className="icon-button" onClick={() => changeMonth(-1)} aria-label={t("Previous month")}><ChevronLeft size={17} /></button><button className="icon-button" onClick={() => changeMonth(1)} aria-label={t("Next month")}><ChevronRight size={17} /></button></div></div>
     <div className="calendar-grid weekdays">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day}>{t(day)}</div>)}</div>
     <div className="calendar-grid">{cells.map((day, index) => {
       const date = day ? `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}` : "";
       const stat = dayStats[date];
-      return <button key={`${date}-${index}`} disabled={!day} onClick={() => setSelectedDay(date)} className={`calendar-cell${selectedDay === date ? " selected" : ""}${today === date ? " today" : ""}${stat ? " has-activity" : ""}`}>
-        {day && <><span className="calendar-day-number">{day}</span>{stat && <span className="day-activity"><span className="day-in">+{shortMoney(stat.income)}</span><span className="day-out">−{shortMoney(stat.expense)}</span></span>}</>}
+      return <button key={`${date}-${index}`} disabled={!day} aria-pressed={selectedDay === date} aria-label={date || undefined} onClick={() => setSelectedDay(date)} className={`calendar-cell${selectedDay === date ? " selected" : ""}${today === date ? " today" : ""}${stat ? " has-activity" : ""}`}>
+        {day && <><span className="calendar-day-number">{day}</span>{stat && <span className="day-activity">{stat.income > 0 && <span className="day-in">+{shortMoney(stat.income)}</span>}{stat.expense > 0 && <span className="day-out">−{shortMoney(stat.expense)}</span>}</span>}</>}
       </button>;
     })}</div>
   </section><aside className="panel day-detail"><p className="eyebrow">{t("DAILY ACTIVITY")}</p><h2>{new Date(`${selectedDay}T12:00:00Z`).toLocaleDateString(dateLocale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</h2>{dayStats[selectedDay] ? <><div className="day-summary"><div><span>{t("Money in")}</span><strong className="positive-text">{money(dayStats[selectedDay].income)}</strong></div><div><span>{t("Money out")}</span><strong>{money(dayStats[selectedDay].expense)}</strong></div><div><span>{t("Net flow")}</span><strong>{money(dayStats[selectedDay].income - dayStats[selectedDay].expense)}</strong></div></div><p className="day-count">{dayStats[selectedDay].count} {t("transactions")}</p><TransactionRows items={selectedItems} onSelect={onSelect} /></> : <EmptyState title="A quiet day" detail="No activity recorded for this date." />}</aside></div>;
@@ -961,11 +983,16 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
       const detail = savedAccounts.find(item => walletKey(item.provider, item.accountNumber) === walletKey(account.provider, account.account));
       return <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>
         <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{name(account.provider)}</span><strong className="account-balance">{money(account.balance)}</strong></div>
-        <p className="account-number">{account.account || t("Account number not provided")}</p>
+        <p className="account-number">{selection.confirmed.find(item => walletKey(item.provider, item.account) === walletKey(account.provider, account.account))?.displayNumber || account.account || t("Account number not provided")}</p>
         {detail?.holderName && <h3>{detail.holderName}</h3>}
         <div className="wallet-card-bottom"><span>{account.date ? prettyDate(account.date, language) : t("Date not provided")}</span><button onClick={() => onDecision(account.provider, account.account, false)}>{t("Remove from wallets")}</button></div>
       </article>;
     })}</section>
+    {Object.entries(selection.suggestions).map(([key, number]) => <section className="wallet-review panel" key={key}>
+      <h2>{t("Check your Telebirr number")}</h2>
+      <p>{t("This number appeared in an airtime recharge. Confirm it only if it belongs to you.")}</p>
+      <div className="wallet-number-suggestion"><strong>{number}</strong><button className="button button-primary" onClick={() => onDecision("Telebirr", number, true)}>{t("Use this number")}</button></div>
+    </section>)}
     {selection.pending.length > 0 && <section className="wallet-review panel"><h2>{t("Review detected wallets")}</h2><p>{t("Choose which accounts belong to you. Unconfirmed wallets are excluded from totals.")}</p>
       {selection.pending.map(account => <div className="wallet-review-row" key={walletKey(account.provider, account.account)}>
         <ProviderLogo name={account.provider}/><div><strong>{name(account.provider)}</strong><small>{account.account || t("Account number not provided")}</small></div>

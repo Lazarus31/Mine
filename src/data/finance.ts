@@ -183,12 +183,22 @@ function findTotalAmount(message: string) {
 }
 
 function findOwnedAccount(message: string) {
-  return message.match(/\b(?:your|my)\s+(?:(?:e-money|mobile money|bank)\s+)?(?:account|wallet)\s*(?:(?:no\.?|number|ending)\s*)?(?:is\s*)?[:#-]?\s*([\d*Xx•][\d*Xx• -]{3,})/i)?.[1]?.trim() || "";
+  return message.match(/\b(?:your|my)\s+(?:(?:e-money|mobile money|bank|telebirr)\s+)?(?:account|wallet)\s*(?:(?:no\.?|number|ending)\s*)?(?:is\s*)?[:#-]?\s*([\d*Xx•][\d*Xx• -]{3,})/i)?.[1]?.trim() || "";
 }
 
-export function getOwnedAccountNumber(item: { original?: string; account?: string; type?: string }) {
+function findOwnedMobileNumber(message: string) {
+  return message.match(/\b(?:your|my)\s+(?:registered\s+)?(?:telebirr\s+)?(?:mobile|phone|telephone|telebirr)\s+(?:account\s+)?(?:number|no\.?)\s*(?:is\s*)?[:#-]?\s*([+\d*Xx•][\d*Xx• + -]{6,})/i)?.[1]?.trim() || "";
+}
+
+export function suggestedWalletNumber(item: { original?: string; provider?: string }) {
+  if (item.provider !== "Telebirr" || !item.original || !/\b(?:airtime|recharg(?:e|ed)|top.?up)\b/i.test(item.original)) return "";
+  const target = item.original.match(/\b(?:airtime|recharge|recharged|top.?up)\b[^.\n]{0,70}?\bfor\s+(?:(?:number|mobile number)\s*)?([+\d*Xx•][\d*Xx• + -]{6,})/i)?.[1] || "";
+  return maskAccountNumber(target);
+}
+
+export function getOwnedAccountNumber(item: { original?: string; account?: string; type?: string; provider?: string }) {
   if (!item.original) return item.account || "";
-  const explicit = findOwnedAccount(item.original);
+  const explicit = findOwnedAccount(item.original) || (item.provider === "Telebirr" ? findOwnedMobileNumber(item.original) : "");
   if (explicit) return explicit;
   const transfer = findTransferAccounts(item.original);
   if (item.type === "in") {
@@ -203,7 +213,7 @@ export function getOwnedAccountNumber(item: { original?: string; account?: strin
 // owner's side of the message. A counterparty number is never ownership evidence.
 export function hasWalletEvidence(item: { original?: string; account?: string; type?: string; provider?: string }) {
   if (!item.original || !item.provider || item.provider === "Other provider" || !PROVIDERS.includes(item.provider)) return false;
-  const explicit = findOwnedAccount(item.original);
+  const explicit = findOwnedAccount(item.original) || (item.provider === "Telebirr" ? findOwnedMobileNumber(item.original) : "");
   const transfer = findTransferAccounts(item.original);
   const owned = explicit || (item.type === "in" ? transfer.destination : item.type === "out" ? transfer.source : "");
   const account = maskAccountNumber(getOwnedAccountNumber(item));
@@ -311,12 +321,16 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const feeBreakdown = findFeeBreakdown(message, fee);
   const phone = message.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?[\d*Xx]){8}\b/)?.[0].replace(/[\s-]/g, "") || "";
   const time = message.match(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)?\b/i)?.[0] || "";
-  const account = getOwnedAccountNumber({ original: message, type });
+  const provider = providerFrom(message, sms.senderId || sms.address);
+  const account = getOwnedAccountNumber({ original: message, type, provider });
+  const explicitWalletNumber = provider === "Telebirr"
+    ? (findOwnedMobileNumber(message) || findOwnedAccount(message)).replace(/[\s-]/g, "")
+    : "";
+  const walletNumber = /^(?:\+?251|0)9\d{8}$/.test(explicitWalletNumber) ? explicitWalletNumber : "";
   const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
   const description = message.match(/\b(data package|internet bundle|airtime|recharge|top.?up|ATM withdrawal|POS purchase|card payment|salary deposit|money transfer|transfer received|transfer sent)\b/i)?.[0]
     || (/\btransfer(?:red)?\b/i.test(message) ? "Bank transfer" : "");
   const person = (type === "in" ? sender : transferRecipient || receiver) || sender || transferRecipient || receiver;
-  const provider = providerFrom(message, sms.senderId || sms.address);
   const timestamp = sms.timestamp || sms.date;
   const receipt = findReceiptDetails(message);
 
@@ -331,6 +345,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     phone,
     provider,
     account: maskAccountNumber(account),
+    walletNumber,
     sourceAccount: maskAccountNumber(transferAccounts.source || (type === "out" ? account : "")),
     destinationAccount: maskAccountNumber(transferAccounts.destination || (type === "in" ? account : "")),
     accountHolder,

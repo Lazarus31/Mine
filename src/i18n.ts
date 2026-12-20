@@ -3,6 +3,9 @@ import { createContext, useCallback, useContext } from "react";
 export const LanguageContext = createContext<{ language: string; setLanguage: (language: string) => void }>({ language: "en", setLanguage: () => {} });
 
 const amharic: Record<string, string> = {
+  "Check your Telebirr number": "የቴሌብር ቁጥርዎን ያረጋግጡ",
+  "This number appeared in an airtime recharge. Confirm it only if it belongs to you.": "ይህ ቁጥር በአየር ሰዓት መሙያ መልዕክት ታይቷል። የእርስዎ ከሆነ ብቻ ያረጋግጡ።",
+  "Use this number": "ይህን ቁጥር ተጠቀም",
   "Show more": "ተጨማሪ አሳይ",
   "Transaction receipt": "የግብይት ደረሰኝ",
   "No bank receipt link in this message.": "በዚህ መልእክት የባንክ ደረሰኝ አገናኝ የለም።",

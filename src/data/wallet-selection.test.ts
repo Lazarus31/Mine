@@ -62,3 +62,43 @@ test("identifies a mobile wallet balance without treating the recipient phone as
   assert.equal(selection.confirmed[0].account, "");
   assert.equal(selection.total, 1281.70);
 });
+
+test("reads an explicitly named Telebirr owner number", () => {
+  const item = parseSms("Your Telebirr mobile number is 251952474336. You have received ETB 150 from Genet Girma (2519****6210). Your current E-Money Account balance is ETB 1695.70. Thank you for using telebirr.");
+  assert.ok(item);
+  const selection = selectWallets([item], {});
+  assert.equal(selection.confirmed[0].account, "•••• 4336");
+  assert.equal(selection.confirmed[0].displayNumber, "251952474336");
+});
+
+test("uses the explicitly named owner even when a sender phone appears first", () => {
+  const item = parseSms("You have received ETB 150 from Genet Girma (251911116210). Your Telebirr mobile number is 251952474336. Your current E-Money Account balance is ETB 1695.70. Thank you for using telebirr.");
+  assert.ok(item);
+  const selection = selectWallets([item], {});
+  assert.equal(selection.confirmed[0].displayNumber, "251952474336");
+});
+
+test("offers an airtime number for confirmation without assuming ownership", () => {
+  const item = parseSms("You have recharged ETB 10.00 airtime for 251952474336 on 17/12/2026 19:35:07. Your current balance is ETB 1,483.70. Thank you for using telebirr.");
+  assert.ok(item);
+  const selection = selectWallets([item], {});
+  assert.equal(selection.confirmed[0].account, "");
+  assert.equal(selection.suggestions["Telebirr|"], "•••• 4336");
+  const confirmed = selectWallets([item], { "Telebirr|4336": true });
+  assert.equal(confirmed.confirmed[0].account, "•••• 4336");
+  assert.equal(confirmed.confirmed[0].displayNumber, "251952474336");
+  assert.equal(confirmed.total, 1483.70);
+  const excluded = selectWallets([item], { "Telebirr|4336": false });
+  assert.equal(excluded.total, 0);
+  assert.equal(excluded.excluded.length, 1);
+});
+
+test("does not suggest a recipient or choose between different recharge numbers", () => {
+  const transfer = parseSms("You have transferred ETB 200 to Genet Girma (2519****6210). Your current E-Money Account balance is ETB 1281.70. Thank you for using telebirr.");
+  const recharge = (phone: string) => parseSms("You have recharged ETB 10 airtime for " + phone + ". Your current balance is ETB 1000. Thank you for using telebirr.");
+  const a = recharge("251952474336");
+  const b = recharge("251911112222");
+  assert.ok(transfer && a && b);
+  assert.deepEqual(selectWallets([transfer], {}).suggestions, {});
+  assert.deepEqual(selectWallets([a, b], {}).suggestions, {});
+});

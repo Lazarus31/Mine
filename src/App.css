@@ -771,3 +771,102 @@ button { -webkit-tap-highlight-color:transparent; }
 .transaction-page .table-summary,.transaction-page .table-sort,.transaction-page .table-sort button{font-size:13px}
 .transaction-page .period-tabs button{min-height:42px;font-size:13px}
 }
+
+
+/* Phone layouts for the balance card, calendar and transaction details. */
+@media (max-width:760px) {
+  .mobile-wallet-summary {
+    position:relative; isolation:isolate; overflow:hidden;
+    min-height:165px; padding:20px; border:1px solid #37836c;
+    border-radius:22px; color:#f4fff8;
+    background:linear-gradient(120deg,#123e36 0%,#165947 65%,#267459 100%);
+    box-shadow:0 7px 18px #103d3824;
+  }
+  .mobile-wallet-summary::after {
+    display:block; content:""; position:absolute; z-index:-1;
+    width:180px; height:180px; right:-82px; top:22px;
+    border:1px solid #bdebd239; border-radius:50%;
+    box-shadow:0 0 0 17px #bdebd214,0 0 0 35px #bdebd212,0 0 0 54px #bdebd20d;
+    pointer-events:none;
+  }
+  .mobile-card-top,.mobile-card-brand {
+    display:flex; align-items:center; gap:8px;
+  }
+  .mobile-card-top { justify-content:space-between; }
+  .mobile-card-brand { color:#d3f2df; font-size:14px; font-weight:650; }
+  .mobile-card-top button {
+    display:flex; align-items:center; gap:3px; min-height:44px;
+    padding:0 10px; border:1px solid #ffffff35; border-radius:12px;
+    color:#f4fff8; background:#ffffff19; font-size:13px; font-weight:650;
+  }
+  .mobile-wallet-heading { margin-top:15px; }
+  .mobile-wallet-heading>div>strong {
+    color:#fff; font-size:clamp(24px,7.1vw,38px); line-height:1.18;
+    letter-spacing:-1px; white-space:normal; overflow-wrap:anywhere;
+    font-variant-numeric:tabular-nums;
+  }
+  .mobile-card-caption { margin:8px 0 0; color:#c9e6d5; font-size:12px; line-height:1.4; }
+  .mobile-wallet-breakdown { padding:3px 12px; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
+  .mobile-wallet-breakdown .mobile-wallet-row { min-height:54px; gap:10px; }
+  .mobile-wallet-breakdown .mobile-wallet-row+.mobile-wallet-row { border-top:1px solid var(--line); }
+  .mobile-wallet-breakdown .mobile-wallet-row>strong { font-size:14px; font-variant-numeric:tabular-nums; }
+  .wallet-private .mobile-wallet-heading strong { color:transparent; position:relative; }
+  .wallet-private .mobile-wallet-heading strong::after {
+    content:"••••••"; position:absolute; inset:0; color:#fff; letter-spacing:2px;
+  }
+  .calendar-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  .calendar-panel,.day-detail { min-width:0; width:100%; padding:14px 10px; border-radius:18px; }
+  .calendar-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:0 3px; margin-bottom:15px; }
+  .calendar-heading h2 { margin:0; font-size:clamp(19px,5vw,24px); font-weight:720; line-height:1.25; }
+  .calendar-heading p { margin:4px 0 0; font-size:13px; line-height:1.4; }
+  .calendar-controls { display:flex; align-items:center; gap:3px; }
+  .calendar-controls .icon-button,.calendar-controls .today-button { min-height:44px; }
+  .calendar-controls .icon-button { width:40px; }
+  .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+  .calendar-grid.weekdays { margin:0 0 5px; }
+  .calendar-grid.weekdays>div { padding:3px 0; text-align:center; font-size:11px; font-weight:600; }
+  .calendar-cell {
+    min-width:0; min-height:66px; padding:5px 2px; gap:3px;
+    align-items:center; border:1px solid transparent; border-radius:9px;
+  }
+  .calendar-cell.has-activity { background:color-mix(in srgb,var(--green) 8%,var(--panel)); }
+  .calendar-cell.selected,.dark .calendar-cell.selected { border-color:var(--green); background:color-mix(in srgb,var(--green) 17%,var(--panel)); }
+  .calendar-day-number { width:23px; height:23px; font-size:14px; font-weight:650; }
+  .day-activity { align-items:center; gap:2px; font-size:clamp(9px,2.7vw,12px); line-height:1.2; overflow:visible; }
+  .day-activity span { max-width:100%; white-space:nowrap; }
+  .day-in { color:#178057; }
+  .day-out { color:#ae533e; }
+  .dark .day-in { color:#8fdfb3; }
+  .dark .day-out { color:#f2a28f; }
+  .day-detail { padding:16px 12px; }
+  .day-detail .eyebrow { font-size:11px; }
+  .day-detail h2 { font-size:20px; font-weight:700; }
+  .day-summary { gap:10px; margin-top:12px; }
+  .day-summary span,.day-summary strong,.day-count { font-size:13px; }
+  .transaction-card-head {
+    display:grid; grid-template-columns:40px minmax(0,1fr);
+    gap:5px 10px; align-items:start; width:100%;
+  }
+  .transaction-provider-mark { grid-column:1; grid-row:1 / 3; }
+  .transaction-card-title { grid-column:2; grid-row:1; min-width:0; overflow:visible; }
+  .transaction-card-title strong { font-size:16px; line-height:1.3; overflow-wrap:break-word; word-break:normal; }
+  .transaction-card-title small,.transaction-card-money small { font-size:12px; line-height:1.4; }
+  .transaction-card-money { grid-column:2; grid-row:2; max-width:none; align-items:flex-start; }
+  .transaction-card-money strong { font-size:16px; white-space:normal; }
+  .day-detail .transaction-card { width:100%; min-width:0; }
+  .wallet-number-suggestion { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; font-size:13px; }
+  .wallet-number-suggestion button { min-height:44px; }
+}
+@media (max-width:360px) {
+  .calendar-panel { padding:12px 6px; }
+  .calendar-grid { gap:2px; }
+  .calendar-cell { min-height:61px; padding:4px 1px; }
+  .transaction-card-head { grid-template-columns:34px minmax(0,1fr); gap:5px 8px; }
+}
+
+@media(max-width:760px){
+  .mobile-card-actions{display:flex;align-items:center;gap:6px}
+  .mobile-card-actions .mobile-card-eye{width:44px;justify-content:center;padding:0}
+  .mobile-card-brand{min-width:0}
+  .calendar-controls .icon-button{width:44px;height:44px;background:var(--canvas);border:1px solid var(--line);border-radius:12px}
+}

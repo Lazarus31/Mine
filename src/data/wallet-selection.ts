@@ -1,4 +1,4 @@
-import { getAccountBalances, getOwnedAccountNumber, hasWalletEvidence } from "./finance.ts";
+import { getAccountBalances, getOwnedAccountNumber, hasWalletEvidence, suggestedWalletNumber } from "./finance.ts";
 import type { Transaction } from "../models.ts";
 
 export type WalletDecisions = Record<string, boolean>;
@@ -10,7 +10,16 @@ export function walletKey(provider: string, account: string) {
 export function selectWallets(transactions: Transaction[], decisions: WalletDecisions) {
   const real = transactions.filter(item => !item.demo);
   const demo = !real.length && transactions.some(item => item.demo);
-  const candidates = getAccountBalances(demo ? transactions : real).accounts;
+  const suggestions: Record<string, string> = {};
+  const candidates = getAccountBalances(demo ? transactions : real).accounts.map(account => {
+    if (account.provider !== "Telebirr" || account.account) return account;
+    const numbers = new Set(real.map(suggestedWalletNumber).filter(Boolean));
+    if (numbers.size !== 1) return account;
+    const number = [...numbers][0];
+    if (decisions[walletKey(account.provider, number)] !== undefined) return { ...account, account: number };
+    suggestions[walletKey(account.provider, "")] = number;
+    return account;
+  });
   const evidenced = new Set(real.filter(item => item.balance != null && hasWalletEvidence(item))
     .map(item => walletKey(item.provider, getOwnedAccountNumber(item))));
   const providerCounts = new Map<string, number>();
@@ -25,5 +34,14 @@ export function selectWallets(transactions: Transaction[], decisions: WalletDeci
     return decisions[key] === undefined && !confirmed.includes(item);
   });
   const excluded = candidates.filter(item => decisions[walletKey(item.provider, item.account)] === false);
-  return { candidates, confirmed, pending, excluded, total: confirmed.reduce((sum, item) => sum + item.balance, 0) };
+  const withDisplayNumbers = confirmed.map(account => {
+    const lastFour = account.account.replace(/\D/g, "");
+    const matching = account.provider === "Telebirr" && real.find(item => item.provider === "Telebirr" && (item.walletNumber || item.phone) &&
+      (item.walletNumber || item.phone || "").replace(/\D/g, "").length >= 10 &&
+      (item.walletNumber || item.phone || "").replace(/\D/g, "").endsWith(lastFour) &&
+      (getOwnedAccountNumber(item).replace(/\D/g, "").endsWith(lastFour) ||
+        suggestedWalletNumber(item).replace(/\D/g, "").endsWith(lastFour)));
+    return { ...account, displayNumber: lastFour && matching ? matching.walletNumber || matching.phone || "" : "" };
+  });
+  return { candidates, confirmed: withDisplayNumbers, pending, excluded, suggestions, total: confirmed.reduce((sum, item) => sum + item.balance, 0) };
 }
