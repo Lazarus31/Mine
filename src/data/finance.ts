@@ -133,8 +133,9 @@ export function redactSmsText(message: string) {
 }
 
 function findTransferAccounts(message: string) {
-  const match = message.match(/\bfrom\s+account\s+([\d*Xx-]{4,})\s+to\s+account\s+([\d*Xx-]{4,})/i);
-  return match ? { source: match[1], destination: match[2] } : { source: "", destination: "" };
+  const source = message.match(/\bfrom\s+account\s+([\d*Xx•][\d*Xx• -]{3,})/i)?.[1]?.trim() || "";
+  const destination = message.match(/\bto\s+(?:your\s+)?account\s+([\d*Xx•][\d*Xx• -]{3,})/i)?.[1]?.trim() || "";
+  return { source, destination };
 }
 
 function findTransferRecipient(message: string) {
@@ -182,14 +183,20 @@ function findTotalAmount(message: string) {
 }
 
 function findOwnedAccount(message: string) {
-  return findField(message, [
-    /\b(?:your|my)\s+(?:(?:e-money|mobile money|bank)\s+)?(?:account|wallet)\s*(?:(?:no\.?|number|ending)\s*)?(?:is\s*)?[:#-]?\s*([Xx*]*\d{3,})/i,
-  ]);
+  return message.match(/\b(?:your|my)\s+(?:(?:e-money|mobile money|bank)\s+)?(?:account|wallet)\s*(?:(?:no\.?|number|ending)\s*)?(?:is\s*)?[:#-]?\s*([\d*Xx•][\d*Xx• -]{3,})/i)?.[1]?.trim() || "";
 }
 
-export function getOwnedAccountNumber(item: { original?: string; account?: string }) {
-  if (item?.original) return findTransferAccounts(item.original).source || findOwnedAccount(item.original) || item?.account || "";
-  return item?.account || "";
+export function getOwnedAccountNumber(item: { original?: string; account?: string; type?: string }) {
+  if (!item.original) return item.account || "";
+  const explicit = findOwnedAccount(item.original);
+  if (explicit) return explicit;
+  const transfer = findTransferAccounts(item.original);
+  if (item.type === "in") {
+    if (transfer.destination) return transfer.destination;
+    return item.account && maskAccountNumber(item.account) !== maskAccountNumber(transfer.source) ? item.account : "";
+  }
+  if (item.type === "out") return transfer.source || item.account || "";
+  return item.account || "";
 }
 
 export function splitSmsText(value: string) {
@@ -291,7 +298,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const feeBreakdown = findFeeBreakdown(message, fee);
   const phone = message.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?[\d*Xx]){8}\b/)?.[0].replace(/[\s-]/g, "") || "";
   const time = message.match(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)?\b/i)?.[0] || "";
-  const account = transferAccounts.source || getOwnedAccountNumber({ original: message });
+  const account = getOwnedAccountNumber({ original: message, type });
   const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
   const description = message.match(/\b(data package|internet bundle|airtime|recharge|top.?up|ATM withdrawal|POS purchase|card payment|salary deposit|money transfer|transfer received|transfer sent)\b/i)?.[0]
     || (/\btransfer(?:red)?\b/i.test(message) ? "Bank transfer" : "");
@@ -390,11 +397,13 @@ function timeInMinutes(value: string | undefined) {
   return hour * 60 + minute;
 }
 
-export function getAccountBalances(transactions: { provider?: string; balance?: number | null; date?: string; time?: string; account?: string; original?: string; accountHolder?: string }[]) {
-  const latest = new Map();
+export function getAccountBalances(transactions: { provider?: string; balance?: number | null; date?: string; time?: string; account?: string; original?: string; accountHolder?: string; type?: string }[]) {
+  const latest = new Map<string, (typeof transactions)[number]>();
+  const identifiedProviders = new Set(transactions.filter(item => item.balance != null && item.provider && maskAccountNumber(getOwnedAccountNumber(item))).map(item => item.provider));
   transactions.forEach((item) => {
     if (item.balance == null || !item.provider || item.provider === "Other provider") return;
     const account = maskAccountNumber(getOwnedAccountNumber(item));
+    if (!account && identifiedProviders.has(item.provider)) return;
     const key = `${item.provider}|${account || "unidentified"}`;
     const previous = latest.get(key);
     const currentDate = item.date || "";
@@ -406,9 +415,9 @@ export function getAccountBalances(transactions: { provider?: string; balance?: 
     )) latest.set(key, item);
   });
   const accounts = [...latest.values()].map((item) => ({
-    provider: item.provider,
+    provider: item.provider || "Other provider",
     balance: item.balance ?? 0,
-    date: item.date,
+    date: item.date || "",
     account: maskAccountNumber(getOwnedAccountNumber(item)),
     accountHolder: item.accountHolder || "",
   }));

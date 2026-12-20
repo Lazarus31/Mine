@@ -9,7 +9,7 @@ export type SetString = (value: string) => void;
 export type SmsMessage = Parameters<typeof parseSms>[0];
 export interface DashboardProps {
   transactions: Transaction[]; balances: Balances; dateRange: string;
-  setDateRange: SetString; onNavigate: Navigate; onSelect: SelectTransaction;
+  setDateRange: SetString; onNavigate: Navigate; onSelect: SelectTransaction; onImport: () => void;
 }
 export interface MetricProps { label: string; value: string; trend: string; icon: LucideIcon; tone: string }
 export interface TransactionsProps {

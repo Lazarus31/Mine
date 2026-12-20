@@ -5,7 +5,7 @@ import { errorMessage } from "./lib/errors.ts";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import {
   ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, BarChart3,
-  Bell, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight,
+  Bell, CalendarDays, Check, Eye, EyeOff, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, CloudUpload, CreditCard, Download, FileText, Filter,
   LayoutDashboard, LockKeyhole, Menu, MoreHorizontal, Moon, Plus, Search,
   Settings, Shield, ShieldCheck, Sun, Users, Wallet, X,
@@ -200,6 +200,8 @@ function MineApp() {
   });
   const [selectedDay, setSelectedDay] = useState(getTodayAddis);
   const [dateRange, setDateRange] = useState("This month");
+  const [hideAmounts, setHideAmounts] = useState(() => readLocalPreference("mine.hideAmounts") === "true");
+  useEffect(() => { saveLocalPreference("mine.hideAmounts", String(hideAmounts)); }, [hideAmounts]);
   const [darkMode, setDarkMode] = useState(() => {
     const saved = readLocalPreference("mine.theme");
     return saved ? saved === "dark" : true;
@@ -613,7 +615,7 @@ function MineApp() {
   }
 
   return (
-    <div className={`app-shell${darkMode ? " dark" : ""}`}>
+    <div className={`app-shell${darkMode ? " dark" : ""}${hideAmounts ? " amounts-hidden" : ""}`}>
       <aside className={`sidebar${menuOpen ? " sidebar-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><img src="/icons/mine-logo.png" alt="" /></div>
@@ -653,6 +655,8 @@ function MineApp() {
           <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser?.offline ? t("Offline account") : authUser ? t("Personal account") : t("Local demo")}</small></span></div>
             <div className="breadcrumbs"><span>Mine</span><span className="crumb-slash">/</span><strong>{t(activePage)}</strong></div>
           <div className="top-actions">
+            <button className="icon-button privacy-toggle" onClick={() => setHideAmounts(v => !v)} aria-label={t(hideAmounts ? "Show balances" : "Hide balances")} aria-pressed={hideAmounts}>{hideAmounts ? <EyeOff size={20}/> : <Eye size={20}/>}</button>
+            <button className="icon-button mobile-settings" onClick={() => setActivePage("Settings")} aria-label={t("Settings")}><Settings size={20}/></button>
             <label className="language-control"><span className="visually-hidden">{t("Language")}</span><select aria-label={t("Language")} value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en">English</option><option value="am">አማርኛ</option></select></label>
             <div className="local-badge"><span /> {authUser?.offline ? t("Offline account") : authUser ? t("Email account") : t("Local demo")}</div>
             <button className="icon-button" aria-label={t("Notifications")} onClick={() => notify("You're all caught up.")}><Bell size={18} /></button>
@@ -661,7 +665,7 @@ function MineApp() {
           </div>
         </header>
 
-        <div className="page-content">
+        <div className="page-content" data-page={activePage}>
           <div className="page-heading">
             <div>
               <p className="eyebrow">{t("YOUR FINANCES")}</p>
@@ -672,7 +676,7 @@ function MineApp() {
           </div>
           {transactions.some((item) => item.demo) && <div className="demo-banner"><span className="demo-dot" /><strong>{t("Demo data")}</strong><span>{t("Sample transactions are shown to help you explore. Import your SMS to see your own financial picture.")}</span><button onClick={() => setActivePage("Settings")}>{t("Learn more")} <ArrowRight size={13} /></button></div>}
 
-          {activePage === "Dashboard" && <Dashboard transactions={transactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} />}
+          {activePage === "Dashboard" && <Dashboard transactions={transactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
           {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
           {activePage === "People" && <PeoplePage items={transactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} />}
           {activePage === "Calendar" && <CalendarPage items={transactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
@@ -726,7 +730,7 @@ function MineApp() {
   );
 }
 
-function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect }: DashboardProps) {
+function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect, onImport }: DashboardProps) {
   const t = useTranslate();
   const [mobileRange, setMobileRange] = useState("This week");
   const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, mobileRange);
@@ -757,10 +761,10 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
     <section className="mobile-overview" aria-label={t("Financial overview")}>
       <article className="mobile-wallet-summary">
         <div className="mobile-wallet-heading"><div><span>{t("Total balances")}</span><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div><button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16} /></button></div>
-        {balances.accounts.length ? <div className="mobile-wallet-list">{balances.accounts.slice(0, 3).map((account) => <div className="mobile-wallet-row" key={`${account.provider}-${account.account || "account"}`}><span className="mobile-wallet-dot" /><span className="mobile-wallet-name">{t(account.provider)} <small>{account.account || t("No account number")}</small></span><strong>{money(account.balance)}</strong></div>)}</div> : <p className="mobile-wallet-empty">{t("Import a balance SMS to see your wallets here.")}</p>}
+        {balances.accounts.length ? <><div className="mobile-wallet-chart" aria-hidden="true">{balances.accounts.map((account, index) => <span key={index} style={{flex: Math.max(account.balance, 0), background: account.provider === "Telebirr" ? "#76955e" : account.provider === "Commercial Bank of Ethiopia" ? "#a46c9f" : "#6d8eb5"}}/>)}</div><div className="mobile-wallet-list">{balances.accounts.slice(0, 3).map((account) => <div className="mobile-wallet-row" key={`${account.provider}-${account.account || "account"}`}><span className="mobile-wallet-dot" style={{background: account.provider === "Telebirr" ? "#76955e" : account.provider === "Commercial Bank of Ethiopia" ? "#a46c9f" : "#6d8eb5"}} /><span className="mobile-wallet-name">{t(account.provider)} <small>{account.account || t("No account number")}</small></span><strong>{money(account.balance)}</strong></div>)}</div></> : <p className="mobile-wallet-empty">{t("Import a balance SMS to see your wallets here.")}</p>}
       </article>
 
-      <article className="mobile-period-card">
+      <button className="mobile-import-button" onClick={onImport}><CloudUpload size={18}/>{t("Import SMS")}</button><article className="mobile-period-card">
         <div className="mobile-section-heading"><h2>{t("Current periods")}</h2><span>{mobilePeriodTransactions.length} {t("transactions")}</span></div>
         <div className="mobile-period-tabs" role="tablist" aria-label={t("Reporting period")}>
           {["Today", "This week", "This month", "This quarter", "This year"].map((period) => <button key={period} role="tab" aria-selected={mobileRange === period} className={mobileRange === period ? "active" : ""} onClick={() => setMobileRange(period)}>{t(period === "Today" ? "Day" : period === "This week" ? "Week" : period === "This month" ? "Month" : period === "This quarter" ? "Quarter" : "Year")}</button>)}
@@ -823,7 +827,23 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
   const [dateTo, setDateTo] = useState("");
   const [amountFrom, setAmountFrom] = useState("");
   const [amountTo, setAmountTo] = useState("");
+  const [period, setPeriod] = useState<ViewPeriod>("Month");
+  const [anchor, setAnchor] = useState(() => items.map(item => item.date?.slice(0,10)).filter((date): date is string => Boolean(date && /^\d{4}-\d{2}-\d{2}$/.test(date))).sort().at(-1) || getTodayAddis());
+  const [selectedDay, setSelectedDay] = useState("");
+  const bounds = periodBounds(anchor, period);
+  const movePeriod = (step: number) => {
+    const d = new Date(anchor + "T12:00:00Z");
+    if (period === "Week") d.setUTCDate(d.getUTCDate() + step * 7);
+    else { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + step * (period === "Year" ? 12 : period === "Quarter" ? 3 : 1)); }
+    setAnchor(d.toISOString().slice(0,10)); setSelectedDay("");
+  };
+  const selectDay = (day: string) => {
+    if (day.length === 7) { setAnchor(day + "-01"); setPeriod("Month"); setSelectedDay(""); }
+    else setSelectedDay(day);
+  };
   const results = items.filter((item) => (
+    (period === "All" || (item.date >= bounds.start && item.date <= bounds.end))
+    && (!selectedDay || item.date.slice(0,10) === selectedDay) &&
     (provider === "All providers" || item.provider === provider)
     && (!dateFrom || (item.date || "") >= dateFrom)
     && (!dateTo || (item.date || "") <= dateTo)
@@ -836,13 +856,15 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
     return sort.direction === "desc" ? -comparison : comparison;
   });
   const toggleSort = (field: "date" | "amount") => setSort((current) => ({ field, direction: current.field === field && current.direction === "desc" ? "asc" : "desc" }));
-  return <section className="panel full-panel">
+  return <section className="panel full-panel transaction-page">
+    <TransactionPeriodOverview items={items} period={period} anchor={anchor} selectedDay={selectedDay}
+      onPeriod={p => { setPeriod(p); setSelectedDay(""); }} onMove={movePeriod} onDay={selectDay}/>
     <div className="table-toolbar"><div className="search-field"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search name, phone or reference...")} aria-label={t("Search transactions")} />{search && <button onClick={() => setSearch("")} aria-label={t("Clear search")}><X size={15} /></button>}</div>
       <div className="toolbar-filters"><select aria-label={t("Filter by transaction type")} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="All">{t("All")}</option><option value="Money in">{t("Money in")}</option><option value="Money out">{t("Money out")}</option></select><select aria-label={t("Filter by provider")} value={provider} onChange={(e) => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map((name) => <option key={name}>{name}</option>)}</select><button className="button button-secondary" onClick={() => setShowFilters(!showFilters)}><Filter size={15} /> {t("Filters")}</button><button className="button button-secondary" onClick={onImport}><CloudUpload size={16} /> {t("Import")}</button></div>
     </div>
     {showFilters && <div className="advanced-filters"><label>{t("From date")}<input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label><label>{t("To date")}<input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label><label>{t("Min amount")}<input type="number" min="0" value={amountFrom} onChange={(e) => setAmountFrom(e.target.value)} placeholder="0.00" /></label><label>{t("Max amount")}<input type="number" min="0" value={amountTo} onChange={(e) => setAmountTo(e.target.value)} placeholder={t("Any")} /></label></div>}
     <div className="table-summary"><span><strong>{results.length}</strong> {t("transactions")}</span><span className="table-sort"><Filter size={14} /> {t("Sort by")} <button onClick={() => toggleSort("date")}>{t("date")}</button><button onClick={() => toggleSort("amount")}>{t("amount")}</button></span></div>
-    {results.length ? <TransactionTable items={results} onSelect={onSelect} /> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
+    {results.length ? <><div className="transaction-mobile-list"><TransactionRows items={results} onSelect={onSelect}/></div><div className="transaction-desktop-table"><TransactionTable items={results} onSelect={onSelect} /></div></> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
   </section>;
 }
 
@@ -938,7 +960,7 @@ function WalletsPage({ items, balances, savedAccounts, onSaveAccount }: WalletPr
   const t = useTranslate();
   const [addingAccount, setAddingAccount] = useState(false);
   const providers = [...new Set([...PROVIDERS, ...items.map((item) => item.provider)])];
-  const accounts = balances.accounts.map((account) => {
+  const accounts: { provider: string; balance: number | null; date: string; account: string; accountHolder: string; id: string; accountName: string; holderName: string; accountNumber: string; verified: boolean }[] = balances.accounts.map((account) => {
     const digits = String(account.account || "").replace(/\D/g, "");
     const exact = savedAccounts.find((item) => item.provider === account.provider && item.accountNumber.replace(/\D/g, "") === digits);
     const providerAccounts = savedAccounts.filter((item) => item.provider === account.provider);
@@ -1128,18 +1150,32 @@ function TransactionRows({ items, onSelect }: TransactionListProps) {
   const t = useTranslate();
   return <div className="transaction-rows">{items.map((item) => {
     const party = item.person || (item.type === "in" ? item.sender : item.receiver) || t("Name not identified");
-    const flow = item.type === "in" ? `${party} → ${t("Mine wallet")}` : `${t("Mine wallet")} → ${party}`;
-    const accountFlow = item.sourceAccount || item.destinationAccount
-      ? `${item.sourceAccount || "—"} → ${item.destinationAccount || "—"}`
-      : flow;
-    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(transactionReason(item))} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{t(item.type === "in" ? "From" : "To")} · {counterpartyAccount(item) || accountFlow}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.totalAmount != null && item.totalAmount !== item.amount && <small>{t("Total debit")}: {money(item.totalAmount)}</small>}{(item.fee || 0) > 0 && item.totalAmount == null && <small>{t("Fees")}: {money(item.fee || 0)}</small>}{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
+    const wallet = [providerInitials(item.provider), item.account].filter(Boolean).join(" · ");
+    const reason = transactionReason(item);
+    return <button className="transaction-row transaction-card" key={item.id} onClick={() => onSelect(item)}>
+      <span className="transaction-card-head">
+        <span className="transaction-provider-mark">
+          <ProviderLogo name={item.provider} />
+          <span className={`direction-badge ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}</span>
+        </span>
+        <span className="transaction-card-title"><strong>{t(reason)}</strong><small>{prettyDate(item.date, language)}{item.time ? " · " + item.time : ""}</small></span>
+        <span className="transaction-card-money"><strong className={item.type === "in" ? "positive-text" : "negative-text"}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>
+          {item.balance != null && <small>{t("Balance")} {money(item.balance)}</small>}
+        </span>
+      </span>
+      <span className="transaction-card-flow">
+        {item.type === "in" ? <><span>{party}</span><ArrowRight size={14} /><span className="wallet-chip">{wallet}</span></> :
+          <><span className="wallet-chip">{wallet}</span><ArrowRight size={14} /><span>{party}</span></>}
+      </span>
+      <span className="transaction-card-category">{t(item.category || "Other")}</span>
+    </button>;
   })}</div>;
 }
 
 function TransactionTable({ items, onSelect }: TransactionListProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
-  return <div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td>{item.provider}</td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>;
+  return <div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td><span className="table-provider"><ProviderLogo name={item.provider}/>{item.provider}</span></td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>;
 }
 
 function CategoryIcon({ name }: { name: string }) {
@@ -1160,7 +1196,7 @@ function ProviderLogo({ name }: { name: string }) {
     : name === "Commercial Bank of Ethiopia" ? "/providers/cbe.jpg"
       : name === "Dashen Bank" ? "/providers/dashen-bank.jpg"
         : name === "Bank of Abyssinia" ? "/providers/abyssinia.jpg" : "";
-  if (image) return <img className="provider-logo provider-logo-image" src={image} alt={`${name} logo`} />;
+  if (image) return <img className={"provider-logo provider-logo-image provider-" + providerSlug(name)} src={image} alt={`${name} logo`} />;
   return <div className={`provider-logo provider-${providerSlug(name)}`} role="img" aria-label={`${name} logo`}>{providerInitials(name)}</div>;
 }
 
@@ -1222,4 +1258,67 @@ export default App;
 
 function numericEntries(values: Record<string, number>): [string, number][] {
   return Object.entries(values) as [string, number][];
+}
+
+type ViewPeriod = "Week" | "Month" | "Quarter" | "Year" | "All";
+
+function periodBounds(anchor: string, period: ViewPeriod) {
+  const date = new Date(anchor + "T12:00:00Z");
+  const year = date.getUTCFullYear(), month = date.getUTCMonth();
+  let start = new Date(Date.UTC(year, month, 1)), end = new Date(Date.UTC(year, month + 1, 0));
+  if (period === "Week") {
+    start = new Date(date); start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);
+    end = new Date(start); end.setUTCDate(end.getUTCDate() + 6);
+  } else if (period === "Quarter") {
+    const quarter = Math.floor(month / 3) * 3;
+    start = new Date(Date.UTC(year, quarter, 1)); end = new Date(Date.UTC(year, quarter + 3, 0));
+  } else if (period === "Year") {
+    start = new Date(Date.UTC(year, 0, 1)); end = new Date(Date.UTC(year, 11, 31));
+  }
+  return { start: start.toISOString().slice(0,10), end: end.toISOString().slice(0,10) };
+}
+
+function TransactionPeriodOverview({ items, period, anchor, selectedDay, onPeriod, onMove, onDay }: {
+  items: Transaction[]; period: ViewPeriod; anchor: string; selectedDay: string;
+  onPeriod: (p: ViewPeriod) => void; onMove: (step: number) => void; onDay: (day: string) => void;
+}) {
+  const t = useTranslate();
+  const { language } = useContext(LanguageContext);
+  const locale = language === "am" ? "am-ET-u-ca-gregory" : "en-ET";
+  const { start, end } = periodBounds(anchor, period);
+  const visible = items.filter(item => !item.isOwnTransfer && (period === "All" || (item.date >= start && item.date <= end)));
+  const income = visible.filter(item => item.type === "in").reduce((n,item) => n + cashFlowAmount(item),0);
+  const expense = visible.filter(item => item.type === "out").reduce((n,item) => n + cashFlowAmount(item),0);
+  const first = new Date(start + "T00:00:00Z");
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
+  const monthly = period === "Quarter" || period === "Year";
+  const cells = monthly ? Array.from({length: period === "Year" ? 12 : 3}, (_,i) => {
+    const d = new Date(first); d.setUTCMonth(d.getUTCMonth() + i);
+    const key = d.toISOString().slice(0,7);
+    const net = visible.filter(item => item.date.startsWith(key)).reduce((n,item) => n + (item.type === "in" ? 1 : -1) * cashFlowAmount(item),0);
+    return { key, label: d.toLocaleDateString(locale,{ month:"short", timeZone:"UTC" }), net };
+  }) : Array.from({length: days}, (_,i) => {
+    const d = new Date(first); d.setUTCDate(d.getUTCDate() + i);
+    const key = d.toISOString().slice(0,10);
+    const net = visible.filter(item => item.date.slice(0,10) === key).reduce((n,item) => n + (item.type === "in" ? 1 : -1) * cashFlowAmount(item),0);
+    return { key, label: String(d.getUTCDate()), net };
+  });
+  const offset = monthly ? 0 : (first.getUTCDay() + 6) % 7;
+  return <section className="period-overview">
+    <div className="period-toolbar">
+      <div className="period-tabs">{(["Week","Month","Quarter","Year","All"] as ViewPeriod[]).map(p =>
+        <button key={p} className={period === p ? "active" : ""} onClick={() => onPeriod(p)}>{t(p)}</button>)}</div>
+      {period !== "All" && <div className="period-move"><button onClick={() => onMove(-1)} aria-label={t("Previous month")}><ChevronLeft size={17}/></button><button onClick={() => onMove(1)} aria-label={t("Next month")}><ChevronRight size={17}/></button></div>}
+    </div>
+    <div className="period-heading"><strong>{t("Net")} · {period === "All" ? t("All") : first.toLocaleDateString(locale,{month:"long",year:"numeric",timeZone:"UTC"})}</strong>
+      <span><b className="positive-text">↓ {money(income)}</b> <b className="negative-text">↑ {money(expense)}</b> <b>{money(income-expense)}</b></span></div>
+    {period !== "All" && <div className={monthly ? "period-heatmap months" : "period-heatmap"}>
+      {!monthly && ["M","T","W","T","F","S","S"].map((d,i) => <small key={"weekday"+i}>{d}</small>)}
+      {Array.from({length:offset},(_,i) => <span key={"blank"+i}/>)}
+      {cells.map(cell => <button key={cell.key}  className={(cell.net > 0 ? "positive" : cell.net < 0 ? "negative" : "") + (selectedDay === cell.key ? " selected" : "")}
+        onClick={() => onDay(selectedDay === cell.key ? "" : cell.key)}>
+        <span>{cell.label}</span>{cell.net !== 0 && <small>{cell.net > 0 ? "+" : "−"}{shortMoney(Math.abs(cell.net))}</small>}
+      </button>)}
+    </div>}
+  </section>;
 }
