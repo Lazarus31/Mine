@@ -53,6 +53,18 @@ function scopedStorageKey(base, userId) {
   return userId ? `mine:${storageScope(userId)}:${base}` : base;
 }
 
+function clearLocalAccountData(userId) {
+  const keys = userId
+    ? ["transactions", "categoryRules", "accountDetails"].map((base) => scopedStorageKey(base, userId))
+    : ["finora.transactions", "finora.categoryRules", "mine.accountDetails"];
+  try {
+    keys.forEach((key) => window.localStorage.removeItem(key));
+    if (userId && readLocalPreference("mine.lastUserId") === userId) window.localStorage.removeItem("mine.lastUserId");
+  } catch {
+    // Storage can be unavailable in private browsing; in-memory state is still cleared.
+  }
+}
+
 function readLocalPreference(key) {
   try {
     return window.localStorage.getItem(key);
@@ -67,6 +79,14 @@ function saveLocalPreference(key, value) {
     return true;
   } catch {
     return false;
+  }
+}
+
+function clearLocalPreference(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Preferences are optional when browser storage is unavailable.
   }
 }
 
@@ -215,18 +235,33 @@ function MineApp() {
   useEffect(() => {
     if (verificationToken) return undefined;
     let active = true;
-    financeApi("/api/auth/session")
+    const pendingLogout = readLocalPreference("mine.pendingLogout") === "true";
+    const sessionRequest = pendingLogout
+      ? financeApi("/api/auth/logout", { method: "POST" }).then(() => {
+        clearLocalPreference("mine.pendingLogout");
+        return { user: null };
+      })
+      : financeApi("/api/auth/session");
+    sessionRequest
       .then(({ user }) => {
         if (!active) return;
+        if (user?.id) saveLocalPreference("mine.lastUserId", user.id);
         setAuthUser(user);
         setTransactions(readStoredTransactions(user?.id));
         setAccountDetails(readAccountDetails(user?.id));
       })
       .catch(() => {
         if (!active) return;
-        setAuthUser(null);
-        setTransactions(readStoredTransactions());
-        setAccountDetails(readAccountDetails());
+        const lastUserId = readLocalPreference("mine.lastUserId");
+        if (lastUserId) {
+          setAuthUser({ id: lastUserId, email: "Offline account", role: "user", offline: true });
+          setTransactions(readStoredTransactions(lastUserId));
+          setAccountDetails(readAccountDetails(lastUserId));
+        } else {
+          setAuthUser(null);
+          setTransactions(readStoredTransactions());
+          setAccountDetails(readAccountDetails());
+        }
       })
       .finally(() => { if (active) setAuthLoading(false); });
     return () => { active = false; };
@@ -240,6 +275,8 @@ function MineApp() {
       body: JSON.stringify({ token: verificationToken }),
     }).then(({ user }) => {
       if (!active) return;
+      clearLocalPreference("mine.pendingLogout");
+      if (user?.id) saveLocalPreference("mine.lastUserId", user.id);
       setAuthUser(user);
       setTransactions(readStoredTransactions(user?.id));
       setAccountDetails(readAccountDetails(user?.id));
@@ -336,12 +373,12 @@ function MineApp() {
   }, [activePage, authUser?.id, authUser?.shareUsage]);
 
   useEffect(() => {
-    if (!authUser?.shareAccountSummaries) return;
+    if (!authUser?.shareAccountSummaries || authUser.offline || !sharedAccountSummaries.length) return;
     financeApi("/api/account/summaries", {
       method: "PUT",
       body: JSON.stringify({ accounts: sharedAccountSummaries }),
     }).catch((error) => setNotice(`Account summaries could not sync: ${error.message}`));
-  }, [authUser?.id, authUser?.shareAccountSummaries, sharedAccountSummaries]);
+  }, [authUser?.id, authUser?.offline, authUser?.shareAccountSummaries, sharedAccountSummaries]);
 
   const notify = (message) => {
     setNotice(message);
@@ -402,8 +439,8 @@ function MineApp() {
       if (messages.length) importMessages(messages);
       else notify("No supported bank or mobile-money messages were found.");
       finishSmsOnboarding();
-    } catch (error) {
-      setSmsOnboardingError(error?.message || "SMS permission was denied. You can enable it later in Android settings.");
+    } catch {
+      setSmsOnboardingError(t("SMS permission was denied. You can enable it later in Android settings."));
     } finally {
       setSmsOnboardingBusy(false);
     }
@@ -422,6 +459,8 @@ function MineApp() {
       body: JSON.stringify(credentials),
     });
     if (mode === "signin") {
+      clearLocalPreference("mine.pendingLogout");
+      saveLocalPreference("mine.lastUserId", result.user?.id || "");
       setAuthUser(result.user);
       setTransactions(readStoredTransactions(result.user?.id));
       setAccountDetails(readAccountDetails(result.user?.id));
@@ -440,6 +479,8 @@ function MineApp() {
       method: "POST",
       body: JSON.stringify({ credential }),
     });
+    clearLocalPreference("mine.pendingLogout");
+    saveLocalPreference("mine.lastUserId", result.user?.id || "");
     setAuthUser(result.user);
     setTransactions(readStoredTransactions(result.user?.id));
     setAccountDetails(readAccountDetails(result.user?.id));
@@ -478,15 +519,22 @@ function MineApp() {
   };
 
   const signOut = async () => {
+    const userId = authUser?.id;
+    let serverSignedOut = authUser?.offline !== true;
     try {
-      await financeApi("/api/auth/logout", { method: "POST" });
+      if (authUser?.offline !== true) await financeApi("/api/auth/logout", { method: "POST" });
+    } catch (error) {
+      serverSignedOut = false;
+      console.warn("Mine could not invalidate the server session during sign-out.", error);
+    } finally {
+      if (serverSignedOut) clearLocalPreference("mine.pendingLogout");
+      else saveLocalPreference("mine.pendingLogout", "true");
+      clearLocalAccountData(userId);
       setAuthUser(null);
       setTransactions(readStoredTransactions());
       setAccountDetails(readAccountDetails());
       setActivePage("Dashboard");
-      notify("You are signed out.");
-    } catch (error) {
-      notify(error.message);
+      notify(serverSignedOut ? "You are signed out." : "Signed out on this device. Connect to the internet to end the server session.");
     }
   };
 
@@ -514,6 +562,11 @@ function MineApp() {
 
   const importFile = async (file) => {
     if (!file) return;
+    if (file.size > 1024 * 1024) {
+      notify("Files must be 1 MB or smaller.");
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
     try {
       const contents = await file.text();
       const messages = file.name.toLowerCase().endsWith(".csv")
@@ -585,7 +638,7 @@ function MineApp() {
         <div className="sidebar-bottom">
           <div className="privacy-chip"><ShieldCheck size={16} /><span>{t("Transactions stay on this device")}</span></div>
           <button className={`nav-link${activePage === "Settings" ? " active" : ""}`} onClick={() => { setActivePage("Settings"); setMenuOpen(false); }}><Settings size={18} /><span>{t("Settings")}</span></button>
-          <div className="sidebar-footer"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><div><strong>{authUser?.email || "Mine"}</strong><small>{authUser?.role === "owner" ? t("Owner") : authUser ? t("Personal account") : t("Local demo")}</small></div>{authUser ? <button className="signout-button" onClick={signOut}>{t("Sign out")}</button> : <MoreHorizontal size={19} />}</div>
+          <div className="sidebar-footer"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><div><strong>{authUser?.email || "Mine"}</strong><small>{authUser?.offline ? t("Offline account") : authUser?.role === "owner" ? t("Owner") : authUser ? t("Personal account") : t("Local demo")}</small></div>{authUser ? <button className="signout-button" onClick={signOut}>{t("Sign out")}</button> : <MoreHorizontal size={19} />}</div>
         </div>
       </aside>
       {menuOpen && <button className="sidebar-backdrop" aria-label={t("Close navigation menu")} onClick={() => setMenuOpen(false)} />}
@@ -593,11 +646,11 @@ function MineApp() {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label={t(menuOpen ? "Close navigation menu" : "Open menu")} aria-expanded={menuOpen}><Menu size={20} /></button>
-          <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser ? t("Personal account") : t("Local demo")}</small></span></div>
+          <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser?.offline ? t("Offline account") : authUser ? t("Personal account") : t("Local demo")}</small></span></div>
             <div className="breadcrumbs"><span>Mine</span><span className="crumb-slash">/</span><strong>{t(activePage)}</strong></div>
           <div className="top-actions">
             <label className="language-control"><span className="visually-hidden">{t("Language")}</span><select aria-label={t("Language")} value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en">English</option><option value="am">አማርኛ</option></select></label>
-            <div className="local-badge"><span /> {authUser ? t("Email account") : t("Local demo")}</div>
+            <div className="local-badge"><span /> {authUser?.offline ? t("Offline account") : authUser ? t("Email account") : t("Local demo")}</div>
             <button className="icon-button" aria-label={t("Notifications")} onClick={() => notify("You're all caught up.")}><Bell size={18} /></button>
             <button className="icon-button theme-toggle" aria-label={t("Toggle theme")} onClick={() => setDarkMode(!darkMode)}>{darkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
             <button className="auth-button" onClick={() => authUser ? signOut() : (setAuthMode("signup"), setAuthDialog(true))}>{authLoading ? "…" : authUser ? t("Sign out") : t("Create account")}</button>
@@ -623,7 +676,7 @@ function MineApp() {
           {activePage === "All accounts" && <WalletsPage items={transactions} balances={metrics.balances} savedAccounts={accountDetails} onSaveAccount={saveAccountDetails} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
           {activePage === "Owner console" && authUser?.role !== "owner" && <EmptyPanel title="Owner sign-in required" detail="Sign in with the configured owner email to open the management console." />}
-          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { persist([]); notify("Transaction history deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); persistAccountDetails([]); notify("Demo data restored."); }} />}
+          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { clearLocalAccountData(authUser?.id); persist([]); persistAccountDetails([]); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); persistAccountDetails([]); notify("Demo data restored."); }} />}
         </div>
       </main>
 
@@ -641,24 +694,24 @@ function MineApp() {
         <section className="modal sms-onboarding" role="dialog" aria-modal="true" aria-labelledby="sms-onboarding-title">
           {smsOnboardingStep === 1 ? <>
             <div className="sms-onboarding-logo"><img src="/icons/mine-logo.png" alt="" /></div>
-            <p className="sms-onboarding-eyebrow">Welcome to Mine</p>
-            <h2 id="sms-onboarding-title">One clear view of your money</h2>
-            <p>Mine turns financial SMS from Ethiopian banks and mobile-money services into a private, searchable transaction history. You stay in control of what is imported.</p>
+            <p className="sms-onboarding-eyebrow">{t("Welcome to Mine")}</p>
+            <h2 id="sms-onboarding-title">{t("One clear view of your money")}</h2>
+            <p>{t("Mine turns financial SMS from Ethiopian banks and mobile-money services into a private, searchable transaction history. You stay in control of what is imported.")}</p>
             <div className="sms-onboarding-benefits">
-              <span><Check size={16} />Automatically organize bank messages</span>
-              <span><Check size={16} />Track money in, money out, and balances</span>
-              <span><ShieldCheck size={16} />SMS stays on this device and is never uploaded</span>
+              <span><Check size={16} />{t("Automatically organize bank messages")}</span>
+              <span><Check size={16} />{t("Track money in, money out, and balances")}</span>
+              <span><ShieldCheck size={16} />{t("SMS stays on this device and is never uploaded")}</span>
             </div>
-            <button className="button button-primary sms-onboarding-primary" onClick={() => setSmsOnboardingStep(2)}>Continue <ArrowRight size={16} /></button>
+            <button className="button button-primary sms-onboarding-primary" onClick={() => setSmsOnboardingStep(2)}>{t("Continue")} <ArrowRight size={16} /></button>
           </> : <>
             <div className="sms-onboarding-icon"><CloudUpload size={26} /></div>
-            <p className="sms-onboarding-eyebrow">Optional import permission</p>
-            <h2 id="sms-onboarding-title">Let Mine read financial SMS?</h2>
-            <p>Allow SMS access so Mine can find CBE, Telebirr, Abyssinia, and supported bank messages already on this phone. Mine filters and parses them on the device; message content is not sent to the server.</p>
-            <div className="sms-onboarding-note"><LockKeyhole size={18} /><span>You can deny this and continue with manual paste or file import. Android may ask for permission again in system settings.</span></div>
+            <p className="sms-onboarding-eyebrow">{t("Optional import permission")}</p>
+            <h2 id="sms-onboarding-title">{t("Let Mine read financial SMS?")}</h2>
+            <p>{t("Allow SMS access so Mine can find CBE, Telebirr, Abyssinia, and supported bank messages already on this phone. Mine filters and parses them on the device; message content is not sent to the server.")}</p>
+            <div className="sms-onboarding-note"><LockKeyhole size={18} /><span>{t("You can deny this and continue with manual paste or file import. Android may ask for permission again in system settings.")}</span></div>
             {smsOnboardingError && <p className="form-error" role="alert">{smsOnboardingError}</p>}
-            <button className="button button-primary sms-onboarding-primary" disabled={smsOnboardingBusy} onClick={allowSmsImport}>{smsOnboardingBusy ? "Reading SMS…" : "Allow SMS import"} <ArrowRight size={16} /></button>
-            <button className="sms-onboarding-later" disabled={smsOnboardingBusy} onClick={() => finishSmsOnboarding(true)}>Not now</button>
+            <button className="button button-primary sms-onboarding-primary" disabled={smsOnboardingBusy} onClick={allowSmsImport}>{smsOnboardingBusy ? t("Reading SMS…") : t("Allow SMS import")} <ArrowRight size={16} /></button>
+            <button className="sms-onboarding-later" disabled={smsOnboardingBusy} onClick={() => finishSmsOnboarding(true)}>{t("Not now")}</button>
           </>}
         </section>
       </div>}
@@ -687,7 +740,10 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   const income = periodFinancialTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const expense = periodFinancialTransactions.filter((item) => item.type === "out").reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const max = Math.max(income, expense, 1);
-  const recent = transactions.slice(0, 5);
+  const recent = [...transactions].sort((a, b) => {
+    const dateOrder = String(b.date || "").localeCompare(String(a.date || ""));
+    return dateOrder || String(b.time || "").localeCompare(String(a.time || ""));
+  }).slice(0, 5);
   const categories = periodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
     result[item.category || "Other"] = (result[item.category || "Other"] || 0) + item.amount;
     return result;
@@ -696,7 +752,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   return <>
     <section className="mobile-overview" aria-label={t("Financial overview")}>
       <article className="mobile-wallet-summary">
-        <div className="mobile-wallet-heading"><div><span>{t("Net worth")}</span><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div><button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16} /></button></div>
+        <div className="mobile-wallet-heading"><div><span>{t("Total balances")}</span><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div><button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16} /></button></div>
         {balances.accounts.length ? <div className="mobile-wallet-list">{balances.accounts.slice(0, 3).map((account) => <div className="mobile-wallet-row" key={`${account.provider}-${account.account || "account"}`}><span className="mobile-wallet-dot" /><span className="mobile-wallet-name">{t(account.provider)} <small>{account.account || t("No account number")}</small></span><strong>{money(account.balance)}</strong></div>)}</div> : <p className="mobile-wallet-empty">{t("Import a balance SMS to see your wallets here.")}</p>}
       </article>
 
@@ -712,7 +768,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
       {mobileTopCategory && <button className="mobile-insight-card" onClick={() => onNavigate("Analytics")}><span className="mobile-insight-icon"><BarChart3 size={19} /></span><span><small>{t("Top spending category")} · {mobileRangeLabel}</small><strong>{t(mobileTopCategory[0])}</strong><em>{money(mobileTopCategory[1])} · {Math.round(mobileTopCategory[1] / Math.max(mobileExpense, 1) * 100)}% {t("of spending")}</em></span><ChevronRight size={18} /></button>}
     </section>
     <section className="metric-grid">
-      <MetricCard label="Net worth" value={balances.accounts.length ? money(balances.total) : t("Not available")} trend={balances.accounts.length ? "Latest SMS-confirmed balances" : "Import a balance SMS"} icon={Wallet} tone="green" />
+      <MetricCard label="Total balances" value={balances.accounts.length ? money(balances.total) : t("Not available")} trend={balances.accounts.length ? "Latest SMS-confirmed balances" : "Import a balance SMS"} icon={Wallet} tone="green" />
       <MetricCard label="Money in" value={money(income)} trend={dateRange} icon={ArrowDownLeft} tone="green" />
       <MetricCard label="Money out" value={money(expense)} trend={dateRange} icon={ArrowUpRight} tone="orange" />
       <MetricCard label="Net cash flow" value={money(income - expense)} trend={`${periodTransactions.length} transactions`} icon={BarChart3} tone="purple" />
@@ -854,7 +910,7 @@ function AnalyticsPage({ items, dateRange, setDateRange }) {
   });
   const max = Math.max(...days.flatMap((day) => [day.income, day.expense]), 1);
   const fees = filtered.reduce((sum, item) => sum + (item.fee || 0), 0);
-  const categories = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => { sum[item.category] = (sum[item.category] || 0) + item.amount; return sum; }, {});
+  const categories = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => { const category = item.category || "Other"; sum[category] = (sum[category] || 0) + item.amount; return sum; }, {});
   return <>
     <section className="analytics-toolbar"><div><strong>{t("Reporting period")}</strong><span>{t("All figures calculated from transaction records")}</span></div><select value={dateRange} onChange={(e) => setDateRange(e.target.value)}><option>This week</option><option>This month</option><option>This year</option></select></section>
     <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={`${filtered.length} transactions`} icon={CreditCard} tone="blue" /></section>
@@ -967,7 +1023,12 @@ function SettingsPage({ darkMode, setDarkMode, authUser, privacyBusy, onPrivacyC
 
 function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUser, onReport }) {
   const t = useTranslate();
-  const previews = useMemo(() => parseSmsBatch(splitSmsText(smsText)), [smsText]);
+  const [previewText, setPreviewText] = useState(smsText);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPreviewText(smsText), 250);
+    return () => window.clearTimeout(timer);
+  }, [smsText]);
+  const previews = useMemo(() => parseSmsBatch(splitSmsText(previewText)), [previewText]);
   const preview = previews[0] || null;
   const [reportOpen, setReportOpen] = useState(false);
   const [reportText, setReportText] = useState("");

@@ -9,7 +9,7 @@ export default function OwnerConsole() {
   const t = useTranslate();
   const dateLocale = language === "am" ? "am-ET-u-ca-gregory" : "en-ET";
   const [overview, setOverview] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {

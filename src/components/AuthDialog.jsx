@@ -10,6 +10,7 @@ export default function AuthDialog({ initialMode, resetToken = "", googleSignInE
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -17,21 +18,24 @@ export default function AuthDialog({ initialMode, resetToken = "", googleSignInE
     setMode(next);
     onModeChange(next);
     setError("");
+    setErrorCode("");
     setSuccess("");
   };
 
   const submit = async (event) => {
     event.preventDefault();
     setError("");
+    setErrorCode("");
     setSuccess("");
     if ((mode === "signup" || mode === "reset-confirm") && password !== confirmPassword) {
       setError(t("Passwords do not match."));
+      setErrorCode("");
       return;
     }
     setBusy(true);
     try {
       const result = await onSubmit(mode, { email, password, token: resetToken });
-      if (mode === "signup") setSuccess(`${t("Verification email sent to")} ${email}. ${t("Open the link to activate your account.")}`);
+      if (mode === "signup") setSuccess(t(result.message));
       if (mode === "resend-verification" || mode === "reset-request") setSuccess(t(result.message));
       if (mode === "reset-confirm") {
         setMode("signin");
@@ -40,6 +44,7 @@ export default function AuthDialog({ initialMode, resetToken = "", googleSignInE
       }
     } catch (requestError) {
       setError(t(requestError.message));
+      setErrorCode(requestError.code || "");
     } finally {
       setBusy(false);
     }
@@ -48,15 +53,18 @@ export default function AuthDialog({ initialMode, resetToken = "", googleSignInE
   const submitGoogle = async (credential) => {
     if (!credential) {
       setError(t("Google did not return a sign-in credential."));
+      setErrorCode("INVALID_GOOGLE_CREDENTIAL");
       return;
     }
     setBusy(true);
     setError("");
+    setErrorCode("");
     setSuccess("");
     try {
       await onGoogleSignIn(credential);
     } catch (requestError) {
       setError(t(requestError.message));
+      setErrorCode(requestError.code || "");
     } finally {
       setBusy(false);
     }
@@ -93,9 +101,9 @@ export default function AuthDialog({ initialMode, resetToken = "", googleSignInE
           <button className="button button-primary auth-submit" disabled={busy}>{busy ? t("Please wait…") : t(submitLabel)} <ArrowRight size={15} /></button>
         </form>
         <p className="auth-disclaimer">{t("Your transactions stay on this device.")}</p>
-        {mode === "signup" && success && <button className="auth-mode-toggle" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { const result = await onSubmit("resend-verification", { email }); setSuccess(t(result.message)); } catch (requestError) { setError(t(requestError.message)); } finally { setBusy(false); } }}>{t("Resend verification email")}</button>}
+        {mode === "signup" && success && <button className="auth-mode-toggle" disabled={busy} onClick={async () => { setBusy(true); setError(""); setErrorCode(""); try { const result = await onSubmit("resend-verification", { email }); setSuccess(t(result.message)); } catch (requestError) { setError(t(requestError.message)); setErrorCode(requestError.code || ""); } finally { setBusy(false); } }}>{t("Resend verification email")}</button>}
         {mode === "signin" && <button className="auth-mode-toggle" onClick={() => changeMode("reset-request")}>{t("Forgot password?")}</button>}
-        {mode === "signin" && error === t("Verify your email before signing in. Check your inbox or request a new verification link.") && <button className="auth-mode-toggle" disabled={busy} onClick={async () => { setBusy(true); try { const result = await onSubmit("resend-verification", { email }); setSuccess(t(result.message)); setError(""); } catch (requestError) { setError(t(requestError.message)); } finally { setBusy(false); } }}>{t("Resend verification email")}</button>}
+        {mode === "signin" && errorCode === "EMAIL_VERIFICATION_REQUIRED" && <button className="auth-mode-toggle" disabled={busy} onClick={async () => { setBusy(true); setErrorCode(""); try { const result = await onSubmit("resend-verification", { email }); setSuccess(t(result.message)); setError(""); } catch (requestError) { setError(t(requestError.message)); setErrorCode(requestError.code || ""); } finally { setBusy(false); } }}>{t("Resend verification email")}</button>}
         {mode === "signup" && <button className="auth-mode-toggle" onClick={() => changeMode("signin")}>{t("Already registered? Sign in")}</button>}
         {mode === "signin" && <button className="auth-mode-toggle" onClick={() => changeMode("signup")}>{t("New to Mine? Create an account")}</button>}
         {(mode === "reset-request" || mode === "reset-confirm") && <button className="auth-mode-toggle" onClick={() => changeMode("signin")}>{t("Back to sign in")}</button>}
