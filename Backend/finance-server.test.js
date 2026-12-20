@@ -12,6 +12,7 @@ const googleCredentials = new Map([
   ["google-new-user", { email: "google@example.test", email_verified: true, sub: "google-sub-1" }],
   ["google-link-existing", { email: "link@example.test", email_verified: true, sub: "google-sub-2" }],
   ["google-unverified", { email: "unverified@example.test", email_verified: false, sub: "google-sub-3" }],
+  ["google-link-takeover", { email: "takeover@example.test", email_verified: true, sub: "google-sub-4" }],
 ]);
 const app = createFinanceServer({
   dataFile,
@@ -37,15 +38,16 @@ after(() => {
   fs.rmSync(temporaryDirectory, { recursive: true, force: true });
 });
 
-async function request(pathname, { method = "GET", body, cookie } = {}) {
+async function request(pathname, { method = "GET", body, rawBody, cookie, headers = {} } = {}) {
   const url = await baseUrl;
   const response = await fetch(`${url}${pathname}`, {
     method,
     headers: {
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(body || rawBody ? { "Content-Type": "application/json" } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
+      ...headers,
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: rawBody ?? (body ? JSON.stringify(body) : undefined),
   });
   const payload = response.status === 204 ? null : await response.json();
   const setCookie = response.headers.get("set-cookie");
@@ -74,10 +76,16 @@ test("email accounts, owner controls, and private error reports", async () => {
     method: "POST",
     body: { email: "person@example.test", password: "A-long-user-password-2!" },
   });
-  assert.equal(signup.response.status, 201);
+  assert.equal(signup.response.status, 202);
   assert.equal(signup.payload.verificationRequired, true);
-  assert.equal(signup.payload.email, "person@example.test");
+  assert.equal(signup.payload.message, "If this address can be registered, verification instructions have been sent.");
   assert.equal(signup.response.headers.get("set-cookie"), null);
+  const unverifiedLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { email: "person@example.test", password: "A-long-user-password-2!" },
+  });
+  assert.equal(unverifiedLogin.response.status, 403);
+  assert.equal(unverifiedLogin.payload.code, "EMAIL_VERIFICATION_REQUIRED");
   assert.match(sentEmails[0].text, /http:\/\/mine\.example\.test\/\?verify=/);
   const verificationToken = new URL(sentEmails[0].text.match(/http:\/\/\S+/)[0]).searchParams.get("verify");
   const verification = await request("/api/auth/verify-email", {
@@ -229,6 +237,12 @@ test("Google sign-in verifies claims, creates accounts, and links verified email
   assert.equal(googleSignup.payload.user.email, "google@example.test");
   assert.equal(googleSignup.payload.user.emailVerified, true);
   assert.match(googleSignup.response.headers.get("set-cookie"), /HttpOnly/);
+  const alreadyRegisteredSignup = await request("/api/auth/signup", {
+    method: "POST",
+    body: { email: "google@example.test", password: "A-long-another-password!" },
+  });
+  assert.equal(alreadyRegisteredSignup.response.status, 202);
+  assert.equal(alreadyRegisteredSignup.payload.message, "If this address can be registered, verification instructions have been sent.");
 
   const googleOnlyPasswordLogin = await request("/api/auth/login", {
     method: "POST",
@@ -240,7 +254,7 @@ test("Google sign-in verifies claims, creates accounts, and links verified email
     method: "POST",
     body: { email: "link@example.test", password: "A-long-link-password-4!" },
   });
-  assert.equal(existingSignup.response.status, 201);
+  assert.equal(existingSignup.response.status, 202);
   const verificationUrl = sentEmails[sentEmails.length - 1].text.match(/http:\/\/\S+/)[0];
   const existingVerification = await request("/api/auth/verify-email", {
     method: "POST",
@@ -259,6 +273,47 @@ test("Google sign-in verifies claims, creates accounts, and links verified email
     body: { credential: "google-unverified" },
   });
   assert.equal(unverified.response.status, 401);
+
+  const attackerSignup = await request("/api/auth/signup", {
+    method: "POST",
+    body: { email: "takeover@example.test", password: "Attacker-password-that-is-long!" },
+  });
+  const victimSignup = await request("/api/auth/signup", {
+    method: "POST",
+    body: { email: "takeover@example.test", password: "Victim-password-that-is-long!" },
+  });
+  assert.equal(attackerSignup.response.status, 202);
+  assert.deepEqual(victimSignup.payload, attackerSignup.payload);
+  const takeoverGoogle = await request("/api/auth/google", {
+    method: "POST",
+    body: { credential: "google-link-takeover" },
+  });
+  assert.equal(takeoverGoogle.response.status, 200);
+  const attackerLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { email: "takeover@example.test", password: "Attacker-password-that-is-long!" },
+  });
+  assert.equal(attackerLogin.response.status, 401);
+  const linkedAccount = JSON.parse(fs.readFileSync(dataFile, "utf8")).users.find((user) => user.email === "takeover@example.test");
+  assert.equal(linkedAccount.emailVerified, true);
+  assert.equal(linkedAccount.salt, undefined);
+  assert.equal(linkedAccount.passwordHash, undefined);
+
+  const stateBeforeClientErrors = JSON.parse(fs.readFileSync(dataFile, "utf8"));
+  const malformedCookie = await request("/api/auth/session", { cookie: "mine_session=%" });
+  assert.equal(malformedCookie.response.status, 200);
+  assert.equal(malformedCookie.payload.user, null);
+  const blockedOrigin = await request("/api/auth/session", { headers: { Origin: "https://not-allowed.example.test" } });
+  assert.equal(blockedOrigin.response.status, 403);
+  const oversizedBody = await request("/api/auth/login", {
+    method: "POST",
+    rawBody: `{"password":"${"x".repeat(13_000)}"}`,
+  });
+  assert.equal(oversizedBody.response.status, 413);
+  assert.equal(oversizedBody.payload.code, "REQUEST_BODY_TOO_LARGE");
+  const stateAfterClientErrors = JSON.parse(fs.readFileSync(dataFile, "utf8"));
+  assert.equal(stateAfterClientErrors.errors.length, stateBeforeClientErrors.errors.length);
+
   const invalid = await request("/api/auth/google", {
     method: "POST",
     body: { credential: "invalid-token" },
@@ -294,5 +349,47 @@ test("accepts multiple web and Android origins from CLIENT_ORIGIN", async () => 
     assert.equal(response.headers.get("access-control-allow-credentials"), "true");
   } finally {
     await new Promise((resolve) => mobileServer.close(resolve));
+  }
+});
+
+test("removes expired unverified accounts and limits sign-up requests by IP", async () => {
+  const expiredDataFile = path.join(temporaryDirectory, "expired-users.json");
+  fs.writeFileSync(expiredDataFile, JSON.stringify({
+    users: [
+      { id: "expired", email: "expired@example.test", active: true, emailVerified: false, createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString() },
+      { id: "verified", email: "verified@example.test", active: true, emailVerified: true, createdAt: new Date().toISOString() },
+    ],
+    reports: [], errors: [], sessions: [],
+  }));
+  const limitedApp = createFinanceServer({
+    dataFile: expiredDataFile,
+    ownerEmail: "",
+    ownerPassword: "",
+    sendEmail: async () => {},
+  });
+  const limitedServer = limitedApp.listen(0);
+  await new Promise((resolve) => limitedServer.once("listening", resolve));
+  const limitedUrl = `http://127.0.0.1:${limitedServer.address().port}`;
+  try {
+    const health = await fetch(`${limitedUrl}/api/health`);
+    await health.json();
+    const cleanupState = JSON.parse(fs.readFileSync(expiredDataFile, "utf8"));
+    assert.deepEqual(cleanupState.users.map((user) => user.email), ["verified@example.test"]);
+
+    const signups = await Promise.all(Array.from({ length: 9 }, async (_, index) => {
+      const response = await fetch(`${limitedUrl}/api/auth/signup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: `limited-${index}@example.test`, password: "A-long-limited-password!" }),
+      });
+      return { status: response.status, payload: await response.json() };
+    }));
+    assert.equal(signups.filter((result) => result.status === 202).length, 8);
+    const rateLimitedResponse = signups.find((result) => result.status === 429);
+    assert.ok(rateLimitedResponse);
+    assert.equal(rateLimitedResponse.payload.code, "RATE_LIMITED");
+  } finally {
+    await new Promise((resolve) => limitedServer.close(resolve));
+    await limitedApp.locals.close();
   }
 });
