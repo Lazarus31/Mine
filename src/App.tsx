@@ -1,4 +1,7 @@
+import type { DashboardProps, MetricProps, TransactionsProps, PeopleProps, CalendarProps, AnalyticsProps, WalletProps, AccountDialogProps, SettingsProps, ImportProps, TransactionDialogProps, TransactionListProps, EmptyProps, SmsMessage } from "./ui-types.ts";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { Transaction, AccountDetails, MineUser, PersonGroup, AuthMode, AuthCredentials } from "./models.ts";
+import { errorMessage } from "./lib/errors.ts";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import {
   ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, BarChart3,
@@ -18,7 +21,7 @@ import OwnerConsole from "./components/OwnerConsole.tsx";
 import { LanguageContext, useTranslate } from "./i18n.ts";
 import "./App.css";
 
-const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: any[] }> }>("SmsInbox");
+const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }> }>("SmsInbox");
 
 const navigation = [
   { label: "Overview", items: [{ name: "Dashboard", icon: LayoutDashboard }, { name: "Transactions", icon: ArrowLeftRight }] },
@@ -33,9 +36,9 @@ const mobileNavigation = [
   { name: "All accounts", label: "Wallets", icon: Wallet },
 ];
 
-const money = (value) => formatBirr(value);
-const prettyDate = (value, language = "en") => formatDate(value, language === "am" ? "am-ET-u-ca-gregory" : "en-ET");
-const titleMap = {
+const money = (value: number) => formatBirr(value);
+const prettyDate = (value: string, language = "en") => formatDate(value, language === "am" ? "am-ET-u-ca-gregory" : "en-ET");
+const titleMap: Record<string, string[]> = {
   Dashboard: ["Dashboard", "A clear view of your money, all in one place."],
   Transactions: ["Transactions", "Your complete financial history, all in one place."],
   People: ["People", "The people connected to your money."],
@@ -46,15 +49,15 @@ const titleMap = {
   "Owner console": ["Owner console", "Manage access, opt-in usage insights, and shared account summaries."],
 };
 
-function storageScope(userId) {
+function storageScope(userId: string | undefined) {
   return userId ? `user:${userId}` : "guest";
 }
 
-function scopedStorageKey(base, userId) {
+function scopedStorageKey(base: string, userId: string | undefined) {
   return userId ? `mine:${storageScope(userId)}:${base}` : base;
 }
 
-function clearLocalAccountData(userId) {
+function clearLocalAccountData(userId: string | undefined) {
   const keys = userId
     ? ["transactions", "categoryRules", "accountDetails"].map((base) => scopedStorageKey(base, userId))
     : ["finora.transactions", "finora.categoryRules", "mine.accountDetails"];
@@ -66,7 +69,7 @@ function clearLocalAccountData(userId) {
   }
 }
 
-function readLocalPreference(key) {
+function readLocalPreference(key: string) {
   try {
     return window.localStorage.getItem(key);
   } catch {
@@ -74,7 +77,7 @@ function readLocalPreference(key) {
   }
 }
 
-function saveLocalPreference(key, value) {
+function saveLocalPreference(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
     return true;
@@ -83,7 +86,7 @@ function saveLocalPreference(key, value) {
   }
 }
 
-function clearLocalPreference(key) {
+function clearLocalPreference(key: string) {
   try {
     window.localStorage.removeItem(key);
   } catch {
@@ -91,7 +94,7 @@ function clearLocalPreference(key) {
   }
 }
 
-function readStoredTransactions(userId = undefined) {
+function readStoredTransactions(userId?: string): Transaction[] {
   try {
     const legacyGuestKey = "finora.transactions";
     const key = userId ? scopedStorageKey("transactions", userId) : legacyGuestKey;
@@ -125,7 +128,7 @@ function readStoredTransactions(userId = undefined) {
   }
 }
 
-function readCategoryRules(userId) {
+function readCategoryRules(userId?: string) {
   try {
     const key = userId ? scopedStorageKey("categoryRules", userId) : "finora.categoryRules";
     return JSON.parse(window.localStorage.getItem(key) || "{}");
@@ -134,7 +137,7 @@ function readCategoryRules(userId) {
   }
 }
 
-function readAccountDetails(userId = undefined) {
+function readAccountDetails(userId?: string): AccountDetails[] {
   try {
     const key = userId ? scopedStorageKey("accountDetails", userId) : "mine.accountDetails";
     const saved = window.localStorage.getItem(key) || "[]";
@@ -157,7 +160,7 @@ function readAccountDetails(userId = undefined) {
   }
 }
 
-function categoryRuleKey(item) {
+function categoryRuleKey(item: Transaction) {
   return (item.person || item.description || "").trim().toLowerCase();
 }
 
@@ -190,7 +193,7 @@ function MineApp() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState<Transaction | null>(null);
   const [month, setMonth] = useState(() => {
     const [year, monthNumber] = getTodayAddis().split("-").map(Number);
     return new Date(Date.UTC(year, monthNumber - 1, 15));
@@ -213,7 +216,7 @@ function MineApp() {
 
   useEffect(() => {
     if (!menuOpen) return undefined;
-    const closeOnEscape = (event) => { if (event.key === "Escape") setMenuOpen(false); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
@@ -223,14 +226,14 @@ function MineApp() {
   }, [darkMode]);
   const [importOpen, setImportOpen] = useState(false);
   const [personSearch, setPersonSearch] = useState("");
-  const [authUser, setAuthUser] = useState(null);
+  const [authUser, setAuthUser] = useState<MineUser | null>(null);
   const [verificationToken] = useState(() => new URLSearchParams(window.location.search).get("verify") || "");
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("reset") || "");
   const [authDialog, setAuthDialog] = useState(() => Boolean(resetToken));
   const [authLoading, setAuthLoading] = useState(true);
-  const [authMode, setAuthMode] = useState(() => resetToken ? "reset-confirm" : "signup");
+  const [authMode, setAuthMode] = useState<AuthMode>(() => resetToken ? "reset-confirm" : "signup");
   const [privacyBusy, setPrivacyBusy] = useState(false);
-  const fileRef = useRef(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const trackedPageView = useRef("");
 
   useEffect(() => {
@@ -288,7 +291,7 @@ function MineApp() {
       if (!active) return;
       setAuthMode("signin");
       setAuthDialog(true);
-      setNotice(error.message);
+      setNotice(errorMessage(error));
       window.history.replaceState({}, "", window.location.pathname);
     }).finally(() => {
       if (active) setAuthLoading(false);
@@ -296,7 +299,7 @@ function MineApp() {
     return () => { active = false; };
   }, [verificationToken]);
 
-  const persist = (next) => {
+  const persist = (next: Transaction[]) => {
     setTransactions(next);
     try {
       const key = authUser?.id ? scopedStorageKey("transactions", authUser.id) : "finora.transactions";
@@ -306,7 +309,7 @@ function MineApp() {
     }
   };
 
-  const persistAccountDetails = (next) => {
+  const persistAccountDetails = (next: AccountDetails[]) => {
     setAccountDetails(next);
     try {
       const key = authUser?.id ? scopedStorageKey("accountDetails", authUser.id) : "mine.accountDetails";
@@ -370,7 +373,7 @@ function MineApp() {
     financeApi("/api/usage", {
       method: "POST",
       body: JSON.stringify({ event: "page_view", page: activePage }),
-    }).catch((error) => setNotice(`Usage sharing could not sync: ${error.message}`));
+    }).catch((error) => setNotice(`Usage sharing could not sync: ${errorMessage(error)}`));
   }, [activePage, authUser?.id, authUser?.shareUsage]);
 
   useEffect(() => {
@@ -378,17 +381,17 @@ function MineApp() {
     financeApi("/api/account/summaries", {
       method: "PUT",
       body: JSON.stringify({ accounts: sharedAccountSummaries }),
-    }).catch((error) => setNotice(`Account summaries could not sync: ${error.message}`));
+    }).catch((error) => setNotice(`Account summaries could not sync: ${errorMessage(error)}`));
   }, [authUser?.id, authUser?.offline, authUser?.shareAccountSummaries, sharedAccountSummaries]);
 
-  const notify = (message) => {
+  const notify = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(""), 3800);
   };
 
-  const importMessages = (messages) => {
+  const importMessages = (messages: SmsMessage[]) => {
     const rules = readCategoryRules(authUser?.id);
-    const separatedMessages = messages.flatMap((message) => typeof message === "string" ? splitSmsText(message) : [message]);
+    const separatedMessages = messages.flatMap<SmsMessage>((message) => typeof message === "string" ? splitSmsText(message) : [message]);
     const parsed = parseSmsBatch(separatedMessages).map((item) => ({
       ...item,
       category: rules[categoryRuleKey(item)] || item.category,
@@ -414,7 +417,7 @@ function MineApp() {
       financeApi("/api/usage", {
         method: "POST",
         body: JSON.stringify({ event: "sms_import", count: unique.length }),
-      }).catch((error) => notify(`Imported locally, but usage sharing could not sync: ${error.message}`));
+      }).catch((error) => notify(`Imported locally, but usage sharing could not sync: ${errorMessage(error)}`));
     }
     if (transactions.some((item) => item.demo)) {
       persistAccountDetails(accountDetails.filter((item) => !item.demo));
@@ -447,8 +450,8 @@ function MineApp() {
     }
   };
 
-  const completeAuth = async (mode, credentials) => {
-    const endpoints = {
+  const completeAuth = async (mode: AuthMode, credentials: AuthCredentials) => {
+    const endpoints: Record<string, string> = {
       signup: "/api/auth/signup",
       signin: "/api/auth/login",
       "resend-verification": "/api/auth/resend-verification",
@@ -475,7 +478,7 @@ function MineApp() {
     return result;
   };
 
-  const completeGoogleAuth = async (credential) => {
+  const completeGoogleAuth = async (credential: string) => {
     const result = await financeApi("/api/auth/google", {
       method: "POST",
       body: JSON.stringify({ credential }),
@@ -495,7 +498,7 @@ function MineApp() {
     if (resetToken) window.history.replaceState({}, "", window.location.pathname);
   };
 
-  const updatePrivacySettings = async (preference, enabled) => {
+  const updatePrivacySettings = async (preference: string, enabled: boolean) => {
     if (!authUser || privacyBusy) return;
     if (enabled && preference === "shareUsage" && !window.confirm(t("Share only your last active time, pages visited, and number of successful imports with Mine? SMS text, transactions, balances, and account numbers are not included."))) return;
     if (enabled && preference === "shareAccountSummaries" && !window.confirm(t("Share account providers, your account labels, last four digits, and latest SMS-confirmed balances with Mine? SMS text, transactions, account-holder names, and full account numbers are never shared."))) return;
@@ -513,7 +516,7 @@ function MineApp() {
       setAuthUser(result.user);
       notify(enabled ? "Your sharing preference was saved." : "Sharing is off and the related server data was removed.");
     } catch (error) {
-      notify(error.message);
+      notify(errorMessage(error));
     } finally {
       setPrivacyBusy(false);
     }
@@ -539,7 +542,7 @@ function MineApp() {
     }
   };
 
-  const saveAccountDetails = (details) => {
+  const saveAccountDetails = (details: Omit<AccountDetails, "id">) => {
     const lastFour = maskAccountNumber(details.accountNumber);
     const entry = {
       id: `${details.provider}|${lastFour.replace(/\D/g, "")}`,
@@ -553,7 +556,7 @@ function MineApp() {
     persistAccountDetails(next);
   };
 
-  const submitParserReport = async (description) => {
+  const submitParserReport = async (description: string) => {
     await financeApi("/api/reports", {
       method: "POST",
       body: JSON.stringify({ provider: "SMS parser", description }),
@@ -561,7 +564,7 @@ function MineApp() {
     notify("Parser feedback sent. The original SMS was not included.");
   };
 
-  const importFile = async (file) => {
+  const importFile = async (file?: File) => {
     if (!file) return;
     if (file.size > 1024 * 1024) {
       notify("Files must be 1 MB or smaller.");
@@ -581,7 +584,7 @@ function MineApp() {
     }
   };
 
-  const updateCategory = (id, category) => {
+  const updateCategory = (id: string, category: string) => {
     const changed = transactions.find((item) => item.id === id);
     if (changed) {
       const rules = readCategoryRules(authUser?.id);
@@ -600,7 +603,7 @@ function MineApp() {
   const filteredTransactions = transactions.filter((item) => {
     const term = search.trim().toLowerCase();
     const matchesSearch = !term || [item.person, item.sender, item.receiver, item.phone, item.sourceAccount, item.destinationAccount, item.account, item.reference, item.provider, item.description, item.category]
-      .filter(Boolean).some((value) => value.toLowerCase().includes(term));
+      .filter((value): value is string => Boolean(value)).some((value) => value.toLowerCase().includes(term));
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
   });
@@ -723,7 +726,7 @@ function MineApp() {
   );
 }
 
-function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect }) {
+function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect }: DashboardProps) {
   const t = useTranslate();
   const [mobileRange, setMobileRange] = useState("This week");
   const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, mobileRange);
@@ -803,7 +806,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   </>;
 }
 
-function MetricCard({ label, value, trend, icon: Icon, tone }) {
+function MetricCard({ label, value, trend, icon: Icon, tone }: MetricProps) {
   const t = useTranslate();
   const trendText = trend.endsWith(" transactions")
     ? `${trend.slice(0, -" transactions".length)} ${t("transactions")}`
@@ -811,7 +814,7 @@ function MetricCard({ label, value, trend, icon: Icon, tone }) {
   return <div className={`metric-card${label === "Total balances" ? " balance-card" : ""}`}><div className="metric-top"><span className="metric-label">{t(label)}</span><span className={`metric-icon ${tone}`}><Icon size={17} /></span></div><div className="metric-value">{value}</div><div className="metric-foot"><span>{trendText}</span><span className={`metric-indicator ${tone}`}><span /></span></div></div>;
 }
 
-function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelect, onImport }) {
+function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelect, onImport }: TransactionsProps) {
   const t = useTranslate();
   const [provider, setProvider] = useState("All providers");
   const [sort, setSort] = useState({ field: "date", direction: "desc" });
@@ -832,7 +835,7 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
     const comparison = left > right ? 1 : left < right ? -1 : 0;
     return sort.direction === "desc" ? -comparison : comparison;
   });
-  const toggleSort = (field) => setSort((current) => ({ field, direction: current.field === field && current.direction === "desc" ? "asc" : "desc" }));
+  const toggleSort = (field: "date" | "amount") => setSort((current) => ({ field, direction: current.field === field && current.direction === "desc" ? "asc" : "desc" }));
   return <section className="panel full-panel">
     <div className="table-toolbar"><div className="search-field"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search name, phone or reference...")} aria-label={t("Search transactions")} />{search && <button onClick={() => setSearch("")} aria-label={t("Clear search")}><X size={15} /></button>}</div>
       <div className="toolbar-filters"><select aria-label={t("Filter by transaction type")} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="All">{t("All")}</option><option value="Money in">{t("Money in")}</option><option value="Money out">{t("Money out")}</option></select><select aria-label={t("Filter by provider")} value={provider} onChange={(e) => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map((name) => <option key={name}>{name}</option>)}</select><button className="button button-secondary" onClick={() => setShowFilters(!showFilters)}><Filter size={15} /> {t("Filters")}</button><button className="button button-secondary" onClick={onImport}><CloudUpload size={16} /> {t("Import")}</button></div>
@@ -843,7 +846,7 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
   </section>;
 }
 
-function PeoplePage({ items, query, setQuery, onSelect }) {
+function PeoplePage({ items, query, setQuery, onSelect }: PeopleProps) {
   const t = useTranslate();
   const people = useMemo(() => {
     const map = new Map();
@@ -860,15 +863,15 @@ function PeoplePage({ items, query, setQuery, onSelect }) {
     });
     return [...map.values()].filter((person) => person.name.toLowerCase().includes(query.toLowerCase()) || (person.phone || "").includes(query)).sort((a, b) => (b.received + b.sent) - (a.received + a.sent));
   }, [items, query]);
-  const [person, setPerson] = useState(null);
+  const [person, setPerson] = useState<PersonGroup | null>(null);
   return <>
     <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} /><span className="visually-hidden">{t("Search people or phone numbers...")}</span></div><span className="muted-copy">{people.length} {t("people found")}</span></div>
-    {person ? <section className="panel person-detail"><button className="back-link" onClick={() => setPerson(null)}><ChevronLeft size={16} /> {t("All people")}</button><div className="person-profile"><div className="avatar person-avatar">{person.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div><div><h2>{person.name}</h2><p>{person.phone || t("No phone number in messages")} · {person.items.length} {t("transactions")}</p></div></div><div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(person.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(person.sent)}</strong></div></div><TransactionRows items={person.items} onSelect={onSelect} /></section>
-      : people.length ? <section className="people-grid">{people.map((entry) => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}><div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16} /></div><h3>{entry.name}</h3><p>{entry.phone || `${entry.items.length} ${t("transactions")}`}</p><div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div></button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here." />}
+    {person ? <section className="panel person-detail"><button className="back-link" onClick={() => setPerson(null)}><ChevronLeft size={16} /> {t("All people")}</button><div className="person-profile"><div className="avatar person-avatar">{person.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><div><h2>{person.name}</h2><p>{person.phone || t("No phone number in messages")} · {person.items.length} {t("transactions")}</p></div></div><div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(person.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(person.sent)}</strong></div></div><TransactionRows items={person.items} onSelect={onSelect} /></section>
+      : people.length ? <section className="people-grid">{people.map((entry) => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}><div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16} /></div><h3>{entry.name}</h3><p>{entry.phone || `${entry.items.length} ${t("transactions")}`}</p><div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div></button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here." />}
   </>;
 }
 
-function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onSelect }) {
+function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onSelect }: CalendarProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
   const dateLocale = language === "am" ? "am-ET-u-ca-gregory" : "en-ET";
@@ -883,12 +886,12 @@ function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onS
     if (!item.isOwnTransfer) result[date][item.type === "in" ? "income" : "expense"] += cashFlowAmount(item);
     result[date].count += 1;
     return result;
-  }, {}), [items]);
+  }, {} as Record<string, { income: number; expense: number; count: number }>), [items]);
   const cells = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const selectedItems = items.filter((item) => item.date?.slice(0, 10) === selectedDay);
   const today = getTodayAddis();
-  const changeMonth = (step) => setMonth(new Date(Date.UTC(year, monthIndex + step, 15)));
+  const changeMonth = (step: number) => setMonth(new Date(Date.UTC(year, monthIndex + step, 15)));
   return <div className="calendar-layout"><section className="panel calendar-panel">
     <div className="calendar-heading"><div><h2>{month.toLocaleDateString(dateLocale, { month: "long", year: "numeric", timeZone: "UTC" })}</h2><p>{t("Income and expenses by day")}</p></div><div className="calendar-controls"><button className="button button-secondary today-button" onClick={() => { const todayDate = getTodayAddis(); const [todayYear, todayMonth] = todayDate.split("-").map(Number); setMonth(new Date(Date.UTC(todayYear, todayMonth - 1, 15))); setSelectedDay(todayDate); }}>{t("Today")}</button><button className="icon-button" onClick={() => changeMonth(-1)} aria-label={t("Previous month")}><ChevronLeft size={17} /></button><button className="icon-button" onClick={() => changeMonth(1)} aria-label={t("Next month")}><ChevronRight size={17} /></button></div></div>
     <div className="calendar-grid weekdays">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <div key={day}>{t(day)}</div>)}</div>
@@ -902,7 +905,7 @@ function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onS
   </section><aside className="panel day-detail"><p className="eyebrow">{t("DAILY ACTIVITY")}</p><h2>{new Date(`${selectedDay}T12:00:00Z`).toLocaleDateString(dateLocale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</h2>{dayStats[selectedDay] ? <><div className="day-summary"><div><span>{t("Money in")}</span><strong className="positive-text">{money(dayStats[selectedDay].income)}</strong></div><div><span>{t("Money out")}</span><strong>{money(dayStats[selectedDay].expense)}</strong></div><div><span>{t("Net flow")}</span><strong>{money(dayStats[selectedDay].income - dayStats[selectedDay].expense)}</strong></div></div><p className="day-count">{dayStats[selectedDay].count} {t("transactions")}</p><TransactionRows items={selectedItems} onSelect={onSelect} /></> : <EmptyState title="A quiet day" detail="No activity recorded for this date." />}</aside></div>;
 }
 
-function AnalyticsPage({ items, dateRange, setDateRange }) {
+function AnalyticsPage({ items, dateRange, setDateRange }: AnalyticsProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
   const now = new Date(`${getTodayAddis()}T12:00:00+03:00`);
@@ -930,7 +933,7 @@ function AnalyticsPage({ items, dateRange, setDateRange }) {
   </>;
 }
 
-function WalletsPage({ items, balances, savedAccounts, onSaveAccount }) {
+function WalletsPage({ items, balances, savedAccounts, onSaveAccount }: WalletProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   const [addingAccount, setAddingAccount] = useState(false);
@@ -952,7 +955,7 @@ function WalletsPage({ items, balances, savedAccounts, onSaveAccount }) {
   savedAccounts.forEach((detail) => {
     const digits = detail.accountNumber.replace(/\D/g, "");
     if (!accounts.some((account) => account.provider === detail.provider && account.accountNumber.replace(/\D/g, "") === digits)) {
-      accounts.push({ ...detail, id: detail.id, balance: null, date: "", verified: false });
+      accounts.push({ ...detail, id: detail.id, account: detail.accountNumber, accountHolder: detail.holderName, balance: null, date: "", verified: false });
     }
   });
   return <>
@@ -968,14 +971,14 @@ function WalletsPage({ items, balances, savedAccounts, onSaveAccount }) {
   </>;
 }
 
-function AccountDetailsDialog({ onClose, onSave }) {
+function AccountDetailsDialog({ onClose, onSave }: AccountDialogProps) {
   const t = useTranslate();
   const [provider, setProvider] = useState(PROVIDERS[0]);
   const [accountName, setAccountName] = useState("");
   const [holderName, setHolderName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [error, setError] = useState("");
-  const save = (event) => {
+  const save = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (accountNumber.replace(/\D/g, "").length < 4) {
       setError(t("Enter at least four account-number digits so the last four can be saved."));
@@ -1001,7 +1004,7 @@ function AccountDetailsDialog({ onClose, onSave }) {
   </section></div>;
 }
 
-function SettingsPage({ darkMode, setDarkMode, authUser, privacyBusy, onPrivacyChange, onClear, onReset }) {
+function SettingsPage({ darkMode, setDarkMode, authUser, privacyBusy, onPrivacyChange, onClear, onReset }: SettingsProps) {
   const t = useTranslate();
   const usageSharing = authUser?.shareUsage === true;
   const accountSharing = authUser?.shareAccountSummaries === true;
@@ -1031,7 +1034,7 @@ function SettingsPage({ darkMode, setDarkMode, authUser, privacyBusy, onPrivacyC
   </div>;
 }
 
-function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUser, onReport }) {
+function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUser, onReport }: ImportProps) {
   const t = useTranslate();
   const [previewText, setPreviewText] = useState(smsText);
   useEffect(() => {
@@ -1058,9 +1061,9 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
       }
       onImport(messages);
     } catch (error) {
-      setScanError(error.message?.toLowerCase().includes("denied")
+      setScanError(errorMessage(error)?.toLowerCase().includes("denied")
         ? t("SMS permission was denied. You can still paste or import a file.")
-        : error.message || t("Could not scan the SMS inbox."));
+        : errorMessage(error) || t("Could not scan the SMS inbox."));
     } finally {
       setScanBusy(false);
     }
@@ -1073,7 +1076,7 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
       setReportOpen(false);
       setReportText("");
     } catch (error) {
-      setReportError(t(error.message));
+      setReportError(t(errorMessage(error)));
     } finally {
       setReportBusy(false);
     }
@@ -1083,7 +1086,7 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
     <div className="import-tabs"><button className="import-tab active"><FileText size={15} /> {t("Paste SMS")}</button><button className="import-tab" onClick={() => fileRef.current?.click()}><Download size={15} /> {t("Upload file")}</button></div>
     <label className="field-label" htmlFor="sms-message">{t("Bank or mobile money message")}</label><textarea id="sms-message" rows={5} value={smsText} onChange={(e) => setSmsText(e.target.value)} placeholder={t("Paste a transaction SMS here, for example:")} />
     {smsText.trim() && (preview?.amount
-      ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${preview.provider} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description)}</strong><small>{item.provider} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
+      ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${preview.provider} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description || "")}</strong><small>{item.provider} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
       : <div className="parse-preview"><CircleHelp size={16} /><div><strong>{t("Message not recognized yet")}</strong><span>{t("We couldn’t confidently identify a transaction amount and direction.")}</span></div></div>)}
     {smsText.trim() && !preview?.amount && <div className="parser-feedback"><button className="auth-mode-toggle" onClick={() => setReportOpen(!reportOpen)}>{t(reportOpen ? "Close parser feedback" : "Report a parsing problem")}</button>{reportOpen && (authUser ? <div className="report-form"><p>{t("Describe what failed without including the SMS text, account number, or PIN.")}</p><textarea value={reportText} onChange={(event) => setReportText(event.target.value)} maxLength={1000} placeholder={t("For example: Telebirr transfer-out messages are not detected.")} /><button className="button button-secondary" disabled={reportBusy || reportText.trim().length < 8} onClick={sendReport}>{reportBusy ? t("Sending…") : t("Send redacted feedback")}</button>{reportError && <p className="form-error" role="alert">{reportError}</p>}</div> : <p className="report-login-note">{t("Sign in to send parser feedback. The original SMS is never sent with a report.")}</p>)}</div>}
     <div className="import-hint"><LockKeyhole size={14} /><span>{Capacitor.isNativePlatform() ? t("Mine requests SMS access only after you tap scan. Matching bank messages are filtered and parsed on this device; SMS content is not uploaded.") : t("SMS permission isn’t available in a web browser. This import is processed locally and never uploaded.")}</span></div>
@@ -1092,11 +1095,11 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
   </section></div>;
 }
 
-function TransactionDialog({ item, onClose, onCategory }) {
+function TransactionDialog({ item, onClose, onCategory }: TransactionDialogProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   const rows = [
-    [t("Transaction name"), t(item.description) || t(item.type === "in" ? "Money received" : "Money sent")],
+    [t("Transaction name"), t(item.description || "") || t(item.type === "in" ? "Money received" : "Money sent")],
     [t("Transaction type"), t(item.type === "in" ? "Money in" : "Money out")],
     [t("Provider"), item.provider],
     [t("Person"), item.person || t("Not identified")],
@@ -1107,20 +1110,20 @@ function TransactionDialog({ item, onClose, onCategory }) {
     [t("Receipt link"), item.receiptUrl ? t("Receipt available") : item.receiptHost ? t("Untrusted receipt link") : t("Not included in message")],
     ...(item.receiptHost ? [[t("Receipt domain"), item.receiptHost]] : []),
     [t("Date and time"), item.date ? `${prettyDate(item.date, language)}${item.time ? ` · ${item.time} EAT` : ""}` : t("Not provided")],
-    [t("Transaction fee"), item.fee ? money(item.fee) : "—"],
+    [t("Transaction fee"), item.fee ? money(item.fee || 0) : "—"],
     ...(item.feeBreakdown?.serviceCharge ? [[t("Service charge"), money(item.feeBreakdown.serviceCharge)]] : []),
     ...(item.feeBreakdown?.vat ? [[t("VAT"), money(item.feeBreakdown.vat)]] : []),
     ...(item.feeBreakdown?.disasterRecovery ? [[t("Disaster recovery"), money(item.feeBreakdown.disasterRecovery)]] : []),
     ...(item.feeBreakdown?.other ? [[t("Other fees"), money(item.feeBreakdown.other)]] : []),
-    ...(item.type === "out" && (item.totalAmount != null || item.fee) ? [[t("Total debit"), money(item.totalAmount ?? (item.amount + item.fee))]] : []),
+    ...(item.type === "out" && (item.totalAmount != null || item.fee) ? [[t("Total debit"), money(item.totalAmount ?? (item.amount + (item.fee || 0)))]] : []),
     [t("Balance after transaction"), item.balance != null ? money(item.balance) : t("Not provided")],
   ];
   const flowFrom = item.type === "in" ? (item.person || item.sender || t("Sender not identified")) : t("Mine wallet");
   const flowTo = item.type === "in" ? t("Mine wallet") : (item.person || item.receiver || t("Recipient not identified"));
-  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title"><div className="modal-heading"><div><span className={`transaction-modal-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span><div><h2 id="transaction-title">{item.person || t(item.description) || t("Transaction")}</h2><p>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div><div className={`detail-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</div><div className="detail-flow"><span>{flowFrom}</span><ArrowRight size={16} /><strong>{flowTo}</strong></div><div className="detail-provider-line">{item.provider}{item.account ? ` · ${item.account}` : ""}</div><div className="detail-grid">{rows.map(([label, value]) => <div className="detail-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}<div className="detail-row category-edit"><span>{t("Category")}</span><select value={item.category || "Other"} onChange={(e) => onCategory(item.id, e.target.value)}>{CATEGORIES.map((category) => <option key={category} value={category}>{t(category)}</option>)}</select></div></div>{item.receiptUrl && <a className="receipt-link" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={16} /> {t("Open transaction receipt")} <ArrowRight size={15} /></a>}{item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}</section></div>;
+  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title"><div className="modal-heading"><div><span className={`transaction-modal-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span><div><h2 id="transaction-title">{item.person || t(item.description || "") || t("Transaction")}</h2><p>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div><div className={`detail-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</div><div className="detail-flow"><span>{flowFrom}</span><ArrowRight size={16} /><strong>{flowTo}</strong></div><div className="detail-provider-line">{item.provider}{item.account ? ` · ${item.account}` : ""}</div><div className="detail-grid">{rows.map(([label, value]) => <div className="detail-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}<div className="detail-row category-edit"><span>{t("Category")}</span><select value={item.category || "Other"} onChange={(e) => onCategory(item.id, e.target.value)}>{CATEGORIES.map((category) => <option key={category} value={category}>{t(category)}</option>)}</select></div></div>{item.receiptUrl && <a className="receipt-link" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={16} /> {t("Open transaction receipt")} <ArrowRight size={15} /></a>}{item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}</section></div>;
 }
 
-function TransactionRows({ items, onSelect }) {
+function TransactionRows({ items, onSelect }: TransactionListProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   return <div className="transaction-rows">{items.map((item) => {
@@ -1129,30 +1132,30 @@ function TransactionRows({ items, onSelect }) {
     const accountFlow = item.sourceAccount || item.destinationAccount
       ? `${item.sourceAccount || "—"} → ${item.destinationAccount || "—"}`
       : flow;
-    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(transactionReason(item))} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{t(item.type === "in" ? "From" : "To")} · {counterpartyAccount(item) || accountFlow}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.totalAmount != null && item.totalAmount !== item.amount && <small>{t("Total debit")}: {money(item.totalAmount)}</small>}{item.fee > 0 && item.totalAmount == null && <small>{t("Fees")}: {money(item.fee)}</small>}{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
+    return <button className="transaction-row" key={item.id} onClick={() => onSelect(item)}><span className={`transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}</span><span className="transaction-info"><strong>{party}</strong><small className="transaction-description">{t(transactionReason(item))} · {item.provider}</small><small>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</small><small className="transaction-flow-label">{t(item.type === "in" ? "From" : "To")} · {counterpartyAccount(item) || accountFlow}</small>{item.receiptUrl && <small className="transaction-receipt-label"><FileText size={12} /> {t("Receipt available")}</small>}</span><span className="transaction-row-end"><strong className={`transaction-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</strong>{item.totalAmount != null && item.totalAmount !== item.amount && <small>{t("Total debit")}: {money(item.totalAmount)}</small>}{(item.fee || 0) > 0 && item.totalAmount == null && <small>{t("Fees")}: {money(item.fee || 0)}</small>}{item.balance != null && <small>{t("Balance")}: {money(item.balance)}</small>}<ChevronRight size={15} className="table-chevron" /></span></button>;
   })}</div>;
 }
 
-function TransactionTable({ items, onSelect }) {
+function TransactionTable({ items, onSelect }: TransactionListProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   return <div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td>{item.provider}</td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>;
 }
 
-function CategoryIcon({ name }) {
+function CategoryIcon({ name }: { name: string }) {
   const Icon = name === "Transfers between own accounts" ? ArrowLeftRight : name === "Transportation" ? ArrowRight : name === "Food and groceries" ? CreditCard : name === "Utilities" ? Sun : name === "Shopping" ? Wallet : CircleHelp;
   return <Icon size={16} />;
 }
 
-function EmptyState({ title, detail, action = undefined }) {
+function EmptyState({ title, detail, action = undefined }: EmptyProps) {
   const t = useTranslate();
   return <div className="empty-state"><span className="empty-icon"><FileText size={20} /></span><strong>{t(title)}</strong><p>{t(detail)}</p>{action && <button className="button button-primary" onClick={action}><Plus size={15} /> {t("Import SMS")}</button>}</div>;
 }
-function EmptyPanel({ title, detail }) { return <section className="panel"><EmptyState title={title} detail={detail} /></section>; }
-function shortMoney(value) { return value ? `${value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : Math.round(value)}` : "0"; }
+function EmptyPanel({ title, detail }: EmptyProps) { return <section className="panel"><EmptyState title={title} detail={detail} /></section>; }
+function shortMoney(value: number) { return value ? `${value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : Math.round(value)}` : "0"; }
 function providerSlug(name = "") { return name.toLowerCase().replace(/[^a-z]/g, ""); }
 function providerInitials(name = "") { return name === "Commercial Bank of Ethiopia" ? "CBE" : name === "Bank of Abyssinia" ? "BOA" : name === "Telebirr" ? "T" : name.slice(0, 2).toUpperCase(); }
-function ProviderLogo({ name }) {
+function ProviderLogo({ name }: { name: string }) {
   const image = name === "Telebirr" ? "/providers/telebirr.jpg"
     : name === "Commercial Bank of Ethiopia" ? "/providers/cbe.jpg"
       : name === "Dashen Bank" ? "/providers/dashen-bank.jpg"
@@ -1161,7 +1164,7 @@ function ProviderLogo({ name }) {
   return <div className={`provider-logo provider-${providerSlug(name)}`} role="img" aria-label={`${name} logo`}>{providerInitials(name)}</div>;
 }
 
-function readSmsCsv(contents) {
+function readSmsCsv(contents: string) {
   const rows = [];
   let row = [];
   let field = "";
@@ -1192,7 +1195,7 @@ function readSmsCsv(contents) {
   }
   if (!rows.length) return [];
   const header = rows[0].map((cell) => cell.trim().toLowerCase());
-  const pickColumn = (...names) => header.findIndex((cell) => names.includes(cell));
+  const pickColumn = (...names: string[]) => header.findIndex((cell) => names.includes(cell));
   const messageColumn = pickColumn("sms", "message", "body", "text", "content");
   const senderColumn = pickColumn("sender", "from", "address", "phone", "number");
   const dateColumn = pickColumn("date", "datetime", "timestamp", "received");
@@ -1212,7 +1215,7 @@ function readSmsCsv(contents) {
       senderId: senderColumn >= 0 ? cells[senderColumn]?.trim() : "",
       ...(Number.isFinite(parsedDate) ? { timestamp: parsedDate } : {}),
     };
-  }).filter(Boolean);
+  }).filter((item): item is NonNullable<typeof item> => item !== null);
 }
 
 export default App;

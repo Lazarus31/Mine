@@ -1,3 +1,4 @@
+import type { Transaction } from "../models.ts";
 export const PROVIDERS = [
   "Dashen Bank",
   "Bank of Abyssinia",
@@ -58,7 +59,7 @@ const providerParsers = [
   { name: "Bank of Abyssinia", matches: /bank of abyssinia|\bboa\b|abyssinia/i },
 ];
 
-function providerFrom(message, senderId = "") {
+function providerFrom(message: string, senderId = "") {
   const sender = String(senderId).trim().toUpperCase();
   if (sender === "CBE") return "Commercial Bank of Ethiopia";
   if (sender.replace(/\D/g, "") === "127") return "Telebirr";
@@ -66,11 +67,11 @@ function providerFrom(message, senderId = "") {
   return providerParsers.find((parser) => parser.matches.test(message))?.name || "Other provider";
 }
 
-function amountValue(value) {
+function amountValue(value: string) {
   return Number(value.replace(/,/g, ""));
 }
 
-function findAmounts(message) {
+function findAmounts(message: string) {
   const amounts = [];
   const currencyFirst = /(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)/gi;
   const currencyAfter = /([\d,]+(?:\.\d{1,2})?)\s*(?:ETB|Birr|Br)\b/gi;
@@ -86,7 +87,7 @@ function findAmounts(message) {
   return amount?.value || null;
 }
 
-function findField(message, patterns) {
+function findField(message: string, patterns: RegExp[]) {
   for (const pattern of patterns) {
     const match = message.match(pattern);
     if (match?.[1]) return match[1].trim().replace(/[.,;]+$/, "");
@@ -94,7 +95,7 @@ function findField(message, patterns) {
   return "";
 }
 
-function findReference(message) {
+function findReference(message: string) {
   return findField(message, [
     /\b(?:reference|ref(?:erence)?\.?|transaction\s*(?:id|no\.?|number)|trx(?:\s*id)?)\s*(?:(?:is|no\.?|number)\s*)?[:#-]?\s*([A-Z0-9-]{4,})/i,
   ]);
@@ -102,7 +103,7 @@ function findReference(message) {
 
 const trustedReceiptHosts = new Set(["mbreciept.cbe.com.et"]);
 
-function findReceiptDetails(message) {
+function findReceiptDetails(message: string) {
   const normalized = message.replace(/https\\:\/\//gi, "https://");
   const candidate = normalized.match(/https:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;!?]+$/, "");
   if (!candidate) return { url: "", host: "" };
@@ -116,7 +117,7 @@ function findReceiptDetails(message) {
   }
 }
 
-export function getReceiptDetails(message) {
+export function getReceiptDetails(message: string) {
   const details = findReceiptDetails(String(message || ""));
   if (!details.url) return details;
   const url = new URL(details.url);
@@ -124,25 +125,25 @@ export function getReceiptDetails(message) {
   return details;
 }
 
-export function redactSmsText(message) {
+export function redactSmsText(message: string) {
   return String(message || "").replace(/(?<!\d)(?:\d[\s-]*){7,}\d(?!\d)/g, (value) => {
     const digits = value.replace(/\D/g, "");
     return digits.length >= 8 ? `•••• ${digits.slice(-4)}` : value;
   });
 }
 
-function findTransferAccounts(message) {
+function findTransferAccounts(message: string) {
   const match = message.match(/\bfrom\s+account\s+([\d*Xx-]{4,})\s+to\s+account\s+([\d*Xx-]{4,})/i);
   return match ? { source: match[1], destination: match[2] } : { source: "", destination: "" };
 }
 
-function findTransferRecipient(message) {
+function findTransferRecipient(message: string) {
   return findField(message, [
     /\bto\s+account\s+[\d*Xx-]{4,}\s*\(([^)\r\n]{2,80})\)/i,
   ]);
 }
 
-function findTransactionFees(message) {
+function findTransactionFees(message: string) {
   const labels = /(?:service\s+charge|transaction\s+fee|\bfee\b|\bvat(?:\s*\([^)]*\))?|\bdisaster\s+recovery(?:\s*\([^)]*\))?|\bcharge\b)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/gi;
   let total = 0;
   let match;
@@ -154,13 +155,13 @@ function findTransactionFees(message) {
   return Number(Math.max(total, totalCharge ? amountValue(totalCharge[1]) : 0).toFixed(2));
 }
 
-function firstKeywordIndex(message, pattern) {
+function firstKeywordIndex(message: string, pattern: RegExp) {
   const match = pattern.exec(message);
   return match ? match.index : Infinity;
 }
 
-function findFeeBreakdown(message, total) {
-  const amountAfter = (pattern) => {
+function findFeeBreakdown(message: string, total: number) {
+  const amountAfter = (pattern: RegExp) => {
     const match = message.match(pattern);
     return match ? amountValue(match[1]) : 0;
   };
@@ -175,23 +176,23 @@ function findFeeBreakdown(message, total) {
   };
 }
 
-function findTotalAmount(message) {
+function findTotalAmount(message: string) {
   const match = message.match(/\btotal(?:\s+amount)?\s*(?:of|is|:)?\s*(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)/i);
   return match ? amountValue(match[1]) : null;
 }
 
-function findOwnedAccount(message) {
+function findOwnedAccount(message: string) {
   return findField(message, [
     /\b(?:your|my)\s+(?:(?:e-money|mobile money|bank)\s+)?(?:account|wallet)\s*(?:(?:no\.?|number|ending)\s*)?(?:is\s*)?[:#-]?\s*([Xx*]*\d{3,})/i,
   ]);
 }
 
-export function getOwnedAccountNumber(item) {
+export function getOwnedAccountNumber(item: { original?: string; account?: string }) {
   if (item?.original) return findTransferAccounts(item.original).source || findOwnedAccount(item.original) || item?.account || "";
   return item?.account || "";
 }
 
-export function splitSmsText(value) {
+export function splitSmsText(value: string) {
   const text = String(value || "").trim();
   if (!text) return [];
   const blocks = text.split(/\r?\n\s*\r?\n+/).map((part) => part.trim()).filter(Boolean);
@@ -206,7 +207,7 @@ export function splitSmsText(value) {
   return parsedLines.length > 1 && parsedLines.length >= Math.ceil(lines.length * 0.6) ? parsedLines : [text];
 }
 
-function findDate(message) {
+function findDate(message: string) {
   const iso = message.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
   if (iso) return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
   const numeric = message.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2})\b/);
@@ -217,7 +218,7 @@ function findDate(message) {
   return `${monthDate[3]}-${String(month).padStart(2, "0")}-${monthDate[1].padStart(2, "0")}`;
 }
 
-function categorize(message, isOwnTransfer) {
+function categorize(message: string, isOwnTransfer: boolean) {
   if (isOwnTransfer) return "Transfers between own accounts";
   if (/\b(?:data|internet|bundle|package|mb|gb|megabytes?|gigabytes?)\b/i.test(message)) return "Data packages";
   if (/\b(?:airtime|recharge|top.?up|mobile credit)\b/i.test(message)) return "Airtime";
@@ -235,7 +236,7 @@ function categorize(message, isOwnTransfer) {
   return rules.find(([, pattern]) => pattern.test(message))?.[0] || "Other";
 }
 
-function dateFromTimestamp(timestamp) {
+function dateFromTimestamp(timestamp: number | string | undefined) {
   const date = new Date(Number(timestamp));
   if (!Number.isFinite(date.getTime())) return "";
   const parts = new Intl.DateTimeFormat("en", {
@@ -248,7 +249,7 @@ function dateFromTimestamp(timestamp) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function timeFromTimestamp(timestamp) {
+function timeFromTimestamp(timestamp: number | string | undefined) {
   const date = new Date(Number(timestamp));
   if (!Number.isFinite(date.getTime())) return "";
   return new Intl.DateTimeFormat("en-GB", {
@@ -259,14 +260,14 @@ function timeFromTimestamp(timestamp) {
   }).format(date);
 }
 
-export function parseSms(input) {
+export function parseSms(input: string | { body?: string; text?: string; senderId?: string; address?: string; messageId?: string; id?: string; timestamp?: number | string; date?: number | string }) {
   const sms = typeof input === "string" ? { body: input } : input || {};
   const message = String(sms.body || sms.text || "").replace(/\\\*/g, "*").trim();
   if (!message) return null;
   const amount = findAmounts(message);
   const inboundIndex = firstKeywordIndex(message, /\b(?:received|credited|deposit(?:ed)?|refund(?:ed)?)\b|ገቢ|ተቀበለ/i);
   const outboundIndex = firstKeywordIndex(message, /\b(?:sent|debited|deducted|charged|withdraw(?:n|al)|cash out|paid|purchase(?:d|s)?|payment|transferred|bought|recharged|airtime|data bundle|package)\b|ወጪ|ተከፈለ|ተቀነሰ/i);
-  const type = Math.min(inboundIndex, outboundIndex) === Infinity ? "" : inboundIndex < outboundIndex ? "in" : "out";
+  const type: Transaction["type"] | "" = Math.min(inboundIndex, outboundIndex) === Infinity ? "" : inboundIndex < outboundIndex ? "in" : "out";
   if (!amount || !type) return null;
 
   const isOwnTransfer = /\b(own account|between my accounts|my other account|self transfer)\b/i.test(message);
@@ -330,18 +331,18 @@ export function parseSms(input) {
   };
 }
 
-export function parseSmsBatch(messages) {
-  return messages.map(parseSms).filter(Boolean);
+export function parseSmsBatch(messages: Parameters<typeof parseSms>[0][]) {
+  return messages.map(parseSms).filter((item): item is NonNullable<ReturnType<typeof parseSms>> => item !== null);
 }
 
-export function cashFlowAmount(item) {
+export function cashFlowAmount(item: Partial<Transaction>) {
   const amount = Number(item?.amount) || 0;
   if (item?.type !== "out" || item?.totalAmount == null) return amount;
   const reportedTotal = Number(item.totalAmount);
   return Number.isFinite(reportedTotal) && reportedTotal >= amount ? reportedTotal : amount;
 }
 
-export function transactionFingerprint(item) {
+export function transactionFingerprint(item: Partial<Transaction>) {
   const reference = item.reference || findReference(item.original || "");
   const content = reference
     ? `${item.provider}|${reference.toLowerCase()}`
@@ -351,7 +352,7 @@ export function transactionFingerprint(item) {
   return content;
 }
 
-export function getPeriodBounds(period, today = getTodayAddis()) {
+export function getPeriodBounds(period: string, today = getTodayAddis()) {
   const [year, month, day] = today.split("-").map(Number);
   const end = new Date(Date.UTC(year, month - 1, day));
   let start;
@@ -367,16 +368,16 @@ export function getPeriodBounds(period, today = getTodayAddis()) {
   } else {
     start = new Date(Date.UTC(year, month - 1, 1));
   }
-  const toDate = (date) => date.toISOString().slice(0, 10);
+  const toDate = (date: Date) => date.toISOString().slice(0, 10);
   return { start: toDate(start), end: toDate(end) };
 }
 
-export function filterTransactionsByPeriod(transactions, period, today = getTodayAddis()) {
+export function filterTransactionsByPeriod<T extends { date?: string }>(transactions: T[], period: string, today = getTodayAddis()) {
   const { start, end } = getPeriodBounds(period, today);
   return transactions.filter((item) => item.date && item.date.slice(0, 10) >= start && item.date.slice(0, 10) <= end);
 }
 
-function timeInMinutes(value) {
+function timeInMinutes(value: string | undefined) {
   const match = String(value || "").match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?\b/i);
   if (!match) return null;
   let hour = Number(match[1]);
@@ -389,7 +390,7 @@ function timeInMinutes(value) {
   return hour * 60 + minute;
 }
 
-export function getAccountBalances(transactions) {
+export function getAccountBalances(transactions: { provider?: string; balance?: number | null; date?: string; time?: string; account?: string; original?: string; accountHolder?: string }[]) {
   const latest = new Map();
   transactions.forEach((item) => {
     if (item.balance == null || !item.provider || item.provider === "Other provider") return;
@@ -406,7 +407,7 @@ export function getAccountBalances(transactions) {
   });
   const accounts = [...latest.values()].map((item) => ({
     provider: item.provider,
-    balance: item.balance,
+    balance: item.balance ?? 0,
     date: item.date,
     account: maskAccountNumber(getOwnedAccountNumber(item)),
     accountHolder: item.accountHolder || "",
@@ -414,7 +415,7 @@ export function getAccountBalances(transactions) {
   return { accounts, total: accounts.reduce((sum, account) => sum + account.balance, 0) };
 }
 
-export function maskAccountNumber(value) {
+export function maskAccountNumber(value: string) {
   const digits = String(value || "").replace(/\D/g, "");
   return digits ? `•••• ${digits.slice(-4)}` : "";
 }
@@ -430,11 +431,11 @@ export function getTodayAddis() {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export function formatBirr(value) {
+export function formatBirr(value: number) {
   return `ETB ${Number(value || 0).toLocaleString("en-ET", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function formatDate(value, locale = "en-ET") {
+export function formatDate(value: string, locale = "en-ET") {
   if (!value) return locale.startsWith("am") ? "ቀኑ አልተገኘም" : "Date unavailable";
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   const parsed = new Date(Date.UTC(year, month - 1, day, 9));

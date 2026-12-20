@@ -1,14 +1,27 @@
+import { errorMessage } from "../lib/errors.ts";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { AlertTriangle, Check, RefreshCw, Shield, Trash2, Users, Wallet } from "lucide-react";
 import { financeApi } from "../lib/api.ts";
 import { formatBirr, formatDate } from "../data/finance.ts";
 import { LanguageContext, useTranslate } from "../i18n.ts";
 
+interface OwnerOverview {
+  users: number; activeUsers: number; totalImports: number; totalPageViews: number;
+  usageSharingUsers: number; accountSummarySharingUsers: number; openReports: number;
+  recentUsers: OwnerUser[]; reports: OwnerReport[]; errors: { id: string; method: string; path: string; time: string }[];
+}
+interface OwnerUser {
+  id: string; email: string; createdAt: string; active: boolean; shareUsage: boolean;
+  shareAccountSummaries: boolean; lastActiveAt?: string;
+  usage: { imports: number; pageViews: Record<string, number> };
+  accountSummaries: { provider: string; label: string; lastFour: string; balance: number | null; balanceDate?: string }[];
+}
+interface OwnerReport { id: string; provider: string; email: string; createdAt: string; description: string; status: "open" | "resolved" }
 export default function OwnerConsole() {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   const dateLocale = language === "am" ? "am-ET-u-ca-gregory" : "en-ET";
-  const [overview, setOverview] = useState(null);
+  const [overview, setOverview] = useState<OwnerOverview | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
@@ -18,7 +31,7 @@ export default function OwnerConsole() {
     try {
       setOverview(await financeApi("/api/admin/overview"));
     } catch (requestError) {
-      setError(t(requestError.message));
+      setError(t(errorMessage(requestError)));
     } finally {
       setBusy(false);
     }
@@ -28,12 +41,12 @@ export default function OwnerConsole() {
     let active = true;
     financeApi("/api/admin/overview")
       .then((data) => { if (active) setOverview(data); })
-      .catch((requestError) => { if (active) setError(t(requestError.message)); })
+      .catch((requestError) => { if (active) setError(t(errorMessage(requestError))); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [t]);
 
-  const updateUser = async (user, active) => {
+  const updateUser = async (user: OwnerUser, active: boolean) => {
     try {
       await financeApi(`/api/admin/users/${encodeURIComponent(user.id)}`, {
         method: "PATCH",
@@ -41,21 +54,21 @@ export default function OwnerConsole() {
       });
       await refresh();
     } catch (requestError) {
-      setError(t(requestError.message));
+      setError(t(errorMessage(requestError)));
     }
   };
 
-  const deleteUser = async (user) => {
+  const deleteUser = async (user: OwnerUser) => {
     if (!window.confirm(`${t("Permanently remove the Mine account for")} ${user.email}?`)) return;
     try {
       await financeApi(`/api/admin/users/${encodeURIComponent(user.id)}`, { method: "DELETE" });
       await refresh();
     } catch (requestError) {
-      setError(t(requestError.message));
+      setError(t(errorMessage(requestError)));
     }
   };
 
-  const resolveReport = async (report, status) => {
+  const resolveReport = async (report: OwnerReport, status: OwnerReport["status"]) => {
     try {
       await financeApi(`/api/admin/reports/${encodeURIComponent(report.id)}`, {
         method: "PATCH",
@@ -63,7 +76,7 @@ export default function OwnerConsole() {
       });
       await refresh();
     } catch (requestError) {
-      setError(t(requestError.message));
+      setError(t(errorMessage(requestError)));
     }
   };
 

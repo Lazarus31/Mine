@@ -10,7 +10,9 @@ const app = googleClientId && !Capacitor.isNativePlatform()
   ? <GoogleOAuthProvider clientId={googleClientId}><App /></GoogleOAuthProvider>
   : <App />
 
-createRoot(document.getElementById('root')).render(
+const root = document.getElementById('root');
+if (!root) throw new Error('Missing application root');
+createRoot(root).render(
   <StrictMode>
     {app}
   </StrictMode>,

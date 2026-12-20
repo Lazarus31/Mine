@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext } from "react";
 
 export const LanguageContext = createContext<{ language: string; setLanguage: (language: string) => void }>({ language: "en", setLanguage: () => {} });
 
-const amharic = {
+const amharic: Record<string, string> = {
   "From": "ከ",
   "To": "ወደ",
   "Owner sign-in required": "የባለቤት መግቢያ ያስፈልጋል",
@@ -459,9 +459,9 @@ const amharic = {
 
 export function useTranslate() {
   const { language } = useContext(LanguageContext);
-  return useCallback((value) => language === "am" ? amharic[value] || value : value, [language]);
+  return useCallback((value: string) => language === "am" ? amharic[value] || value : value, [language]);
 }
 
-export function translate(value, language) {
+export function translate(value: string, language: string) {
   return language === "am" ? amharic[value] || value : value;
 }

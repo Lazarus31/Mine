@@ -6,10 +6,16 @@ import {
   getPeriodBounds,
   getAccountBalances,
   getReceiptDetails,
-  parseSms,
+  parseSms as parseRaw,
   redactSmsText,
   transactionFingerprint,
 } from "./finance.ts";
+
+function parseSms(input: Parameters<typeof parseRaw>[0]) {
+  const transaction = parseRaw(input);
+  assert.ok(transaction, "Expected a recognized transaction");
+  return transaction;
+}
 
 test("formats transaction dates in Amharic while retaining a localized missing-date label", () => {
   const locale = "am-ET-u-ca-gregory";
