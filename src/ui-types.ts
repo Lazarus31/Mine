@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import type { LucideIcon } from "lucide-react";
-import type { Transaction, AccountDetails, MineUser } from "./models.ts";
+import type { Transaction, AccountDetails, MineUser, PersonGroup } from "./models.ts";
 import type { getAccountBalances, parseSms } from "./data/finance.ts";
 export type Balances = ReturnType<typeof getAccountBalances>;
 export type SelectTransaction = (item: Transaction) => void;
@@ -17,7 +17,9 @@ export interface TransactionsProps {
   items: Transaction[]; search: string; setSearch: SetString; filter: string;
   setFilter: SetString; onSelect: SelectTransaction; onImport: () => void;
 }
-export interface PeopleProps { items: Transaction[]; query: string; setQuery: SetString; onSelect: SelectTransaction }
+export interface PeopleProps { items: Transaction[]; query: string; setQuery: SetString; onSelect: SelectTransaction;
+  person: PersonGroup | null; setPerson: (person: PersonGroup | null) => void;
+}
 export interface CalendarProps {
   items: Transaction[]; month: Date; setMonth: (month: Date) => void;
   selectedDay: string; setSelectedDay: SetString; onSelect: SelectTransaction;
@@ -28,6 +30,7 @@ export interface WalletProps {
   onDecision: (provider: string, account: string, accepted: boolean) => void; hidden: boolean; onToggleHidden: () => void;
   onAddAccount: (provider?: string, account?: string) => void; onRemoveAccount: (id: string) => void;
   missingProviders: string[];
+  onReviewBalance: (provider: string, account: string) => void;
 }
 export interface SettingsProps {
   darkMode: boolean; setDarkMode: (value: boolean) => void; authUser: MineUser | null; privacyBusy: boolean;

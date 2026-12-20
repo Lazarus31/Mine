@@ -2,6 +2,7 @@ import { getAccountBalances, getOwnedAccountNumber, hasWalletEvidence, suggested
 import type { AccountDetails, Transaction } from "../models.ts";
 import { linkedManualAccount, normalizeWalletNumber } from "./wallet-setup.ts";
 import { maskAccountNumber } from "./finance.ts";
+import { effectiveWalletBalance, type BalanceOverrides } from "./wallet-balances.ts";
 
 export type WalletDecisions = Record<string, boolean>;
 
@@ -9,7 +10,7 @@ export function walletKey(provider: string, account: string) {
   return provider + "|" + account.replace(/\D/g, "").slice(-4);
 }
 
-export function selectWallets(transactions: Transaction[], decisions: WalletDecisions, savedAccounts: AccountDetails[] = []) {
+export function selectWallets(transactions: Transaction[], decisions: WalletDecisions, savedAccounts: AccountDetails[] = [], overrides: BalanceOverrides = {}) {
   const real = transactions.filter(item => !item.demo);
   const demo = !real.length && transactions.some(item => item.demo);
   const suggestions: Record<string, string> = {};
@@ -52,7 +53,9 @@ export function selectWallets(transactions: Transaction[], decisions: WalletDeci
       (item.walletNumber || item.phone || "").replace(/\D/g, "").endsWith(lastFour) &&
       (getOwnedAccountNumber(item).replace(/\D/g, "").endsWith(lastFour) ||
         suggestedWalletNumber(item).replace(/\D/g, "").endsWith(lastFour)));
-    return { ...account, displayNumber: manual?.accountNumber || owned?.ownedAccountNumber ||
+    const source = real.find(item => item.id === account.sourceId);
+    const corrected = effectiveWalletBalance(account.balance, overrides[walletKey(account.provider, account.account)], source?.timestamp);
+    return { ...account, ...corrected, displayNumber: manual?.accountNumber || owned?.ownedAccountNumber ||
       (lastFour && matching ? matching.walletNumber || matching.phone || "" : "") };
   });
   const manualOnly = savedAccounts.filter(saved => !saved.demo && normalizeWalletNumber(saved.accountNumber) &&
@@ -69,5 +72,5 @@ export function selectWallets(transactions: Transaction[], decisions: WalletDeci
     if (!discovered.has(key) || full) discovered.set(key, { provider: item.provider, account, displayNumber: full });
   }
   return { candidates, confirmed: withDisplayNumbers, pending, excluded, suggestions, manualOnly,
-    discovered: [...discovered.values()], total: confirmed.reduce((sum, item) => sum + item.balance, 0) };
+    discovered: [...discovered.values()], total: withDisplayNumbers.reduce((sum, item) => sum + item.balance, 0) };
 }

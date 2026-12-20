@@ -1,7 +1,7 @@
 import type { TransactionDetails } from "./data/transaction-details.ts";
 export interface Transaction extends TransactionDetails {
   id: string; amount: number; provider: string; date: string;
-  time?: string; reference?: string; balance?: number | null; fee?: number;
+  time?: string; timestamp?: number; reference?: string; balance?: number | null; fee?: number;
   totalAmount?: number | null; messageId?: string; original?: string; demo?: boolean;
   walletNumber?: string; ownedAccountNumber?: string; receiptUrl?: string; receiptHost?: string; accountHolder?: string;
   feeBreakdown?: { serviceCharge: number; vat: number; disasterRecovery: number; other: number };

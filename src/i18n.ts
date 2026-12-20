@@ -3,6 +3,23 @@ import { createContext, useCallback, useContext } from "react";
 export const LanguageContext = createContext<{ language: string; setLanguage: (language: string) => void }>({ language: "en", setLanguage: () => {} });
 
 const amharic: Record<string, string> = {
+  "Copy": "ቅዳ",
+  "Copied": "ተቀድቷል",
+  "Copy failed": "መቅዳት አልተሳካም",
+  "Review balance": "ቀሪ ሂሳብ ይመልከቱ",
+  "Manually corrected balance": "በእጅ የተስተካከለ ቀሪ ሂሳብ",
+  "Latest reported SMS balance": "በመልእክት የተገለጸ የቅርብ ጊዜ ቀሪ ሂሳብ",
+  "View source transaction": "የመነሻ ግብይት ይመልከቱ",
+  "Correct balance": "ቀሪ ሂሳብ ያስተካክሉ",
+  "A newer SMS with a known time will update this balance automatically.": "ጊዜው የታወቀ አዲስ መልእክት ሲመጣ ቀሪ ሂሳቡ በራሱ ይዘምናል።",
+  "Enter a valid balance with up to two decimal places.": "እስከ ሁለት የአስርዮሽ ቦታዎች ያለው ትክክለኛ መጠን ያስገቡ።",
+  "Save balance": "ቀሪ ሂሳብ አስቀምጥ",
+  "Use SMS balance": "የመልእክት ቀሪ ሂሳብ ተጠቀም",
+  "Search name, amount or reason": "በስም፣ መጠን ወይም ምክንያት ፈልግ",
+  "Filter and sort": "ማጣሪያ እና ቅደም ተከተል",
+  "Reset filters": "ማጣሪያዎችን አጽዳ",
+  "Period": "ጊዜ ክፍል",
+  "Done": "ተጠናቋል",
   "Go back": "ተመለስ",
   "Add missing account numbers": "የጎደሉ የሂሳብ ቁጥሮችን ያክሉ",
   "Add account": "ሂሳብ አክል",

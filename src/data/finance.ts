@@ -342,6 +342,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     totalAmount: findTotalAmount(message),
     date: findDate(message) || dateFromTimestamp(timestamp),
     time: time || timeFromTimestamp(timestamp),
+    timestamp: Number(timestamp) > 0 ? Number(timestamp) : undefined,
     description: meaning.description,
     balance: balanceMatch ? amountValue(balanceMatch[1]) : null,
     fee,
@@ -410,20 +411,20 @@ export function filterTransactionsByPeriod<T extends { date?: string }>(transact
   return transactions.filter((item) => item.date && item.date.slice(0, 10) >= start && item.date.slice(0, 10) <= end);
 }
 
-function timeInMinutes(value: string | undefined) {
-  const match = String(value || "").match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?\b/i);
+function timeInSeconds(value: string | undefined) {
+  const match = String(value || "").match(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?\b/i);
   if (!match) return null;
   let hour = Number(match[1]);
   const minute = Number(match[2]);
   if (minute > 59 || hour > 23) return null;
-  if (match[3]) {
+  if (match[4]) {
     if (hour < 1 || hour > 12) return null;
-    hour = (hour % 12) + (match[3].toUpperCase() === "PM" ? 12 : 0);
+    hour = (hour % 12) + (match[4].toUpperCase() === "PM" ? 12 : 0);
   }
-  return hour * 60 + minute;
+  return hour * 3600 + minute * 60 + Number(match[3] || 0);
 }
 
-export function getAccountBalances(transactions: { provider?: string; balance?: number | null; date?: string; time?: string; account?: string; original?: string; accountHolder?: string; type?: string }[]) {
+export function getAccountBalances(transactions: { id?: string; timestamp?: number; provider?: string; balance?: number | null; date?: string; time?: string; account?: string; original?: string; accountHolder?: string; type?: string }[]) {
   const latest = new Map<string, (typeof transactions)[number]>();
   const identifiedProviders = new Set(transactions.filter(item => item.balance != null && item.provider && maskAccountNumber(getOwnedAccountNumber(item))).map(item => item.provider));
   transactions.forEach((item) => {
@@ -434,10 +435,13 @@ export function getAccountBalances(transactions: { provider?: string; balance?: 
     const previous = latest.get(key);
     const currentDate = item.date || "";
     const previousDate = previous?.date || "";
-    const currentTime = timeInMinutes(item.time);
-    const previousTime = timeInMinutes(previous?.time);
+    const currentTime = timeInSeconds(item.time);
+    const previousTime = timeInSeconds(previous?.time);
+    const laterTimestamp = Boolean(item.timestamp && previous?.timestamp && item.timestamp > previous.timestamp);
+    const comparableTimestamps = Boolean(item.timestamp && previous?.timestamp);
     if (!previous || currentDate > previousDate || (
-      currentDate === previousDate && currentTime != null && (previousTime == null || currentTime > previousTime)
+      currentDate === previousDate && (comparableTimestamps ? laterTimestamp :
+        currentTime != null && (previousTime == null || currentTime > previousTime))
     )) latest.set(key, item);
   });
   const accounts = [...latest.values()].map((item) => ({
@@ -446,6 +450,7 @@ export function getAccountBalances(transactions: { provider?: string; balance?: 
     date: item.date || "",
     account: maskAccountNumber(getOwnedAccountNumber(item)),
     accountHolder: item.accountHolder || "",
+    ...(item.id ? { sourceId: item.id } : {}),
   }));
   return { accounts, total: accounts.reduce((sum, account) => sum + account.balance, 0) };
 }
