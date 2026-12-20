@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { partyKey, counterpartyAccount, transactionReason } from "./transaction-details.js";
+import { partyKey, counterpartyAccount, transactionReason } from "./transaction-details.ts";
 
 test("groups the same name and account across transaction directions", () => {
   const incoming = { type: "in", person: " Test Person ", phone: "0911 234 567" };

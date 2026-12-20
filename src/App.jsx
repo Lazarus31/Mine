@@ -11,7 +11,7 @@ import {
   CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
   cashFlowAmount, filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, splitSmsText, transactionFingerprint,
 } from "./data/finance.js";
-import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.js";
+import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.ts";
 import { financeApi } from "./lib/api.js";
 import AuthDialog from "./components/AuthDialog.jsx";
 import OwnerConsole from "./components/OwnerConsole.jsx";
