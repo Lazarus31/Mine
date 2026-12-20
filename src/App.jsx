@@ -800,7 +800,7 @@ function MetricCard({ label, value, trend, icon: Icon, tone }) {
   const trendText = trend.endsWith(" transactions")
     ? `${trend.slice(0, -" transactions".length)} ${t("transactions")}`
     : t(trend);
-  return <div className="metric-card"><div className="metric-top"><span className="metric-label">{t(label)}</span><span className={`metric-icon ${tone}`}><Icon size={17} /></span></div><div className="metric-value">{value}</div><div className="metric-foot"><span>{trendText}</span><span className={`metric-indicator ${tone}`}><span /></span></div></div>;
+  return <div className={`metric-card${label === "Total balances" ? " balance-card" : ""}`}><div className="metric-top"><span className="metric-label">{t(label)}</span><span className={`metric-icon ${tone}`}><Icon size={17} /></span></div><div className="metric-value">{value}</div><div className="metric-foot"><span>{trendText}</span><span className={`metric-indicator ${tone}`}><span /></span></div></div>;
 }
 
 function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelect, onImport }) {
@@ -1025,7 +1025,7 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
   const t = useTranslate();
   const [previewText, setPreviewText] = useState(smsText);
   useEffect(() => {
-    const timer = window.setTimeout(() => setPreviewText(smsText), 250);
+    const timer = window.setTimeout(() => setPreviewText(smsText), 100);
     return () => window.clearTimeout(timer);
   }, [smsText]);
   const previews = useMemo(() => parseSmsBatch(splitSmsText(previewText)), [previewText]);

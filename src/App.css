@@ -502,3 +502,40 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
 @media (prefers-reduced-motion:reduce) {
   .mobile-insight-card { transition:none; }
 }
+
+/* Dashboard hierarchy and immediate interaction feedback */
+.app-shell { --canvas:#f3f6f5; --muted:#64736c; --line:#dfe7e2; --shadow:0 2px 5px #173b2610,0 10px 25px #173b2608; }
+.app-shell.dark { --canvas:#101714; --panel:#19221d; --line:#304037; --muted:#a5b6ab; }
+.page-heading h1 { font-size:clamp(25px,2.5vw,35px); font-weight:680; letter-spacing:-1.2px; }
+.page-subtitle { font-size:14px; line-height:1.5; }
+.page-heading .eyebrow,.nav-label { font-size:10px; }
+.panel,.metric-card { border-radius:16px; }
+.metric-card { min-height:135px; padding:19px; }
+.metric-card .metric-label { font-size:13px; }
+.metric-card .metric-value { margin-top:12px; font-size:clamp(19px,1.8vw,27px); font-weight:690; letter-spacing:-.8px; font-variant-numeric:tabular-nums; }
+.metric-card .metric-foot { font-size:11px; }
+.metric-card.balance-card { background:linear-gradient(125deg,#125b43,#16805a 75%,#199367); border-color:#16805a; color:#fff; }
+.balance-card .metric-label,.balance-card .metric-foot { color:#d9f5e6; }
+.balance-card .metric-icon { color:#e3faed; background:#ffffff24; }
+.panel { padding:21px; }
+.panel-heading h2 { font-size:19px; font-weight:670; letter-spacing:-.5px; }
+.panel-heading p { font-size:13px; }
+.metric-grid,.dashboard-grid { gap:16px; }
+.nav-link { font-size:14px; height:42px; transition:background-color 90ms,color 90ms; }
+.nav-link.active { box-shadow:inset 3px 0 #279565; }
+.button { font-size:13px; min-height:38px; border-radius:10px; transition:background-color 90ms,border-color 90ms,transform 90ms; }
+.button:active,.icon-button:active,.mobile-tab:active { transform:scale(.97); }
+.icon-button { min-width:36px; min-height:36px; }
+.mobile-tab { transition:background-color 90ms,transform 90ms; }
+@media (max-width:760px) {
+  .page-heading h1 { font-size:25px; }
+  .page-subtitle { font-size:12px; }
+  .page-heading .button { font-size:11px; min-height:34px; }
+  .mobile-wallet-summary { border-radius:19px; }
+  .mobile-wallet-heading>div>strong { font-size:clamp(25px,7vw,36px); letter-spacing:-1px; }
+  .panel { padding:15px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .button,.nav-link,.mobile-tab { transition:none; }
+  .button:active,.icon-button:active,.mobile-tab:active { transform:none; }
+}
