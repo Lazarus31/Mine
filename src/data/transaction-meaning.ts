@@ -74,12 +74,12 @@ export function matchesTransactionSearch(item: {
   amount: number; person?: string; sender?: string; receiver?: string; phone?: string;
   sourceAccount?: string; destinationAccount?: string; account?: string; reference?: string;
   provider?: string; description?: string; category?: string;
-}, query: string) {
+}, query: string, localizedLabels: string[] = []) {
   const term = query.trim().toLocaleLowerCase();
   if (!term) return true;
   const amount = term.match(/^(?:etb|birr|br)?\s*(\d[\d,]*(?:\.\d{1,2})?)$/i)?.[1];
   return Boolean(amount && exactAmountMatches(item.amount, amount)) ||
     [item.person, item.sender, item.receiver, item.phone, item.sourceAccount, item.destinationAccount,
-      item.account, item.reference, item.provider, item.description, item.category]
+      item.account, item.reference, item.provider, item.description, item.category, ...localizedLabels]
       .some(value => value?.toLocaleLowerCase().includes(term));
 }

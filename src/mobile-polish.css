@@ -1,0 +1,101 @@
+/* The mobile layout uses a single reading column and a persistent tab bar. */
+.app-shell.dark {
+  --canvas:#111715; --panel:#1b2420; --ink:#f0f5f1; --muted:#aab8af;
+  --line:#34423a; --green:#75d9a5; --shadow:none;
+}
+.app-shell:not(.dark) { --canvas:#f4f7f3; --panel:#fff; --ink:#17251d; --muted:#58695e; --line:#dce5dd; --green:#247b50; }
+.panel { border-radius:18px; }
+.topbar { border-bottom-color:var(--line); }
+.mobile-overview { display:none; }
+@media (max-width:760px) {
+  .app-shell { min-height:100dvh; }
+  .topbar {
+    height:calc(62px + env(safe-area-inset-top,0px)); padding:env(safe-area-inset-top,0px) 14px 0;
+    gap:9px; background:var(--canvas); position:sticky; top:0; z-index:20;
+  }
+  .mobile-menu { margin:0; width:44px; height:44px; border:1px solid var(--line); border-radius:13px; }
+  .mobile-brand-row { gap:9px; }
+  .mobile-brand-row .avatar { width:36px; height:36px; border-radius:12px; font-size:16px; }
+  .mobile-brand-row strong { font-size:17px; letter-spacing:-.4px; }
+  .mobile-brand-row small { font-size:12px; }
+  .top-actions { gap:4px; }
+  .top-actions .mobile-settings { width:44px; height:44px; border:1px solid var(--line); border-radius:13px; }
+  .page-content { padding:20px 16px calc(90px + env(safe-area-inset-bottom,0px)); }
+  .page-heading { margin-bottom:16px; align-items:center; }
+  .page-heading h1 { font-size:28px; font-weight:720; letter-spacing:-1px; }
+  .page-heading .button { margin:0; min-height:44px; font-size:14px; }
+  .page-content[data-page="Dashboard"] .page-heading { display:none; }
+  .demo-banner { align-items:center; padding:8px 11px; margin-bottom:14px; border-radius:10px; font-size:12px; }
+  .demo-banner>span:not(.demo-dot),.demo-banner button { display:none; }
+  .mobile-overview { display:grid; gap:18px; margin:0; }
+  .mobile-home-heading p { margin:0 0 3px; color:var(--muted); font-size:11px; font-weight:650; letter-spacing:1.3px; }
+  .mobile-home-heading h1 { margin:0; color:var(--ink); font-size:30px; font-weight:730; letter-spacing:-1.3px; line-height:1.15; }
+  .mobile-wallet-summary {
+    position:relative; isolation:isolate; overflow:hidden; padding:20px;
+    border:1px solid #46795e; border-radius:24px; color:#f4fff7;
+    background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 53%),linear-gradient(120deg,#214e36,#173824 76%);
+    box-shadow:0 8px 24px #08180d25;
+  }
+  .mobile-wallet-summary::after { display:block; position:absolute; z-index:-1; content:""; pointer-events:none;
+    width:180px; height:180px; top:-105px; right:-50px; border:1px solid #a6e9b42e;
+    border-radius:50%; box-shadow:0 0 0 18px #a6e9b412,0 0 0 38px #a6e9b40c;
+  }
+  .mobile-card-top { display:flex; align-items:center; justify-content:space-between; }
+  .mobile-card-brand { display:flex; align-items:center; gap:8px; color:#d6f0df; font-size:14px; font-weight:600; }
+  .mobile-card-actions .mobile-card-eye,.mobile-card-eye {
+    display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid #ffffff32;
+    border-radius:50%; color:#effff3; background:#ffffff12;
+  }
+  .mobile-wallet-heading { margin-top:10px; }
+  .mobile-wallet-heading>div>strong { color:#fff; font-size:clamp(27px,7.8vw,38px); font-weight:720; letter-spacing:-1.4px; line-height:1.2; }
+  .wallet-private .mobile-wallet-heading strong::after { color:#fff; }
+  .mobile-hero-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:19px; padding-top:12px; border-top:1px solid #ffffff30; }
+  .mobile-hero-footer span { color:#d1e8d8; font-size:13px; }
+  .mobile-hero-footer button { display:flex; align-items:center; gap:3px; min-height:44px; padding:0 10px; border:0; border-radius:10px; color:#173824; background:#d5f0dd; font-size:14px; font-weight:700; }
+  .mobile-quick-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mobile-quick-actions button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:50px; padding:8px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); font-size:15px; font-weight:650; }
+  .mobile-quick-actions svg { color:var(--green); }
+  .mobile-period-card { padding:16px; border:1px solid var(--line); border-radius:20px; background:var(--panel); }
+  .mobile-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .mobile-section-heading h2 { font-size:20px; font-weight:700; letter-spacing:-.65px; line-height:1.25; }
+  .mobile-section-heading select,.mobile-section-heading button { min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:11px; color:var(--ink); background:var(--canvas); font-size:14px; font-weight:600; }
+  .mobile-section-heading button { display:flex; align-items:center; gap:2px; color:var(--green); }
+  .mobile-period-flow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:12px; }
+  .mobile-period-flow>div { min-width:0; padding:12px 10px; border-radius:13px; background:var(--canvas); gap:7px; }
+  .mobile-period-flow span { font-size:13px; }
+  .mobile-period-flow strong { color:var(--ink); font-size:clamp(14px,4.3vw,19px); font-weight:700; white-space:normal; overflow-wrap:anywhere; }
+  .mobile-period-net { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); font-size:15px; }
+  .mobile-recent { min-width:0; }
+  .mobile-recent .mobile-section-heading { margin-bottom:10px; }
+  .transaction-rows { display:grid; gap:8px; }
+  .transaction-card { width:100%; min-width:0; padding:14px; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
+  .transaction-card-head { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:9px; }
+  .transaction-card-title { min-width:0; overflow:visible; }
+  .transaction-card-title strong { font-size:16px; font-weight:670; overflow-wrap:anywhere; }
+  .transaction-card-title small,.transaction-card-money small { color:var(--muted); font-size:12px; line-height:1.4; }
+  .transaction-card-money { max-width:unset; align-items:flex-end; min-width:0; }
+  .transaction-card-money strong { font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .transaction-card-flow { padding-top:9px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .transaction-card-flow>span { font-size:12px; }
+  .mobile-tab-bar {
+    left:0; right:0; bottom:0; gap:0; padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));
+    border:0; border-top:1px solid var(--line); border-radius:0; background:var(--panel); box-shadow:0 -5px 20px #00000012;
+  }
+  .mobile-tab { position:relative; min-height:58px; border-radius:12px; gap:3px; color:var(--muted); }
+  .mobile-tab span { font-size:11px; font-weight:600; }
+  .mobile-tab.active,.dark .mobile-tab.active { color:var(--green); background:transparent; }
+  .mobile-tab.active svg { color:var(--green); }
+  .mobile-tab.active::before { content:""; position:absolute; top:0; width:26px; height:3px; border-radius:3px; background:var(--green); }
+  .modal-backdrop { padding:12px; }
+  .modal { max-height:calc(100dvh - 24px); overflow:auto; border-radius:20px; }
+  .panel { border-radius:18px; }
+  .toast { bottom:calc(72px + env(safe-area-inset-bottom,0px)); }
+}
+@media (max-width:360px) {
+  .page-content { padding-left:10px; padding-right:10px; }
+  .transaction-card-head { grid-template-columns:38px minmax(0,1fr); }
+  .transaction-card-money { grid-column:2; align-items:flex-start; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
+}

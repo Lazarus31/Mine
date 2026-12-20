@@ -47,3 +47,11 @@ test("sorts explicitly by date, time and amount in both directions", () => {
   assert.deepEqual(sortTransactions(items, "amount-desc").map(i => i.amount), [200, 50, 10]);
   assert.deepEqual(sortTransactions(items, "amount-asc").map(i => i.amount), [10, 50, 200]);
 });
+
+test("search finds translated categories and reasons without changing stored data", () => {
+  const item = { amount: 50, category: "Data packages", description: "Data package purchase" };
+  const labels = ["የዳታ ፓኬጆች", "የዳታ ጥቅል ግዢ"];
+  assert.ok(matchesTransactionSearch(item, "ዳታ", labels));
+  assert.ok(matchesTransactionSearch(item, "Data packages", labels));
+  assert.equal(matchesTransactionSearch(item, "የስልክ", labels), false);
+});

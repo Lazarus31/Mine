@@ -1,8 +1,9 @@
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/noto-sans-ethiopic";
 @import "tailwindcss";
 
 :root {
-  font-family: "Geist Variable", Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Geist Variable", "Noto Sans Ethiopic Variable", Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #edf0ef;
   background: #111314;
   font-synthesis: none;

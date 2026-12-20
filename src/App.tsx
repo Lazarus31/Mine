@@ -28,6 +28,7 @@ import AuthDialog from "./components/AuthDialog.tsx";
 import OwnerConsole from "./components/OwnerConsole.tsx";
 import { LanguageContext, useTranslate } from "./i18n.ts";
 import "./App.css";
+import "./mobile-polish.css";
 
 const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }> }>("SmsInbox");
 
@@ -689,13 +690,13 @@ function MineApp() {
 
   const filteredTransactions = useMemo(() => transactions.filter((item) => {
     const term = search.trim().toLowerCase();
-    const matchesSearch = matchesTransactionSearch(item, term);
+    const matchesSearch = matchesTransactionSearch(item, term, [t(item.category || "Other"), t(transactionReason(item)), t(item.provider)]);
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
-  }), [transactions, search, filter]);
+  }), [transactions, search, filter, t]);
 
   if (authLoading) {
-    return <div className="auth-loading-screen"><img src="/icons/mine-logo.png" alt="" /><strong>Mine</strong><span>Loading your workspace…</span></div>;
+    return <div className="auth-loading-screen"><img src="/icons/mine-logo.png" alt="" /><strong>Mine</strong><span>{t("Loading your workspace…")}</span></div>;
   }
 
   return (
@@ -704,11 +705,11 @@ function MineApp() {
         <div className="brand">
           <div className="brand-mark"><img src="/icons/mine-logo.png" alt="" /></div>
           <span>Mine<span className="brand-period">.</span></span>
-          <button className="icon-button mobile-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18} /></button>
+          <button className="icon-button mobile-close" onClick={() => setMenuOpen(false)} aria-label={t("Close menu")}><X size={18} /></button>
         </div>
-        <button className="profile-switcher">
+        <button className="profile-switcher" onClick={() => { setMenuOpen(false); if (authUser) setActivePage("Settings"); else { setAuthMode("signin"); setAuthDialog(true); } }}>
           <div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div>
-          <span className="profile-copy"><strong>{authUser?.email || "Guest profile"}</strong><small>{authUser?.role === "owner" ? "Mine owner" : authUser ? "Email account" : "Demo account"}</small></span>
+          <span className="profile-copy"><strong>{authUser?.email || t("Guest profile")}</strong><small>{t(authUser?.role === "owner" ? "Mine owner" : authUser ? "Email account" : "Demo account")}</small></span>
           <ChevronDown size={16} className="muted-icon" />
         </button>
         <div className="nav-groups">
@@ -828,17 +829,10 @@ function MineApp() {
 
 function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect, onImport, hidden, onToggleHidden }: DashboardProps) {
   const t = useTranslate();
-  const [mobileRange, setMobileRange] = useState("This week");
+  const [mobileRange, setMobileRange] = useState("This month");
   const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, mobileRange);
   const mobileIncome = mobilePeriodTransactions.filter((item) => item.type === "in" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const mobileExpense = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
-  const mobileCategories = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
-    result[item.category || "Other"] = (result[item.category || "Other"] || 0) + cashFlowAmount(item);
-    return result;
-  }, {} as Record<string, number>);
-    const [topIdentifiedCategory] = numericEntries(mobileCategories).filter(([name]) => name !== "Other").sort((a, b) => b[1] - a[1]);
-  const mobileTopCategory = topIdentifiedCategory && topIdentifiedCategory[1] > (mobileCategories.Other || 0) ? topIdentifiedCategory : null;
-  const mobileRangeLabel = t(mobileRange === "Today" ? "Day" : mobileRange === "This week" ? "Week" : mobileRange === "This month" ? "Month" : mobileRange === "This quarter" ? "Quarter" : "Year");
   const periodTransactions = filterTransactionsByPeriod(transactions, dateRange);
   const periodFinancialTransactions = periodTransactions.filter((item) => !item.isOwnTransfer);
   const income = periodFinancialTransactions.filter((item) => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0);
@@ -855,38 +849,35 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   const topCategories = numericEntries(categories).sort((a, b) => b[1] - a[1]).slice(0, 4);
   return <>
     <section className="mobile-overview" aria-label={t("Financial overview")}>
+      <div className="mobile-home-heading"><div><p>{t("YOUR FINANCES")}</p><h1>{t("Dashboard")}</h1></div></div>
       <article className="mobile-wallet-summary">
         <div className="mobile-card-top">
-          <span className="mobile-card-brand"><Wallet size={19} /> {t("Total balances")}</span>
-          <div className="mobile-card-actions">
-            <button className="mobile-card-eye" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
-            <button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16} /></button>
-          </div>
+          <span className="mobile-card-brand"><Wallet size={18}/> {t("Total balances")}</span>
+          <button className="mobile-card-eye" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={20}/> : <Eye size={20}/>}</button>
         </div>
-        <div className="mobile-wallet-heading">
-          <div><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div>
-        </div>
-        <p className="mobile-card-caption">{t(balances.accounts.length ? "Latest SMS-confirmed balances" : "Import a balance SMS to see your wallets here.")}</p>
+        <div className="mobile-wallet-heading"><div><strong>{balances.accounts.length ? money(balances.total) : t("Not available")}</strong></div></div>
+        <div className="mobile-hero-footer"><span>{balances.accounts.length} · {t("Wallets")}</span><button onClick={() => onNavigate("All accounts")}>{t("Wallets")} <ChevronRight size={16}/></button></div>
       </article>
-      {balances.accounts.length > 0 && <div className="mobile-wallet-breakdown">
-        {balances.accounts.map((account) => <div className="mobile-wallet-row" key={account.provider + account.account}>
-          <span className="mobile-wallet-dot" style={{background: account.provider === "Telebirr" ? "#76955e" : account.provider === "Commercial Bank of Ethiopia" ? "#a46c9f" : "#6d8eb5"}} />
-          <span className="mobile-wallet-name">{account.provider === "Commercial Bank of Ethiopia" ? "CBE" : t(account.provider)} <small>{account.account || t("No account number")}</small></span>
-          <strong>{money(account.balance)}</strong>
-        </div>)}
-      </div>}
-
-      <button className="mobile-import-button" onClick={onImport}><CloudUpload size={18}/>{t("Import SMS")}</button><article className="mobile-period-card">
-        <div className="mobile-section-heading"><h2>{t("Current periods")}</h2><span>{mobilePeriodTransactions.length} {t("transactions")}</span></div>
-        <div className="mobile-period-tabs" role="tablist" aria-label={t("Reporting period")}>
-          {["Today", "This week", "This month", "This quarter", "This year"].map((period) => <button key={period} role="tab" aria-selected={mobileRange === period} className={mobileRange === period ? "active" : ""} onClick={() => setMobileRange(period)}>{t(period === "Today" ? "Day" : period === "This week" ? "Week" : period === "This month" ? "Month" : period === "This quarter" ? "Quarter" : "Year")}</button>)}
+      <div className="mobile-quick-actions">
+        <button onClick={onImport}><CloudUpload size={19}/>{t("Import SMS")}</button>
+        <button onClick={() => onNavigate("Analytics")}><BarChart3 size={19}/>{t("Analytics")}</button>
+      </div>
+      <section className="mobile-period-card">
+        <div className="mobile-section-heading"><h2>{t("Cash flow")}</h2>
+          <select aria-label={t("Reporting period")} value={mobileRange} onChange={e => setMobileRange(e.target.value)}>
+            {["Today","This week","This month","This quarter","This year"].map(period => <option key={period} value={period}>{t(period)}</option>)}
+          </select>
+        </div>
+        <div className="mobile-period-flow">
+          <div><span><ArrowDownLeft size={17}/>{t("Money in")}</span><strong>{money(mobileIncome)}</strong></div>
+          <div><span><ArrowUpRight size={17}/>{t("Money out")}</span><strong>{money(mobileExpense)}</strong></div>
         </div>
         <div className="mobile-period-net"><span>{t("Net")}</span><strong className={mobileIncome - mobileExpense >= 0 ? "positive-text" : "negative-text"}>{money(mobileIncome - mobileExpense)}</strong></div>
-        <div className="mobile-period-flow"><div><span><ArrowDownLeft size={17} /> {t("Money in")}</span><strong>{money(mobileIncome)}</strong></div><div><span><ArrowUpRight size={17} /> {t("Money out")}</span><strong>{money(mobileExpense)}</strong></div></div>
-      </article>
-
-      {mobileTopCategory && <button className="mobile-insight-card" onClick={() => onNavigate("Analytics")}><span className="mobile-insight-icon"><BarChart3 size={19} /></span><span><small>{t("Largest money-out category")} · {mobileRangeLabel}</small><strong>{t(mobileTopCategory[0])}</strong><em>{money(mobileTopCategory[1])} · {Math.round(mobileTopCategory[1] / Math.max(mobileExpense, 1) * 100)}% {t("of spending")}</em></span><ChevronRight size={18} /></button>}
-      <button className="mobile-analysis-link" onClick={() => onNavigate("Analytics")}><BarChart3 size={18}/>{t("View category analysis")}<ChevronRight size={18}/></button>
+      </section>
+      <section className="mobile-recent">
+        <div className="mobile-section-heading"><h2>{t("Recent transactions")}</h2><button onClick={() => onNavigate("Transactions")}>{t("View all")} <ChevronRight size={16}/></button></div>
+        {recent.length ? <TransactionRows items={recent} onSelect={onSelect}/> : <EmptyState title="Nothing here yet" detail="Import SMS to start your history." action={onImport}/>}
+      </section>
     </section>
     <section className="dashboard-balance-hero" aria-label={t("Total balances")}>
       <div className="hero-content">
@@ -973,7 +964,7 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
         <div className="filter-fields">
           <label>{t("Sort by")}<select value={sort} onChange={e => setSort(e.target.value as TransactionSort)}><option value="date-desc">{t("Newest first")}</option><option value="date-asc">{t("Oldest first")}</option><option value="amount-desc">{t("Highest amount")}</option><option value="amount-asc">{t("Lowest amount")}</option></select></label>
           <label>{t("Transaction type")}<select value={filter} onChange={e => setFilter(e.target.value)}><option value="All">{t("All")}</option><option value="Money in">{t("Money in")}</option><option value="Money out">{t("Money out")}</option></select></label>
-          <label>{t("Provider")}<select value={provider} onChange={e => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map(name => <option key={name}>{name}</option>)}</select></label>
+          <label>{t("Provider")}<select value={provider} onChange={e => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map(name => <option key={name} value={name}>{t(name)}</option>)}</select></label>
           <label>{t("Exact amount")}<input inputMode="decimal" value={exactAmount} onChange={e => setExactAmount(e.target.value)} placeholder="ETB 0.00"/></label>
           <label>{t("Period")}<select value={period} onChange={e => setPeriod(e.target.value as ViewPeriod)}>{(["All","Week","Month","Quarter","Year"] as ViewPeriod[]).map(p => <option key={p} value={p}>{t(p)}</option>)}</select></label>
           <label>{t("From date")}<input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}/></label>
@@ -1121,7 +1112,7 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
       const detail = savedAccounts.find(item => walletKey(item.provider, item.accountNumber) === walletKey(account.provider, account.account));
       const confirmed = selection.confirmed.find(item => walletKey(item.provider, item.account) === walletKey(account.provider, account.account));
       return <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>
-        <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{name(account.provider)}</span><strong className="account-balance">{money(account.balance)}</strong></div>
+        <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span><strong className="account-balance">{money(account.balance)}</strong></div>
         <div className="account-number-line"><p className="account-number">{confirmed?.displayNumber || account.account || t("Account number not provided")}</p><CopyAccountButton number={confirmed?.displayNumber}/></div>
         {confirmed?.manualBalance && <small className="balance-source-label">{t("Manually corrected balance")}</small>}
         {detail?.holderName && <h3>{detail.holderName}</h3>}
@@ -1134,7 +1125,7 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
       </article>;
     })}
     {selection.discovered.map(account => <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>
-      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{name(account.provider)}</span></div>
+      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span></div>
       <div className="account-number-line"><p className="account-number">{account.displayNumber || account.account}</p><CopyAccountButton number={account.displayNumber}/></div><p className="wallet-no-balance">{t("Balance not available")}</p>
       <div className="wallet-card-bottom">
         {!account.displayNumber && <button onClick={() => onAddAccount(account.provider, account.account)}>{t("Add full number")}</button>}
@@ -1142,7 +1133,7 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
       </div>
     </article>)}
     {selection.manualOnly.map(account => <article className="wallet-card account-card" key={account.id}>
-      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{name(account.provider)}</span></div>
+      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span></div>
       <div className="account-number-line"><p className="account-number">{account.accountNumber}</p><CopyAccountButton number={account.accountNumber}/></div><h3>{account.accountName}</h3>
       <p className="wallet-no-balance">{t("Balance not available")}</p>
       <div className="wallet-card-bottom"><button onClick={() => onAddAccount(account.provider, account.accountNumber)}>{t("Edit account")}</button>
@@ -1154,18 +1145,18 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
       <div className="wallet-number-suggestion"><strong>{number}</strong><button className="button button-primary" onClick={() => onDecision("Telebirr", number, true)}>{t("Use this number")}</button></div>
     </section>)}
     {missingProviders.map(provider => <section className="wallet-review panel" key={provider}>
-      <h2>{name(provider)}</h2><p>{t("Add your account number to identify this wallet.")}</p>
+      <h2>{t(name(provider))}</h2><p>{t("Add your account number to identify this wallet.")}</p>
       <button className="button button-secondary" onClick={() => onAddAccount(provider)}>{t("Add account")}</button>
     </section>)}
     {selection.pending.length > 0 && <section className="wallet-review panel"><h2>{t("Review detected wallets")}</h2><p>{t("Choose which accounts belong to you. Unconfirmed wallets are excluded from totals.")}</p>
       {selection.pending.map(account => <div className="wallet-review-row" key={walletKey(account.provider, account.account)}>
-        <ProviderLogo name={account.provider}/><div><strong>{name(account.provider)}</strong><small>{account.account || t("Account number not provided")}</small></div>
+        <ProviderLogo name={account.provider}/><div><strong>{t(name(account.provider))}</strong><small>{account.account || t("Account number not provided")}</small></div>
         <div className="wallet-review-actions"><button className="button button-secondary" onClick={() => onDecision(account.provider, account.account, false)}>{t("Exclude")}</button><button className="button button-primary" onClick={() => onDecision(account.provider, account.account, true)}>{t("Confirm wallet")}</button></div>
       </div>)}
     </section>}
     {!balances.accounts.length && !selection.pending.length && !selection.manualOnly.length && !selection.discovered.length && !missingProviders.length && <EmptyPanel title="No wallets yet" detail="Import a balance SMS to find wallets for review."/>}
     {selection.excluded.length > 0 && <details className="wallet-review panel"><summary>{t("Excluded wallets")} ({selection.excluded.length})</summary>
-      {selection.excluded.map(account => <div className="wallet-review-row" key={walletKey(account.provider, account.account)}><div><strong>{name(account.provider)}</strong><small>{account.account || t("Account number not provided")}</small></div><button className="button button-secondary" onClick={() => onDecision(account.provider, account.account, true)}>{t("Confirm wallet")}</button></div>)}
+      {selection.excluded.map(account => <div className="wallet-review-row" key={walletKey(account.provider, account.account)}><div><strong>{t(name(account.provider))}</strong><small>{account.account || t("Account number not provided")}</small></div><button className="button button-secondary" onClick={() => onDecision(account.provider, account.account, true)}>{t("Confirm wallet")}</button></div>)}
     </details>}
   </>;
 }
@@ -1255,7 +1246,7 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
     <div className="import-tabs"><button className="import-tab active"><FileText size={15} /> {t("Paste SMS")}</button><button className="import-tab" onClick={() => fileRef.current?.click()}><Download size={15} /> {t("Upload file")}</button></div>
     <label className="field-label" htmlFor="sms-message">{t("Bank or mobile money message")}</label><textarea id="sms-message" rows={5} value={smsText} onChange={(e) => setSmsText(e.target.value)} placeholder={t("Paste a transaction SMS here, for example:")} />
     {smsText.trim() && (preview?.amount
-      ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${preview.provider} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description || "")}</strong><small>{item.provider} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
+      ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${t(preview.provider)} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description || "")}</strong><small>{t(item.provider)} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
       : <div className="parse-preview"><CircleHelp size={16} /><div><strong>{t("Message not recognized yet")}</strong><span>{t("We couldn’t confidently identify a transaction amount and direction.")}</span></div></div>)}
     {smsText.trim() && !preview?.amount && <div className="parser-feedback"><button className="auth-mode-toggle" onClick={() => setReportOpen(!reportOpen)}>{t(reportOpen ? "Close parser feedback" : "Report a parsing problem")}</button>{reportOpen && (authUser ? <div className="report-form"><p>{t("Describe what failed without including the SMS text, account number, or PIN.")}</p><textarea value={reportText} onChange={(event) => setReportText(event.target.value)} maxLength={1000} placeholder={t("For example: Telebirr transfer-out messages are not detected.")} /><button className="button button-secondary" disabled={reportBusy || reportText.trim().length < 8} onClick={sendReport}>{reportBusy ? t("Sending…") : t("Send redacted feedback")}</button>{reportError && <p className="form-error" role="alert">{reportError}</p>}</div> : <p className="report-login-note">{t("Sign in to send parser feedback. The original SMS is never sent with a report.")}</p>)}</div>}
     <div className="import-hint"><LockKeyhole size={14} /><span>{Capacitor.isNativePlatform() ? t("Mine requests SMS access only after you tap scan. Matching bank messages are filtered and parsed on this device; SMS content is not uploaded.") : t("SMS permission isn’t available in a web browser. This import is processed locally and never uploaded.")}</span></div>
@@ -1279,7 +1270,7 @@ function TransactionRows({ items, onSelect }: TransactionListProps) {
             {item.type === "in" ? <ArrowDownLeft size={12}/> : <ArrowUpRight size={12}/>}
           </span>
         </span>
-        <span className="transaction-card-title"><strong>{party}</strong>
+        <span className="transaction-card-title"><strong>{item.demo ? t(party) : party}</strong>
           <small>{party !== reason ? reason + " · " : ""}{prettyDate(item.date, language)}</small>
         </span>
         <span className="transaction-card-money">
@@ -1299,7 +1290,7 @@ function TransactionTable({ items, onSelect }: TransactionListProps) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   const [limit, setLimit] = useState(50);
-  return <><div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.slice(0, limit).map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td><span className="table-provider"><ProviderLogo name={item.provider}/>{item.provider}</span></td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>{items.length > limit && <button className="list-more" onClick={() => setLimit(n => n + 50)}>{t("Show more")}</button>}</>;
+  return <><div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.slice(0, limit).map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td><span className="table-provider"><ProviderLogo name={item.provider}/>{t(item.provider)}</span></td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>{items.length > limit && <button className="list-more" onClick={() => setLimit(n => n + 50)}>{t("Show more")}</button>}</>;
 }
 
 function CategoryIcon({ name }: { name: string }) {

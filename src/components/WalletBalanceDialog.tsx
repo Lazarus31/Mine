@@ -19,7 +19,7 @@ export default function WalletBalanceDialog({ provider, account, balance, manual
   return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
     <section className="modal wallet-setup-dialog" role="dialog" aria-modal="true" aria-labelledby="balance-edit-title">
       <header className="receipt-header"><h2 id="balance-edit-title">{t("Review balance")}</h2><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={20}/></button></header>
-      <p>{provider} {account && " · " + account}</p>
+      <p>{t(provider)} {account && " · " + account}</p>
       <p>{t(manual ? "Manually corrected balance" : "Latest reported SMS balance")}: <strong>{formatBirr(balance)}</strong></p>
       {hasSource && <button className="button button-secondary" onClick={onSource}>{t("View source transaction")}</button>}
       <form onSubmit={submit}>

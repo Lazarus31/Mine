@@ -28,7 +28,7 @@ export default function TransactionReceipt({ item, onClose, onCategory }: Transa
   const rows = [
     [t("Reason"), t(transactionReason(item))],
     [t(item.type === "in" ? "From" : "To"), party],
-    [t("Provider"), item.provider + (item.account ? " · " + item.account : "")],
+    [t("Provider"), t(item.provider) + (item.account ? " · " + item.account : "")],
     [t("Date and time"), date + (item.time ? " · " + item.time : "")],
     ...(item.reference ? [[t("Reference"), item.reference]] : []),
     ...(item.fee ? [[t("Transaction fee"), formatBirr(item.fee)]] : []),
@@ -43,7 +43,7 @@ export default function TransactionReceipt({ item, onClose, onCategory }: Transa
       <div className="receipt-hero">
         <span className={item.type === "in" ? "receipt-direction in" : "receipt-direction out"}>{item.type === "in" ? <ArrowDownLeft size={19}/> : <ArrowUpRight size={19}/>} {t(item.type === "in" ? "Money in" : "Money out")}</span>
         <strong>{item.type === "in" ? "+" : "−"}{formatBirr(item.amount)}</strong>
-        <span>{item.provider}</span>
+        <span>{t(item.provider)}</span>
       </div>
       {item.receiptUrl ? <a className="receipt-open" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={18}/>{t("Open transaction receipt")}<ExternalLink size={16}/></a>
         : <p className="receipt-unavailable">{t("No bank receipt link in this message.")}</p>}

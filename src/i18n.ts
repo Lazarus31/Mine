@@ -3,6 +3,20 @@ import { createContext, useCallback, useContext } from "react";
 export const LanguageContext = createContext<{ language: string; setLanguage: (language: string) => void }>({ language: "en", setLanguage: () => {} });
 
 const amharic: Record<string, string> = {
+  "Loading your workspace…": "የሥራ ገጽዎ በመከፈት ላይ ነው…",
+  "Commercial Bank of Ethiopia": "የኢትዮጵያ ንግድ ባንክ",
+  "Bank of Abyssinia": "አቢሲኒያ ባንክ",
+  "Dashen Bank": "ዳሸን ባንክ",
+  "POS purchase": "በካርድ የተፈጸመ ግዢ",
+  "Ride payment": "የትራንስፖርት ክፍያ",
+  "Transfer sent": "የተላከ ገንዘብ",
+  "Transfer received": "የተቀበሉት ገንዘብ",
+  "Mobile top-up": "የስልክ ሂሳብ መሙላት",
+  "Own account transfer": "በራስ ሂሳቦች መካከል ዝውውር",
+  "Pharmacy purchase": "የመድኃኒት ግዢ",
+  "Monthly salary": "ወርሃዊ ደመወዝ",
+  "Date not provided": "ቀን አልተገለጸም",
+  "Add your account number to identify this wallet.": "ይህን ሂሳብ ለመለየት የሂሳብ ቁጥርዎን ያክሉ።",
   "Copy": "ቅዳ",
   "Copied": "ተቀድቷል",
   "Copy failed": "መቅዳት አልተሳካም",
