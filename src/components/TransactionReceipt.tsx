@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ArrowDownLeft, ArrowUpRight, ExternalLink, FileText, X } from "lucide-react";
 import { CATEGORIES, formatBirr, formatDate } from "../data/finance.ts";
+import { transactionReason } from "../data/transaction-details.ts";
 import type { TransactionDialogProps } from "../ui-types.ts";
 import { LanguageContext, useTranslate } from "../i18n.ts";
 import { useContext } from "react";
@@ -25,6 +26,7 @@ export default function TransactionReceipt({ item, onClose, onCategory }: Transa
   const date = item.date ? formatDate(item.date, language === "am" ? "am-ET-u-ca-gregory" : "en-ET") : t("Not provided");
   const party = item.person || (item.type === "in" ? item.sender : item.receiver) || t("Not identified");
   const rows = [
+    [t("Reason"), t(transactionReason(item))],
     [t(item.type === "in" ? "From" : "To"), party],
     [t("Provider"), item.provider + (item.account ? " · " + item.account : "")],
     [t("Date and time"), date + (item.time ? " · " + item.time : "")],
@@ -46,8 +48,8 @@ export default function TransactionReceipt({ item, onClose, onCategory }: Transa
       {item.receiptUrl ? <a className="receipt-open" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={18}/>{t("Open transaction receipt")}<ExternalLink size={16}/></a>
         : <p className="receipt-unavailable">{t("No bank receipt link in this message.")}</p>}
       <div className="receipt-fields">{rows.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+      <label className="receipt-category">{t("Category")}<select value={item.category || "Other"} onChange={event => onCategory(item.id, event.target.value)}>{CATEGORIES.map(category => <option key={category} value={category}>{t(category)}</option>)}</select></label>
       <details className="receipt-more"><summary>{t("More details")}</summary>
-        <label className="receipt-category">{t("Category")}<select value={item.category || "Other"} onChange={event => onCategory(item.id, event.target.value)}>{CATEGORIES.map(category => <option key={category} value={category}>{t(category)}</option>)}</select></label>
         {item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}
       </details>
     </section>

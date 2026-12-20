@@ -1,4 +1,5 @@
 import type { Transaction } from "../models.ts";
+import { isPlaceholderParty, transactionContent, transactionMeaning } from "./transaction-meaning.ts";
 export const PROVIDERS = [
   "Dashen Bank",
   "Bank of Abyssinia",
@@ -20,6 +21,9 @@ export const CATEGORIES = [
   "Business",
   "Airtime",
   "Data packages",
+  "Transfers",
+  "Cash withdrawals",
+  "Bank fees",
   "Transfers between own accounts",
   "Other",
 ];
@@ -248,24 +252,6 @@ function findDate(message: string) {
   return `${monthDate[3]}-${String(month).padStart(2, "0")}-${monthDate[1].padStart(2, "0")}`;
 }
 
-function categorize(message: string, isOwnTransfer: boolean) {
-  if (isOwnTransfer) return "Transfers between own accounts";
-  if (/\b(?:data|internet|bundle|package|mb|gb|megabytes?|gigabytes?)\b/i.test(message)) return "Data packages";
-  if (/\b(?:airtime|recharge|top.?up|mobile credit)\b/i.test(message)) return "Airtime";
-  const rules: [string, RegExp][] = [
-    ["Food and groceries", /\b(?:restaurant|cafe|coffee|grocery|market|food|bakery|supermarket)\b|ቡና|ምግብ/i],
-    ["Transportation", /\b(?:taxi|ride|transport|fuel|petrol|bus|parking)\b/i],
-    ["Education", /\b(?:school|tuition|university|education|college)\b/i],
-    ["Rent and housing", /\b(?:rent|rental|housing|landlord)\b/i],
-    ["Utilities", /\b(?:electric|water bill|utility)\b/i],
-    ["Entertainment", /\b(?:movie|cinema|music|streaming|game)\b/i],
-    ["Healthcare", /\b(?:pharmacy|hospital|clinic|medical|health)\b/i],
-    ["Shopping", /\b(?:shop|store|purchase|pos|supermarket|retail)\b/i],
-    ["Business", /\b(?:salary|payroll|business|invoice|client)\b/i],
-  ];
-  return rules.find(([, pattern]) => pattern.test(message))?.[0] || "Other";
-}
-
 function dateFromTimestamp(timestamp: number | string | undefined) {
   const date = new Date(Number(timestamp));
   if (!Number.isFinite(date.getTime())) return "";
@@ -300,20 +286,21 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const type: Transaction["type"] | "" = Math.min(inboundIndex, outboundIndex) === Infinity ? "" : inboundIndex < outboundIndex ? "in" : "out";
   if (!amount || !type) return null;
 
+  const content = transactionContent(message);
   const isOwnTransfer = /\b(own account|between my accounts|my other account|self transfer)\b/i.test(message);
   const transferAccounts = findTransferAccounts(message);
-  const sender = findField(message, [
+  const sender = findField(content, [
     /\bfrom\s+account\s+[\d*Xx-]{4,}\s*\(([\p{L}][\p{L}\p{M} .'-]{1,80})\)/iu,
     /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
     /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
-  const receiver = findField(message, [
+  const receiver = findField(content, [
     /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)\s*\([\d*Xx-]{4,}\)/iu,
     /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
     /\bbeneficiary\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
-  const transferRecipient = findTransferRecipient(message)
-    || findField(message, [/\bdebited\s+for\s+(.+?)\s+with\s+(?:ETB|Birr|Br)\b/i]);
+  const transferRecipient = findTransferRecipient(content)
+    || findField(content, [/\bdebited\s+for\s+(.+?)\s+with\s+(?:ETB|Birr|Br)\b/i]);
   const reference = findReference(message);
   const balanceMatch = message.match(/(?:balance|bal)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i)
     || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
@@ -328,8 +315,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     : "";
   const walletNumber = /^(?:\+?251|0)9\d{8}$/.test(explicitWalletNumber) ? explicitWalletNumber : "";
   const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
-  const description = message.match(/\b(data package|internet bundle|airtime|recharge|top.?up|ATM withdrawal|POS purchase|card payment|salary deposit|money transfer|transfer received|transfer sent)\b/i)?.[0]
-    || (/\btransfer(?:red)?\b/i.test(message) ? "Bank transfer" : "");
+  const meaning = transactionMeaning(content, type, isOwnTransfer, provider);
   const person = (type === "in" ? sender : transferRecipient || receiver) || sender || transferRecipient || receiver;
   const timestamp = sms.timestamp || sms.date;
   const receipt = findReceiptDetails(message);
@@ -355,14 +341,25 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
     totalAmount: findTotalAmount(message),
     date: findDate(message) || dateFromTimestamp(timestamp),
     time: time || timeFromTimestamp(timestamp),
-    description: description || (type === "in" ? "Money received" : "Money sent"),
+    description: meaning.description,
     balance: balanceMatch ? amountValue(balanceMatch[1]) : null,
     fee,
     feeBreakdown,
-    category: categorize(message.split(/\b(?:thanks for banking|thank you for banking|thank you for using|for any support)\b/i)[0], isOwnTransfer),
+    category: meaning.category,
     isOwnTransfer,
     original: redactSmsText(message),
     demo: false,
+  };
+}
+
+export function refreshTransactionMeaning(item: Transaction): Transaction {
+  if (item.demo || !item.original) return item;
+  const meaning = transactionMeaning(item.original, item.type, item.isOwnTransfer, item.provider);
+  return {
+    ...item, ...meaning,
+    person: isPlaceholderParty(item.person) ? "" : item.person,
+    sender: isPlaceholderParty(item.sender) ? "" : item.sender,
+    receiver: isPlaceholderParty(item.receiver) ? "" : item.receiver,
   };
 }
 

@@ -12,8 +12,9 @@ import {
 } from "lucide-react";
 import {
   DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
-  cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, splitSmsText, transactionFingerprint,
+  cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, refreshTransactionMeaning, splitSmsText, transactionFingerprint,
 } from "./data/finance.ts";
+import { exactAmountMatches, isPlaceholderParty, matchesTransactionSearch, sortTransactions, type TransactionSort } from "./data/transaction-meaning.ts";
 import { selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
 import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.ts";
 import { financeApi } from "./lib/api.ts";
@@ -104,11 +105,16 @@ function readStoredTransactions(userId?: string): Transaction[] {
     if (!saved) return userId ? [] : DEMO_TRANSACTIONS;
     const parsed = JSON.parse(saved);
     if (!Array.isArray(parsed)) return userId ? [] : DEMO_TRANSACTIONS;
+    const rules = readCategoryRules(userId) as Record<string, string>;
     const cleaned = parsed.filter((item) => item && typeof item === "object" && !Array.isArray(item)).map((item) => {
       const original = item.original ? redactSmsText(item.original) : "";
       const receipt = getReceiptDetails(original || item.receiptUrl);
+      const repaired = refreshTransactionMeaning({ ...item, original });
+      const legacyKey = !isPlaceholderParty(repaired.person) ? String(repaired.person).trim().toLowerCase() : "";
+      const category = rules[categoryRuleKey(repaired)] ||
+        (legacyKey && rules[legacyKey] === item.category ? item.category : repaired.category);
       return {
-        ...item,
+        ...repaired, category,
         ...(item.original ? { original } : {}),
         account: maskAccountNumber(item.original ? getOwnedAccountNumber(item) : item.account),
         sourceAccount: item.sourceAccount ? maskAccountNumber(item.sourceAccount) : "",
@@ -170,7 +176,8 @@ function readAccountDetails(userId?: string): AccountDetails[] {
 }
 
 function categoryRuleKey(item: Transaction) {
-  return (item.person || item.description || "").trim().toLowerCase();
+  const party = isPlaceholderParty(item.person) ? "" : String(item.person).trim().toLowerCase();
+  return party ? JSON.stringify([party, (item.description || "").toLowerCase()]) : "transaction:" + item.id;
 }
 
 function readLanguage() {
@@ -589,8 +596,7 @@ function MineApp() {
 
   const filteredTransactions = useMemo(() => transactions.filter((item) => {
     const term = search.trim().toLowerCase();
-    const matchesSearch = !term || [item.person, item.sender, item.receiver, item.phone, item.sourceAccount, item.destinationAccount, item.account, item.reference, item.provider, item.description, item.category]
-      .filter((value): value is string => Boolean(value)).some((value) => value.toLowerCase().includes(term));
+    const matchesSearch = matchesTransactionSearch(item, term);
     const matchesFilter = filter === "All" || (filter === "Money in" && item.type === "in") || (filter === "Money out" && item.type === "out");
     return matchesSearch && matchesFilter;
   }), [transactions, search, filter]);
@@ -722,10 +728,10 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
   const mobileIncome = mobilePeriodTransactions.filter((item) => item.type === "in" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const mobileExpense = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const mobileCategories = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
-    result[item.category || "Other"] = (result[item.category || "Other"] || 0) + item.amount;
+    result[item.category || "Other"] = (result[item.category || "Other"] || 0) + cashFlowAmount(item);
     return result;
   }, {} as Record<string, number>);
-  const [topIdentifiedCategory] = numericEntries(mobileCategories).filter(([name]) => name !== "Other").sort((a, b) => b[1] - a[1]);
+    const [topIdentifiedCategory] = numericEntries(mobileCategories).filter(([name]) => name !== "Other").sort((a, b) => b[1] - a[1]);
   const mobileTopCategory = topIdentifiedCategory && topIdentifiedCategory[1] > (mobileCategories.Other || 0) ? topIdentifiedCategory : null;
   const mobileRangeLabel = t(mobileRange === "Today" ? "Day" : mobileRange === "This week" ? "Week" : mobileRange === "This month" ? "Month" : mobileRange === "This quarter" ? "Quarter" : "Year");
   const periodTransactions = filterTransactionsByPeriod(transactions, dateRange);
@@ -738,7 +744,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
     return dateOrder || String(b.time || "").localeCompare(String(a.time || ""));
   }).slice(0, 5);
   const categories = periodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((result, item) => {
-    result[item.category || "Other"] = (result[item.category || "Other"] || 0) + item.amount;
+    result[item.category || "Other"] = (result[item.category || "Other"] || 0) + cashFlowAmount(item);
     return result;
   }, {} as Record<string, number>);
   const topCategories = numericEntries(categories).sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -774,7 +780,8 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
         <div className="mobile-period-flow"><div><span><ArrowDownLeft size={17} /> {t("Money in")}</span><strong>{money(mobileIncome)}</strong></div><div><span><ArrowUpRight size={17} /> {t("Money out")}</span><strong>{money(mobileExpense)}</strong></div></div>
       </article>
 
-      {mobileTopCategory && <button className="mobile-insight-card" onClick={() => onNavigate("Analytics")}><span className="mobile-insight-icon"><BarChart3 size={19} /></span><span><small>{t("Top spending category")} · {mobileRangeLabel}</small><strong>{t(mobileTopCategory[0])}</strong><em>{money(mobileTopCategory[1])} · {Math.round(mobileTopCategory[1] / Math.max(mobileExpense, 1) * 100)}% {t("of spending")}</em></span><ChevronRight size={18} /></button>}
+      {mobileTopCategory && <button className="mobile-insight-card" onClick={() => onNavigate("Analytics")}><span className="mobile-insight-icon"><BarChart3 size={19} /></span><span><small>{t("Largest money-out category")} · {mobileRangeLabel}</small><strong>{t(mobileTopCategory[0])}</strong><em>{money(mobileTopCategory[1])} · {Math.round(mobileTopCategory[1] / Math.max(mobileExpense, 1) * 100)}% {t("of spending")}</em></span><ChevronRight size={18} /></button>}
+      <button className="mobile-analysis-link" onClick={() => onNavigate("Analytics")}><BarChart3 size={18}/>{t("View category analysis")}<ChevronRight size={18}/></button>
     </section>
     <section className="dashboard-balance-hero" aria-label={t("Total balances")}>
       <div className="hero-content">
@@ -799,7 +806,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
         <div className="cashflow-note"><span className="note-icon"><ArrowRight size={14} /></span><span>{t("Your net cash flow is")} <strong>{money(income - expense)}</strong> {t("across the records shown.")}</span></div>
       </div>
       <div className="panel spending-panel">
-        <div className="panel-heading"><div><h2>{t("Spending breakdown")}</h2><p>{t("By category")}</p></div><button className="icon-button small-icon" onClick={() => onNavigate("Analytics")} aria-label={t("See analytics")}><ArrowRight size={17} /></button></div>
+        <div className="panel-heading"><div><h2>{t("Money out by category")}</h2><p>{t("By category")}</p></div><button className="icon-button small-icon" onClick={() => onNavigate("Analytics")} aria-label={t("See analytics")}><ArrowRight size={17} /></button></div>
         {topCategories.length ? <div className="category-list">{topCategories.map(([name, value], index) => <div className="category-row" key={name}><span className={`category-icon category-${index}`}><CategoryIcon name={name} /></span><span className="category-name">{t(name)}<small>{Math.round(value / Math.max(expense, 1) * 100)}% {t("of spending")}</small></span><strong>{money(value)}</strong></div>)}</div> : <EmptyState title="No spending yet" detail="Imported expenses will appear here." />}
         <button className="panel-link" onClick={() => onNavigate("Analytics")}>{t("View full analytics")} <ArrowRight size={14} /></button>
       </div>
@@ -831,7 +838,8 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
   }, []);
   const { language } = useContext(LanguageContext);
   const [provider, setProvider] = useState("All providers");
-  const [sort, setSort] = useState({ field: "date", direction: "desc" });
+  const [sort, setSort] = useState<TransactionSort>("date-desc");
+  const [exactAmount, setExactAmount] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -846,28 +854,34 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
     else { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + step * (period === "Year" ? 12 : period === "Quarter" ? 3 : 1)); }
     setAnchor(d.toISOString().slice(0,10));
   };
-  const results = useMemo(() => items.filter((item) => (
+  const results = useMemo(() => sortTransactions(items.filter((item) => (
     (period === "All" || (item.date >= bounds.start && item.date <= bounds.end))
     && (provider === "All providers" || item.provider === provider)
     && (!dateFrom || (item.date || "") >= dateFrom)
     && (!dateTo || (item.date || "") <= dateTo)
     && (!amountFrom || item.amount >= Number(amountFrom))
     && (!amountTo || item.amount <= Number(amountTo))
-  )).sort((a, b) => {
-    const left = sort.field === "amount" ? a.amount : a.date || "";
-    const right = sort.field === "amount" ? b.amount : b.date || "";
-    const comparison = left > right ? 1 : left < right ? -1 : 0;
-    return sort.direction === "desc" ? -comparison : comparison;
-  }), [items, period, bounds.start, bounds.end, provider, dateFrom, dateTo, amountFrom, amountTo, sort]);
-  const toggleSort = (field: "date" | "amount") => setSort((current) => ({ field, direction: current.field === field && current.direction === "desc" ? "asc" : "desc" }));
+    && exactAmountMatches(item.amount, exactAmount)
+  )), sort), [items, period, bounds.start, bounds.end, provider, dateFrom, dateTo, amountFrom, amountTo, exactAmount, sort]);
   return <section className="panel full-panel transaction-page">
     <div className="transaction-period-controls"><div className="period-tabs">{(["Week","Month","Quarter","Year","All"] as ViewPeriod[]).map(p => <button key={p} className={period === p ? "active" : ""} aria-pressed={period === p} onClick={() => setPeriod(p)}>{t(p)}</button>)}</div>{period !== "All" && <div className="period-move"><button onClick={() => movePeriod(-1)} aria-label={t("Previous period")}><ChevronLeft size={17}/></button><button onClick={() => movePeriod(1)} aria-label={t("Next period")}><ChevronRight size={17}/></button></div>}</div>
     {period !== "All" && <p className="transaction-period-label">{prettyDate(bounds.start, language)} – {prettyDate(bounds.end, language)}</p>}
-    <div className="table-toolbar"><div className="search-field"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search name, phone or reference...")} aria-label={t("Search transactions")} />{search && <button onClick={() => setSearch("")} aria-label={t("Clear search")}><X size={15} /></button>}</div>
+    <div className="table-toolbar"><div className="search-field"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search name, reason or reference")} aria-label={t("Search transactions")} />{search && <button onClick={() => setSearch("")} aria-label={t("Clear search")}><X size={15} /></button>}</div>
       <div className={"toolbar-filters" + (showFilters ? " expanded" : "")}><select aria-label={t("Filter by transaction type")} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="All">{t("All")}</option><option value="Money in">{t("Money in")}</option><option value="Money out">{t("Money out")}</option></select><select aria-label={t("Filter by provider")} value={provider} onChange={(e) => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map((name) => <option key={name}>{name}</option>)}</select><button className="button button-secondary filter-toggle" aria-expanded={showFilters} aria-label={t("Filters")} onClick={() => setShowFilters(!showFilters)}><Filter size={15} /> {t("Filters")}</button><button className="button button-secondary" onClick={onImport}><CloudUpload size={16} /> {t("Import")}</button></div>
     </div>
+    <div className="transaction-search-options">
+      <label>{t("Exact amount")} <span className="amount-input"><input inputMode="decimal" value={exactAmount} onChange={e => setExactAmount(e.target.value)} placeholder="0.00" /><span>ETB</span></span></label>
+      {exactAmount && <button className="button button-secondary" onClick={() => setExactAmount("")}>{t("Clear")}</button>}
+    </div>
     {showFilters && <div className="advanced-filters"><label>{t("From date")}<input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label><label>{t("To date")}<input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label><label>{t("Min amount")}<input type="number" min="0" value={amountFrom} onChange={(e) => setAmountFrom(e.target.value)} placeholder="0.00" /></label><label>{t("Max amount")}<input type="number" min="0" value={amountTo} onChange={(e) => setAmountTo(e.target.value)} placeholder={t("Any")} /></label></div>}
-    <div className="table-summary"><span><strong>{results.length}</strong> {t("transactions")}</span><span className="table-sort"><Filter size={14} /> {t("Sort by")} <button onClick={() => toggleSort("date")}>{t("date")}</button><button onClick={() => toggleSort("amount")}>{t("amount")}</button></span></div>
+    <div className="table-summary"><span><strong>{results.length}</strong> {t("transactions")}</span>
+      <label className="transaction-sort-control">{t("Sort by")}
+        <select value={sort} onChange={e => setSort(e.target.value as TransactionSort)}>
+          <option value="date-desc">{t("Newest first")}</option><option value="date-asc">{t("Oldest first")}</option>
+          <option value="amount-desc">{t("Highest amount")}</option><option value="amount-asc">{t("Lowest amount")}</option>
+        </select>
+      </label>
+    </div>
     {results.length ? mobile ? <TransactionRows items={results} onSelect={onSelect}/> : <TransactionTable items={results} onSelect={onSelect}/> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
   </section>;
 }
@@ -878,7 +892,7 @@ function PeoplePage({ items, query, setQuery, onSelect }: PeopleProps) {
     const map = new Map();
     items.forEach((item) => {
       const name = item.person || item.sender || item.receiver;
-      if (!name || name === "Unknown") return;
+      if (!name || isPlaceholderParty(name)) return;
       const key = partyKey(item);
       if (!key) return;
       if (!map.has(key)) map.set(key, { key, name, items: [], received: 0, sent: 0, phone: counterpartyAccount(item) });
@@ -958,12 +972,17 @@ function AnalyticsPage({ items, dateRange, setDateRange }: AnalyticsProps) {
   });
   const max = Math.max(...days.flatMap((day) => [day.income, day.expense]), 1);
   const fees = filtered.reduce((sum, item) => sum + (item.fee || 0), 0);
-  const categories = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => { const category = item.category || "Other"; sum[category] = (sum[category] || 0) + item.amount; return sum; }, {} as Record<string, number>);
+  const categories = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => { const category = item.category || "Other"; sum[category] = (sum[category] || 0) + cashFlowAmount(item); return sum; }, {} as Record<string, number>);
+  const categoryCounts = filtered.filter(item => item.type === "out" && !item.isOwnTransfer).reduce((counts, item) => {
+    const category = item.category || "Other";
+    counts[category] = (counts[category] || 0) + 1;
+    return counts;
+  }, {} as Record<string, number>);
   return <>
     <section className="analytics-toolbar"><div><strong>{t("Reporting period")}</strong><span>{t("All figures calculated from transaction records")}</span></div><select value={dateRange} onChange={(e) => setDateRange(e.target.value)}><option>This week</option><option>This month</option><option>This year</option></select></section>
     <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={`${filtered.length} transactions`} icon={CreditCard} tone="blue" /></section>
     <div className="analytics-grid"><section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div><div className="column-chart">{days.map((day) => <div className="chart-column-group" key={day.label}><div className="chart-columns"><div className="chart-column income-column" style={{ height: `${Math.max(day.income / max * 100, day.income ? 8 : 2)}%` }} title={`${t("Income")} ${money(day.income)}`} /><div className="chart-column expense-column" style={{ height: `${Math.max(day.expense / max * 100, day.expense ? 8 : 2)}%` }} title={`${t("Expenses")} ${money(day.expense)}`} /></div><span>{day.label}</span></div>)}</div></section>
-      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Spending categories")}</h2><p>{t(dateRange)}</p></div></div>{Object.keys(categories).length ? numericEntries(categories).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, value]) => <div className="analytic-category" key={name}><div><span>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: `${value / Math.max(totals.out, 1) * 100}%` }} /></div></div>) : <EmptyState title="No spending data" detail="Expenses will be categorized here." />}</section></div>
+      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Money out by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>{Object.keys(categories).length ? numericEntries(categories).sort((a, b) => b[1] - a[1]).map(([name, value], index) => <div className="analytic-category category-breakdown-row" key={name}><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: String(value / Math.max(totals.out, 1) * 100) + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div><small>{Math.round(value / Math.max(totals.out, 1) * 100)}% · {categoryCounts[name]} {t("transactions")}</small></div>) : <EmptyState title="No spending data" detail="Expenses will be categorized here." />}</section></div>
     <div className="insight-card"><span className="insight-icon"><CircleHelp size={18} /></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Moving money between your own accounts won’t be counted as income or spending.")} {t("Categories come from SMS details; unclear transactions stay in Other. Cash flow uses a total only when the bank message states one.")}</p></div></div>
   </>;
 }

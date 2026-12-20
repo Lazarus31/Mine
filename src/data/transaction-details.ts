@@ -28,6 +28,6 @@ export function partyKey(item: TransactionDetails) {
 
 export function transactionReason(item: TransactionDetails) {
   if (item.isOwnTransfer) return "Transfers between own accounts";
-  if (item.category && item.category !== "Other") return item.category;
-  return item.description || "Bank transfer";
+  if (item.category === "Airtime" || item.category === "Data packages") return item.category;
+  return item.description || (item.type === "in" ? "Money received" : "Account debit");
 }

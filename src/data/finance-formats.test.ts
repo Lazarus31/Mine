@@ -21,5 +21,5 @@ test("extracts Telebirr recipient without categorizing the footer as utilities",
   const transaction = parseSms("You have transferred ETB 200.00 to Test Recipient (0967****12) on 17/12/2026 18:20:08. Your transaction number is DLH8P9HL42. The service fee is ETB 1.74 and 15% VAT on the service fee is ETB 0.26. Your current E-Money Account balance is ETB 1,493.70. Thank you for using telebirr Ethio telecom");
   assert.equal(transaction.person, "Test Recipient");
   assert.equal(transaction.fee, 2);
-  assert.equal(transaction.category, "Other");
+  assert.equal(transaction.category, "Transfers");
 });
