@@ -5,7 +5,9 @@ import {
   formatDate,
   getPeriodBounds,
   getAccountBalances,
+  getReceiptDetails,
   parseSms,
+  redactSmsText,
   transactionFingerprint,
 } from "./finance.js";
 
@@ -67,6 +69,71 @@ test("parses Telebirr transfers, Amharic names, spaced phone numbers, and fees",
   assert.equal(transaction.phone, "+251911234567");
   assert.equal(transaction.balance, 1000);
   assert.equal(transaction.fee, 2);
+});
+
+test("uses the first direction keyword when an SMS describes both sides of a transfer", () => {
+  const fixtures = [
+    { body: "CBE: You received ETB 500.00 as payment for books.", senderId: "CBE", expected: "in" },
+    { body: "CBE: Your account was credited ETB 250.00. Sent by Hana Bekele.", senderId: "CBE", expected: "in" },
+    { body: "Dashen Bank: ETB 600.00 credited to your account, transferred from Mulu Tadesse.", expected: "in" },
+    { body: "Telebirr: You have sent ETB 125.00 to Abebe Alemu.", senderId: "127", expected: "out" },
+  ];
+  fixtures.forEach(({ expected, ...sms }) => assert.equal(parseSms(sms)?.type, expected));
+});
+
+test("parses anonymized transaction examples for supported providers", () => {
+  const fixtures = [
+    { senderId: "CBE", body: "CBE: Your account was debited ETB 210.00 for a transfer to Fana Gebreanenia Weldeslassie. Ref: CBE-DEMO-1." },
+    { senderId: "127", body: "Dear Alazar, You have received ETB 150.00 from Abenezer Habtamu(2519****7039) on 17/12/2026. Your transaction number is TB-DEMO-2. Thank you for using telebirr. Ethio telecom." },
+    { senderId: "BOA", body: "Bank of Abyssinia: ETB 300.00 was transferred to Hana Bekele. Reference: BOA-DEMO-3." },
+    { body: "Dashen Bank: You received ETB 450.00 from Mekdes Tadesse. Transaction ID: DB-DEMO-4." },
+  ];
+  const expectedProviders = ["Commercial Bank of Ethiopia", "Telebirr", "Bank of Abyssinia", "Dashen Bank"];
+  fixtures.forEach((fixture, index) => assert.equal(parseSms(fixture)?.provider, expectedProviders[index]));
+});
+
+test("does not infer shopping from deposit or business from the substring bus", () => {
+  const deposit = parseSms("CBE: Your account received ETB 2,000.00 from a cash deposit.");
+  const salary = parseSms("CBE: Your account was credited ETB 2,000.00 as salary deposit.");
+  const business = parseSms("CBE: You paid ETB 500.00 for a business invoice.");
+
+  assert.equal(deposit.category, "Other");
+  assert.equal(salary.category, "Business");
+  assert.equal(business.category, "Business");
+});
+
+test("counts a total fee once, masks account numbers, and only trusts an allowlisted receipt domain", () => {
+  const sms = "CBE: You have successfully transferred ETB 210.00 from account 1000739617988 to account 1000739617218 (Fana Gebreanenia Weldeslassie). Service charge 5, VAT 0.75, total charge 5.75. Total amount ETB 210.61. https://mbreciept.cbe.com.et/v2-demo";
+  const transaction = parseSms(sms);
+
+  assert.equal(transaction.person, "Fana Gebreanenia Weldeslassie");
+  assert.equal(transaction.fee, 5.75);
+  assert.equal(transaction.totalAmount, 210.61);
+  assert.equal(transaction.sourceAccount, "•••• 7988");
+  assert.equal(transaction.destinationAccount, "•••• 7218");
+  assert.equal(transaction.receiptUrl, "https://mbreciept.cbe.com.et/v2-demo");
+  assert.doesNotMatch(transaction.original, /1000739617988|1000739617218/);
+  assert.match(transaction.original, /•••• 7988/);
+  assert.deepEqual(getReceiptDetails("https://cbe.com.et.evil.example/receipt"), {
+    url: "",
+    host: "cbe.com.et.evil.example",
+  });
+  assert.equal(redactSmsText("Account 1000739617988"), "Account •••• 7988");
+});
+
+test("extracts the named beneficiary, fee details, total debit, and receipt from the CBE transfer format", () => {
+  const sms = "Dear Alazar Eshete Erkihun You have successfully transferred ETB 210.00 from account 1********7988 to account 1********7218 (Fana Gebreanenia Weldeslassie). Service charge of ETB 0.50 and VAT(15%) of ETB 0.08 and Disaster Recovery(5%) of 0.03 with total of ETB 210.61. Your current balance is ETB 983.44. Thanks for Banking with CBE. https://mbreciept.cbe.com.et/v2-hfHCxOMiM29oCXFEbsbj";
+  const transaction = parseSms(sms);
+
+  assert.equal(transaction.person, "Fana Gebreanenia Weldeslassie");
+  assert.equal(transaction.amount, 210);
+  assert.equal(transaction.totalAmount, 210.61);
+  assert.equal(transaction.fee, 0.61);
+  assert.deepEqual(transaction.feeBreakdown, { serviceCharge: 0.5, vat: 0.08, disasterRecovery: 0.03, other: 0 });
+  assert.equal(transaction.sourceAccount, "•••• 7988");
+  assert.equal(transaction.destinationAccount, "•••• 7218");
+  assert.equal(transaction.receiptHost, "mbreciept.cbe.com.et");
+  assert.equal(parseSms(sms.replace("https://", "https\\://")).receiptUrl, transaction.receiptUrl);
 });
 
 test("leaves absent sender, date, and balance fields empty", () => {

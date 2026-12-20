@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import {
   CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
-  cashFlowAmount, filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getTodayAddis, parseSmsBatch, splitSmsText, transactionFingerprint,
+  cashFlowAmount, filterTransactionsByPeriod, getAccountBalances, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, parseSmsBatch, redactSmsText, splitSmsText, transactionFingerprint,
 } from "./data/finance.js";
 import { financeApi } from "./lib/api.js";
 import AuthDialog from "./components/AuthDialog.jsx";
@@ -77,7 +77,28 @@ function readStoredTransactions(userId) {
     const saved = window.localStorage.getItem(key);
     if (!saved) return userId ? [] : DEMO_TRANSACTIONS;
     const parsed = JSON.parse(saved);
-    return Array.isArray(parsed) ? parsed.map((item) => item.original ? { ...item, account: getOwnedAccountNumber(item) } : item) : (userId ? [] : DEMO_TRANSACTIONS);
+    if (!Array.isArray(parsed)) return userId ? [] : DEMO_TRANSACTIONS;
+    const cleaned = parsed.filter((item) => item && typeof item === "object" && !Array.isArray(item)).map((item) => {
+      const original = item.original ? redactSmsText(item.original) : "";
+      const receipt = getReceiptDetails(original || item.receiptUrl);
+      return {
+        ...item,
+        ...(item.original ? { original } : {}),
+        account: maskAccountNumber(item.original ? getOwnedAccountNumber(item) : item.account),
+        sourceAccount: item.sourceAccount ? maskAccountNumber(item.sourceAccount) : "",
+        destinationAccount: item.destinationAccount ? maskAccountNumber(item.destinationAccount) : "",
+        receiptUrl: receipt.url,
+        receiptHost: receipt.host,
+      };
+    });
+    if (JSON.stringify(cleaned) !== saved) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(cleaned));
+      } catch {
+        // Use the redacted in-memory copy if storage cannot be updated.
+      }
+    }
+    return cleaned;
   } catch {
     return userId ? [] : DEMO_TRANSACTIONS;
   }
@@ -95,7 +116,21 @@ function readCategoryRules(userId) {
 function readAccountDetails(userId) {
   try {
     const key = userId ? scopedStorageKey("accountDetails", userId) : "mine.accountDetails";
-    return JSON.parse(window.localStorage.getItem(key) || "[]");
+    const saved = window.localStorage.getItem(key) || "[]";
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return [];
+    const cleaned = parsed.filter((item) => item && typeof item === "object" && !Array.isArray(item)).map((item) => ({
+      ...item,
+      accountNumber: maskAccountNumber(item.accountNumber),
+    }));
+    if (JSON.stringify(cleaned) !== saved) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(cleaned));
+      } catch {
+        // Keep the masked in-memory account details if storage is full.
+      }
+    }
+    return cleaned;
   } catch {
     return [];
   }
@@ -998,7 +1033,8 @@ function TransactionDialog({ item, onClose, onCategory }) {
     [t("From account"), item.sourceAccount || item.account || "—"],
     [t("To account"), item.destinationAccount || "—"],
     [t("Reference"), item.reference || "—"],
-    [t("Receipt link"), item.receiptUrl ? t("Receipt available") : t("Not included in message")],
+    [t("Receipt link"), item.receiptUrl ? t("Receipt available") : item.receiptHost ? t("Untrusted receipt link") : t("Not included in message")],
+    ...(item.receiptHost ? [[t("Receipt domain"), item.receiptHost]] : []),
     [t("Date and time"), item.date ? `${prettyDate(item.date, language)}${item.time ? ` · ${item.time} EAT` : ""}` : t("Not provided")],
     [t("Transaction fee"), item.fee ? money(item.fee) : "—"],
     ...(item.feeBreakdown?.serviceCharge ? [[t("Service charge"), money(item.feeBreakdown.serviceCharge)]] : []),
@@ -1010,7 +1046,7 @@ function TransactionDialog({ item, onClose, onCategory }) {
   ];
   const flowFrom = item.type === "in" ? (item.person || item.sender || t("Sender not identified")) : t("Mine wallet");
   const flowTo = item.type === "in" ? t("Mine wallet") : (item.person || item.receiver || t("Recipient not identified"));
-  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title"><div className="modal-heading"><div><span className={`transaction-modal-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span><div><h2 id="transaction-title">{item.person || t(item.description) || t("Transaction")}</h2><p>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div><div className={`detail-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</div><div className="detail-flow"><span>{flowFrom}</span><ArrowRight size={16} /><strong>{flowTo}</strong></div><div className="detail-provider-line">{item.provider}{item.account ? ` · ${item.account}` : ""}</div><div className="detail-grid">{rows.map(([label, value]) => <div className="detail-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}<div className="detail-row category-edit"><span>{t("Category")}</span><select value={item.category || "Other"} onChange={(e) => onCategory(item.id, e.target.value)}>{CATEGORIES.map((category) => <option key={category}>{t(category)}</option>)}</select></div></div>{item.receiptUrl && <a className="receipt-link" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={16} /> {t("Open transaction receipt")} <ArrowRight size={15} /></a>}{item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}</section></div>;
+  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-title"><div className="modal-heading"><div><span className={`transaction-modal-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={19} /> : <ArrowUpRight size={19} />}</span><div><h2 id="transaction-title">{item.person || t(item.description) || t("Transaction")}</h2><p>{prettyDate(item.date, language)}{item.time ? ` · ${item.time} EAT` : ""}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div><div className={`detail-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</div><div className="detail-flow"><span>{flowFrom}</span><ArrowRight size={16} /><strong>{flowTo}</strong></div><div className="detail-provider-line">{item.provider}{item.account ? ` · ${item.account}` : ""}</div><div className="detail-grid">{rows.map(([label, value]) => <div className="detail-row" key={label}><span>{label}</span><strong>{value}</strong></div>)}<div className="detail-row category-edit"><span>{t("Category")}</span><select value={item.category || "Other"} onChange={(e) => onCategory(item.id, e.target.value)}>{CATEGORIES.map((category) => <option key={category} value={category}>{t(category)}</option>)}</select></div></div>{item.receiptUrl && <a className="receipt-link" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={16} /> {t("Open transaction receipt")} <ArrowRight size={15} /></a>}{item.original && <div className="original-sms"><span>{t("ORIGINAL MESSAGE")}</span><p>{item.original}</p></div>}</section></div>;
 }
 
 function TransactionRows({ items, onSelect }) {

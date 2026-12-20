@@ -98,16 +98,35 @@ function findReference(message) {
   ]);
 }
 
-function findReceiptUrl(message) {
+const trustedReceiptHosts = new Set(["mbreciept.cbe.com.et"]);
+
+function findReceiptDetails(message) {
   const normalized = message.replace(/https\\:\/\//gi, "https://");
   const candidate = normalized.match(/https:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;!?]+$/, "");
-  if (!candidate) return "";
+  if (!candidate) return { url: "", host: "" };
   try {
     const url = new URL(candidate);
-    return url.protocol === "https:" ? url.toString() : "";
+    if (url.protocol !== "https:") return { url: "", host: "" };
+    const host = url.hostname.toLowerCase();
+    return { url: trustedReceiptHosts.has(host) ? url.toString() : "", host };
   } catch {
-    return "";
+    return { url: "", host: "" };
   }
+}
+
+export function getReceiptDetails(message) {
+  const details = findReceiptDetails(String(message || ""));
+  if (!details.url) return details;
+  const url = new URL(details.url);
+  if (url.username || url.password) return { url: "", host: details.host };
+  return details;
+}
+
+export function redactSmsText(message) {
+  return String(message || "").replace(/(?<!\d)(?:\d[\s-]*){7,}\d(?!\d)/g, (value) => {
+    const digits = value.replace(/\D/g, "");
+    return digits.length >= 8 ? `•••• ${digits.slice(-4)}` : value;
+  });
 }
 
 function findTransferAccounts(message) {
@@ -125,8 +144,17 @@ function findTransactionFees(message) {
   const labels = /(?:service\s+charge|transaction\s+fee|\bfee\b|\bvat(?:\s*\([^)]*\))?|\bdisaster\s+recovery(?:\s*\([^)]*\))?|\bcharge\b)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/gi;
   let total = 0;
   let match;
-  while ((match = labels.exec(message))) total += amountValue(match[1]);
-  return Number(total.toFixed(2));
+  while ((match = labels.exec(message))) {
+    if (/\btotal\s+$/i.test(message.slice(Math.max(0, match.index - 12), match.index))) continue;
+    total += amountValue(match[1]);
+  }
+  const totalCharge = message.match(/\btotal\s+charge\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/i);
+  return Number(Math.max(total, totalCharge ? amountValue(totalCharge[1]) : 0).toFixed(2));
+}
+
+function firstKeywordIndex(message, pattern) {
+  const match = pattern.exec(message);
+  return match ? match.index : Infinity;
 }
 
 function findFeeBreakdown(message, total) {
@@ -157,7 +185,7 @@ function findOwnedAccount(message) {
 }
 
 export function getOwnedAccountNumber(item) {
-  if (item?.original) return findTransferAccounts(item.original).source || findOwnedAccount(item.original);
+  if (item?.original) return findTransferAccounts(item.original).source || findOwnedAccount(item.original) || item?.account || "";
   return item?.account || "";
 }
 
@@ -189,18 +217,18 @@ function findDate(message) {
 
 function categorize(message, isOwnTransfer) {
   if (isOwnTransfer) return "Transfers between own accounts";
-  if (/\b(data|internet|bundle|package|mb|gb|megabytes?|gigabytes?)\b/i.test(message)) return "Data packages";
-  if (/\b(airtime|recharge|top.?up|mobile credit)\b/i.test(message)) return "Airtime";
+  if (/\b(?:data|internet|bundle|package|mb|gb|megabytes?|gigabytes?)\b/i.test(message)) return "Data packages";
+  if (/\b(?:airtime|recharge|top.?up|mobile credit)\b/i.test(message)) return "Airtime";
   const rules = [
-    ["Food and groceries", /restaurant|cafe|coffee|grocery|market|food|bakery|ቡና|ምግብ/i],
-    ["Transportation", /taxi|ride|transport|fuel|petrol|bus|parking/i],
-    ["Education", /school|tuition|university|education|college/i],
-    ["Rent and housing", /\brent\b|\brental\b|housing|landlord/i],
-    ["Utilities", /electric|water bill|telecom|utility/i],
-    ["Entertainment", /movie|cinema|music|streaming|game/i],
-    ["Healthcare", /pharmacy|hospital|clinic|medical|health/i],
-    ["Shopping", /shop|store|purchase|pos|supermarket|retail/i],
-    ["Business", /salary|payroll|business|invoice|client/i],
+    ["Food and groceries", /\b(?:restaurant|cafe|coffee|grocery|market|food|bakery|supermarket)\b|ቡና|ምግብ/i],
+    ["Transportation", /\b(?:taxi|ride|transport|fuel|petrol|bus|parking)\b/i],
+    ["Education", /\b(?:school|tuition|university|education|college)\b/i],
+    ["Rent and housing", /\b(?:rent|rental|housing|landlord)\b/i],
+    ["Utilities", /\b(?:electric|water bill|telecom|utility)\b/i],
+    ["Entertainment", /\b(?:movie|cinema|music|streaming|game)\b/i],
+    ["Healthcare", /\b(?:pharmacy|hospital|clinic|medical|health)\b/i],
+    ["Shopping", /\b(?:shop|store|purchase|pos|supermarket|retail)\b/i],
+    ["Business", /\b(?:salary|payroll|business|invoice|client)\b/i],
   ];
   return rules.find(([, pattern]) => pattern.test(message))?.[0] || "Other";
 }
@@ -234,9 +262,9 @@ export function parseSms(input) {
   const message = String(sms.body || sms.text || "").replace(/\\\*/g, "*").trim();
   if (!message) return null;
   const amount = findAmounts(message);
-  const inbound = /\b(received|credited|deposit(?:ed)?|refund(?:ed)?)\b|ገቢ|ተቀበለ/i.test(message);
-  const outbound = /\b(sent|debited|deducted|charged|withdraw(?:n|al)|cash out|paid|purchase(?:d|s)?|payment|transferred|bought|recharged|airtime|data bundle|package)\b|ወጪ|ተከፈለ|ተቀነሰ/i.test(message);
-  const type = outbound ? "out" : inbound ? "in" : "";
+  const inboundIndex = firstKeywordIndex(message, /\b(?:received|credited|deposit(?:ed)?|refund(?:ed)?)\b|ገቢ|ተቀበለ/i);
+  const outboundIndex = firstKeywordIndex(message, /\b(?:sent|debited|deducted|charged|withdraw(?:n|al)|cash out|paid|purchase(?:d|s)?|payment|transferred|bought|recharged|airtime|data bundle|package)\b|ወጪ|ተከፈለ|ተቀነሰ/i);
+  const type = Math.min(inboundIndex, outboundIndex) === Infinity ? "" : inboundIndex < outboundIndex ? "in" : "out";
   if (!amount || !type) return null;
 
   const isOwnTransfer = /\b(own account|between my accounts|my other account|self transfer)\b/i.test(message);
@@ -264,6 +292,7 @@ export function parseSms(input) {
   const person = (type === "in" ? sender : transferRecipient || receiver) || sender || transferRecipient || receiver;
   const provider = providerFrom(message, sms.senderId || sms.address);
   const timestamp = sms.timestamp || sms.date;
+  const receipt = findReceiptDetails(message);
 
   return {
     id: makeId(),
@@ -280,7 +309,8 @@ export function parseSms(input) {
     destinationAccount: maskAccountNumber(transferAccounts.destination || (type === "in" ? account : "")),
     accountHolder,
     reference,
-    receiptUrl: findReceiptUrl(message),
+    receiptUrl: receipt.url,
+    receiptHost: receipt.host,
     totalAmount: findTotalAmount(message),
     date: findDate(message) || dateFromTimestamp(timestamp),
     time: time || timeFromTimestamp(timestamp),
@@ -290,7 +320,7 @@ export function parseSms(input) {
     feeBreakdown,
     category: categorize(message, isOwnTransfer),
     isOwnTransfer,
-    original: message,
+    original: redactSmsText(message),
     demo: false,
   };
 }
