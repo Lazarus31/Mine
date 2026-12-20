@@ -4,7 +4,7 @@ Mine is a responsive personal-finance MVP for bringing Ethiopian bank and mobile
 
 ## Run locally
 
-Use Node.js 20.19+ (or 22.12+) and PowerShell. For a fresh checkout, install both the frontend and API dependencies:
+Use Node.js 24 LTS and PowerShell. For a fresh checkout, install both the frontend and API dependencies:
 
 ```powershell
 Set-Location "$HOME\Desktop\Mine"
