@@ -768,8 +768,15 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
 
       {mobileTopCategory && <button className="mobile-insight-card" onClick={() => onNavigate("Analytics")}><span className="mobile-insight-icon"><BarChart3 size={19} /></span><span><small>{t("Top spending category")} · {mobileRangeLabel}</small><strong>{t(mobileTopCategory[0])}</strong><em>{money(mobileTopCategory[1])} · {Math.round(mobileTopCategory[1] / Math.max(mobileExpense, 1) * 100)}% {t("of spending")}</em></span><ChevronRight size={18} /></button>}
     </section>
-    <section className="metric-grid">
-      <MetricCard label="Total balances" value={balances.accounts.length ? money(balances.total) : t("Not available")} trend={balances.accounts.length ? "Latest SMS-confirmed balances" : "Import a balance SMS"} icon={Wallet} tone="green" />
+    <section className="dashboard-balance-hero" aria-label={t("Total balances")}>
+      <div className="hero-content">
+        <div className="hero-label"><span className="hero-wallet-icon"><Wallet size={18} /></span>{t("Total balances")}</div>
+        <strong className="hero-balance">{balances.accounts.length ? money(balances.total) : t("Not available")}</strong>
+        <p>{t(balances.accounts.length ? "Latest SMS-confirmed balances" : "Import a balance SMS")}</p>
+      </div>
+      <button className="hero-wallet-button" onClick={() => onNavigate("All accounts")}>{t("All accounts")} <ArrowRight size={16} /></button>
+    </section>
+    <section className="metric-grid dashboard-metrics">
       <MetricCard label="Money in" value={money(income)} trend={dateRange} icon={ArrowDownLeft} tone="green" />
       <MetricCard label="Money out" value={money(expense)} trend={dateRange} icon={ArrowUpRight} tone="orange" />
       <MetricCard label="Net cash flow" value={money(income - expense)} trend={`${periodTransactions.length} transactions`} icon={BarChart3} tone="purple" />
