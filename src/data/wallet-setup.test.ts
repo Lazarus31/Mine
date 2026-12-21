@@ -36,6 +36,15 @@ test("links an unidentified balance only with explicit, unique confirmation", ()
   assert.equal(linkedManualAccount("Telebirr", [account("251952474336", true), account("251911112222", true)]), undefined);
 });
 
+test("uses the newest balance-only Telebirr message for the explicitly confirmed wallet", () => {
+  const ownerEvidence = parseSms({ senderId: "127", body: "Dear Alex You have received ETB 3,000.00 by transaction number DL332LX5VV on 2026-12-03 15:51:26 from Commercial Bank of Ethiopia to your telebirr Account 251952474336 - Alex Example. Your current balance is ETB 4,275.33. Thank you for using telebirr." });
+  const old = parseSms({ senderId: "127", body: "Dear Alex You have transferred ETB 3,000.00 to Test Recipient (2519****7903) on 03/12/2026 15:51:47. Your transaction number is DL322LXT1Q. Your current E-Money Account balance is ETB 1,269.33. Thank you for using telebirr." });
+  const latest = parseSms({ senderId: "127", body: "Dear Alex You have transferred ETB 200.00 to Test Recipient (2519****6210) on 20/12/2026 11:42:00. Your transaction number is DLK5THPCQ1. The service fee is ETB 1.74 and 15% VAT on the service fee is ETB 0.26. Your current E-Money Account balance is ETB 1,281.70. Thank you for using telebirr." });
+  assert.ok(ownerEvidence && old && latest);
+  const selected = selectWallets([ownerEvidence, old, latest], {}, [account("251952474336")]);
+  assert.equal(selected.confirmed[0].account, "•••• 4336");
+  assert.equal(selected.total, 1281.70);
+});
 test("uses complete owner numbers from messages when available", () => {
   const item = parseSms("You have received ETB 100 from account 100011112222 (Sender) to your account 1000739617988. Your current balance is ETB 900. Thanks for Banking with CBE.");
   assert.ok(item);

@@ -10,17 +10,32 @@ export function walletKey(provider: string, account: string) {
   return provider + "|" + account.replace(/\D/g, "").slice(-4);
 }
 
+function linkedTelebirrNumber(provider: string, items: Transaction[], saved: AccountDetails[]) {
+  const optedIn = linkedManualAccount(provider, saved);
+  if (optedIn) return normalizeWalletNumber(optedIn.accountNumber);
+  if (provider !== "Telebirr") return "";
+  const ownerNumbers = [...new Set(items
+    .filter(item => item.provider === "Telebirr")
+    .map(item => item.ownedAccountNumber || getOwnedAccountNumber(item))
+    .map(normalizeWalletNumber)
+    .filter(Boolean))];
+  if (ownerNumbers.length !== 1) return "";
+  const telebirrWallets = saved.filter(item => !item.demo && item.provider === "Telebirr" && normalizeWalletNumber(item.accountNumber));
+  if (telebirrWallets.length > 1) return "";
+  if (telebirrWallets.length === 1 && normalizeWalletNumber(telebirrWallets[0].accountNumber) !== ownerNumbers[0]) return "";
+  return ownerNumbers[0];
+}
 export function selectWallets(transactions: Transaction[], decisions: WalletDecisions, savedAccounts: AccountDetails[] = [], overrides: BalanceOverrides = {}) {
   const real = transactions.filter(item => !item.demo);
   const demo = !real.length && transactions.some(item => item.demo);
   const suggestions: Record<string, string> = {};
   const balanceRecords = real.map(item => {
-    const linked = !getOwnedAccountNumber(item) && linkedManualAccount(item.provider, savedAccounts);
-    return linked ? { ...item, original: undefined, account: maskAccountNumber(linked.accountNumber) } : item;
+    const linked = !getOwnedAccountNumber(item) && linkedTelebirrNumber(item.provider, real, savedAccounts);
+    return linked ? { ...item, original: undefined, account: maskAccountNumber(linked) } : item;
   });
   const candidates = getAccountBalances(demo ? transactions : balanceRecords).accounts.map(account => {
-    const linked = !account.account && linkedManualAccount(account.provider, savedAccounts);
-    if (linked) return { ...account, account: maskAccountNumber(linked.accountNumber) };
+    const linked = !account.account && linkedTelebirrNumber(account.provider, real, savedAccounts);
+    if (linked) return { ...account, account: maskAccountNumber(linked) };
     if (account.provider !== "Telebirr" || account.account) return account;
     const numbers = new Set(real.map(suggestedWalletNumber).filter(Boolean));
     if (numbers.size !== 1) return account;
@@ -93,10 +108,10 @@ export function attachLinkedWallets(items: Transaction[], saved: AccountDetails[
   }
   return items.map(item => {
     if (item.demo || getOwnedAccountNumber(item)) return item;
-    const linked = linkedManualAccount(item.provider, saved);
+    const linked = linkedTelebirrNumber(item.provider, items, saved);
     const suggested = suggestions.get(item.provider);
     const confirmed = suggested?.size === 1 ? [...suggested][0] : "";
-    const number = linked?.accountNumber || (confirmed && decisions[walletKey(item.provider, confirmed)] ? confirmed : "");
+    const number = linked || (confirmed && decisions[walletKey(item.provider, confirmed)] ? confirmed : "");
     if (!number) return item;
     const account = maskAccountNumber(number);
     return { ...item, account, ...(item.type === "in" ? { destinationAccount: account } : { sourceAccount: account }) };

@@ -88,7 +88,7 @@ export default function FinancialPlanning({ active, transactions, scope }: {
       setError("Enter a positive daily limit or leave it blank."); return;
     }
     setData(current => ({ ...current, limits: { daily: limit, monthly: null } }));
-    setError(""); setNotice("Daily withdrawal limit saved.");
+    setError(""); setNotice("Daily limit saved.");
   };
   const toggleNotifications = async () => {
     if (data.notifications) { setData(current => ({ ...current, notifications: false })); return; }
@@ -127,19 +127,19 @@ export default function FinancialPlanning({ active, transactions, scope }: {
       {alerts.filter(alert => alert.kind === "debt").length > 0 && <ul className="planning-alerts">{alerts.filter(alert => alert.kind === "debt").map(alert => <li key={alert.key} className={alert.severity}>{alert.message}</li>)}</ul>}
     </section>
     <section className="planning-section">
-      <div className="planning-heading"><div><span className="planning-icon"><SlidersHorizontal size={19}/></span><h2>Daily cash withdrawal limit</h2></div></div>
-      <p>Set the most you want to withdraw in one day. Mine counts transactions marked as cash withdrawals.</p>
+      <div className="planning-heading"><div><span className="planning-icon"><SlidersHorizontal size={19}/></span><h2>Daily outgoing limit</h2></div></div>
+      <p>Set the most you want to send or withdraw in one day. Transfers and cash withdrawals count.</p>
       <div className="planning-progress">
-        <div><strong>Withdrawn today</strong><span>{formatBirr(withdrawals?.spent || 0)}{withdrawals?.limit ? ` / ${formatBirr(withdrawals.limit)}` : ""}</span></div>
-        {withdrawals?.limit && <progress max={withdrawals.limit} value={Math.min(withdrawals.spent, withdrawals.limit)} aria-label="Daily cash withdrawn"/>}
+        <div><strong>Sent or withdrawn today</strong><span>{formatBirr(withdrawals?.spent || 0)}{withdrawals?.limit ? ` / ${formatBirr(withdrawals.limit)}` : ""}</span></div>
+        {withdrawals?.limit && <progress max={withdrawals.limit} value={Math.min(withdrawals.spent, withdrawals.limit)} aria-label="Daily amount sent or withdrawn"/>}
       </div>
       {alerts.filter(alert => alert.kind === "budget").map(alert => <p className="planning-notice" role="status" key={alert.key}>{alert.message}</p>)}
       <form className="planning-form" onSubmit={saveDailyLimit}>
-        <label>Maximum cash to withdraw per day (ETB)<input type="number" min="0.01" step="0.01" placeholder="No daily limit" value={daily} onChange={event => setDaily(event.target.value)}/></label>
+        <label>Maximum to send or withdraw per day (ETB)<input type="number" min="0.01" step="0.01" placeholder="No daily limit" value={daily} onChange={event => setDaily(event.target.value)}/></label>
         {error && !editing && <p role="alert" className="form-error">{error}</p>}
         <button className="button button-primary">Save daily limit</button>
       </form>
-      <p className="planning-muted">Only recorded cash withdrawal transactions count toward this limit.</p>
+      <p className="planning-muted">Recorded outgoing transfers and withdrawals count. Transfers between your own wallets and demo items do not.</p>
     </section>
   </div>;
 }

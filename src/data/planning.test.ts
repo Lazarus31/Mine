@@ -16,7 +16,7 @@ test("repayment reminders cover upcoming, overdue, and settled debts", () => {
   assert.deepEqual(planningAlerts({ ...data, debts: [{ ...debt, repaid: 100 }] }, [], "2026-12-24"), []);
 });
 
-test("daily withdrawal cap only counts cash withdrawal transactions", () => {
+test("daily limit counts transfers and cash withdrawals", () => {
   const withdrawal = parseSms("CBE: ETB 300.00 withdrawn as cash on 20/12/2026.");
   const payment = parseSms("CBE: ETB 500.00 paid to Test Market on 20/12/2026.");
   assert.ok(withdrawal && payment);
@@ -24,7 +24,7 @@ test("daily withdrawal cap only counts cash withdrawal transactions", () => {
     { ...withdrawal, date: "2026-12-20" },
     { ...payment, date: "2026-12-20" },
   ], { daily: 400, monthly: null }, "2026-12-20");
-  assert.equal(result.find(row => row.period === "daily")?.spent, 300);
+  assert.equal(result.find(row => row.period === "daily")?.spent, 800);
 });
 test("limits count actual outgoing totals, exclude own transfers and demo, and deduplicate by period", () => {
   const base = parseSms("Telebirr: You have transferred ETB 200 to Test Person (2519****6210). Your current balance is ETB 1000. Thank you for using telebirr.");

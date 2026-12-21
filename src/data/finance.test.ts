@@ -142,6 +142,12 @@ test("extracts the named beneficiary, fee details, total debit, and receipt from
   assert.equal(parseSms(sms.replace("https://", "https\\://")).receiptUrl, transaction.receiptUrl);
 });
 
+test("recognizes official Telebirr receipt links", () => {
+  const transaction = parseSms("Dear Alex You have transferred ETB 50.00 to Test Person (2519****0409) on 11/12/2026 18:38:59. Your transaction number is DLB6FN9TLE. Your current E-Money Account balance is ETB 1,018.70. To download your payment information please click this link: https\\://transactioninfo.ethiotelecom.et/receipt/DLB6FN9TLE. Thank you for using telebirr.");
+  assert.equal(transaction.receiptHost, "transactioninfo.ethiotelecom.et");
+  assert.equal(transaction.receiptUrl, "https://transactioninfo.ethiotelecom.et/receipt/DLB6FN9TLE");
+  assert.equal(transaction.date, "2026-12-11");
+});
 test("leaves absent sender, date, and balance fields empty", () => {
   const transaction = parseSms("Telebirr: You received ETB 50.00.");
 

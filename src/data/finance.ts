@@ -110,7 +110,7 @@ function findReference(message: string) {
   ]);
 }
 
-const trustedReceiptHosts = new Set(["mbreciept.cbe.com.et"]);
+const trustedReceiptHosts = new Set(["mbreciept.cbe.com.et", "transactioninfo.ethiotelecom.et"]);
 
 function findReceiptDetails(message: string) {
   const normalized = message.replace(/https\\:\/\//gi, "https://");
