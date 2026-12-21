@@ -296,8 +296,8 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const transferAccounts = findTransferAccounts(message);
   const sender = findField(content, [
     /\bfrom\s+account\s+[\d*Xx-]{4,}\s*\(([\p{L}][\p{L}\p{M} .'-]{1,80})\)/iu,
-    /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
-    /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
+    /\bfrom\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:to|on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$)/iu,
+    /\bsender\s*:\s*([\p{L}][\p{L}\p{M} .'-]{1,48}?)(?=\s*\(|\s+(?:to|on|at|ref(?:erence)?|trx|transaction|with|your|balance)\b|[.,;]|$|[.!?])/iu,
   ]);
   const receiver = findField(content, [
     /\bto\s+([\p{L}][\p{L}\p{M} .'-]{1,48}?)\s*\([\d*Xx-]{4,}\)/iu,

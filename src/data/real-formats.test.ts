@@ -26,6 +26,19 @@ test("Telebirr messages distinguish transfer parties and recharge targets from t
   assert.equal(attachLinkedWallets([outgoing, recharge], [], { "Telebirr|2222": true })[0].account, "•••• 2222");
 });
 
+test("incoming sender names stop before the destination phrase and retain the SMS transaction date", () => {
+  const transaction = parseSms({
+    senderId: "127",
+    body: "Dear Alazar You have received ETB 3,000.00 from Commercial Bank of Ethiopia to your Telebirr account 2519****4336 on 03/12/2026 15:51:26. Your transaction number is DL332LX5VV. Your current E-Money Account balance is ETB 4,275.33. Thank you for using telebirr.",
+  });
+
+  assert.ok(transaction);
+  assert.equal(transaction.provider, "Telebirr");
+  assert.equal(transaction.person, "Commercial Bank of Ethiopia");
+  assert.equal(transaction.date, "2026-12-03");
+  assert.equal(transaction.time, "15:51:26");
+  assert.equal(transaction.balance, 4275.33);
+});
 test("CBE source, destination and debit purpose survive concatenated messages", () => {
   const transfer = "Dear Alex You have successfully transferred ETB 15.00 from account 1********7988 to account 1********7218 (Test Recipient). Service charge of ETB 0.50 and VAT(15%) of ETB 0.08 and Disaster Recovery(5%) of 0.03 with total of ETB 15.61. Your current balance is ETB 2,280.27. Thanks for Banking with CBE.";
   const debit = "Dear Mr Alex your Account 1********7988 has been debited for ET. CIVIL SER. UNIVERSTYD AC) with ETB 335. Your Current Balance is ETB 1254.66. Thank you for Banking with CBE!";
