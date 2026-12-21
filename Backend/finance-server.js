@@ -429,6 +429,9 @@ function createFinanceServer(options = {}) {
   app.post("/api/auth/login", loginLimiter, async (request, response) => {
     const email = String(request.body?.email || "").trim().toLowerCase();
     const password = String(request.body?.password || "");
+    if (!email || email.length > 254 || password.length > 256) {
+      return sendError(response, 400, "INVALID_CREDENTIALS", "Email or password is incorrect.");
+    }
     const key = `${request.ip}|${email}`;
     for (const [attemptKey, value] of loginAttempts) if (Date.now() - value.startedAt > 15 * 60 * 1000) loginAttempts.delete(attemptKey);
     for (const [attemptEmail, value] of emailLoginAttempts) if (Date.now() - value.startedAt > 15 * 60 * 1000) emailLoginAttempts.delete(attemptEmail);

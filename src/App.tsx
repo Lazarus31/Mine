@@ -1135,21 +1135,27 @@ function AnalyticsPage({ items, dateRange, setDateRange }: AnalyticsProps) {
   });
   const max = Math.max(...days.flatMap((day) => [day.income, day.expense]), 1);
   const fees = filtered.reduce((sum, item) => sum + (item.fee || 0), 0);
-  const categoryItems = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer);
-  const categories = categoryItems.reduce((sum, item) => {
-    const category = item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized";
+  const categoryItems = filtered.filter(item => !item.isOwnTransfer);
+  const categoryName = (item: Transaction) => item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized";
+  const outgoingCategoryAmounts = categoryItems.filter(item => item.type === "out").reduce((sum, item) => {
+    const category = categoryName(item);
+    sum[category] = (sum[category] || 0) + cashFlowAmount(item);
+    return sum;
+  }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
+  const incomingCategoryAmounts = categoryItems.filter(item => item.type === "in").reduce((sum, item) => {
+    const category = categoryName(item);
     sum[category] = (sum[category] || 0) + cashFlowAmount(item);
     return sum;
   }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
   let ringPosition = 0;
-  const ringStops = numericEntries(categories).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]).map(([, value], index) => {
+  const ringStops = numericEntries(outgoingCategoryAmounts).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]).map(([, value], index) => {
     const start = ringPosition;
     ringPosition += value / Math.max(totals.out, 1) * 100;
     return "var(--swatch-" + index % 6 + ") " + start + "% " + ringPosition + "%";
   });
   const categoryRing = "conic-gradient(" + ringStops.join(",") + ")";
   const categoryCounts = categoryItems.reduce((counts, item) => {
-    const category = item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized";
+    const category = categoryName(item);
     counts[category] = (counts[category] || 0) + 1;
     return counts;
   }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
@@ -1157,7 +1163,7 @@ function AnalyticsPage({ items, dateRange, setDateRange }: AnalyticsProps) {
     <section className="analytics-toolbar"><div><strong>{t("Reporting period")}</strong><span>{t("All figures calculated from transaction records")}</span></div><select value={dateRange} onChange={(e) => setDateRange(e.target.value)}><option>This week</option><option>This month</option><option>This year</option></select></section>
     <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={`${filtered.length} transactions`} icon={CreditCard} tone="blue" /></section>
     <div className="analytics-grid"><section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div><div className="column-chart">{days.map((day) => <div className="chart-column-group" key={day.label}><div className="chart-columns"><div className="chart-column income-column" style={{ height: `${Math.max(day.income / max * 100, day.income ? 8 : 2)}%` }} title={`${t("Income")} ${money(day.income)}`} /><div className="chart-column expense-column" style={{ height: `${Math.max(day.expense / max * 100, day.expense ? 8 : 2)}%` }} title={`${t("Expenses")} ${money(day.expense)}`} /></div><span>{day.label}</span></div>)}</div></section>
-      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Money out by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>{totals.out > 0 && <div className="category-ring" style={{ background: categoryRing }} aria-hidden="true"><div><small>{t("Money out")}</small><strong>{money(totals.out)}</strong></div></div>}{numericEntries(categories).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, value], index) => <details className="analytic-category category-breakdown-row" key={name}><summary><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: String(value / Math.max(totals.out, 1) * 100) + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div><small>{Math.round(value / Math.max(totals.out, 1) * 100)}% · {categoryCounts[name]} {t("transactions")}</small></summary>{categoryItems.filter(item => (item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized") === name).map(item => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}</small></span><strong>{money(cashFlowAmount(item))}</strong></div>)}</details>)}</section></div>
+      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Transactions by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>{totals.out > 0 && <div className="category-ring" style={{ background: categoryRing }} aria-hidden="true"><div><small>{t("Money out")}</small><strong>{money(totals.out)}</strong></div></div>}{numericEntries(outgoingCategoryAmounts).sort((a, b) => (b[1] + incomingCategoryAmounts[b[0]]) - (a[1] + incomingCategoryAmounts[a[0]]) || a[0].localeCompare(b[0])).map(([name, spent], index) => <details className="analytic-category category-breakdown-row" key={name}><summary><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(name)}</span><strong><span className="positive-text">+{money(incomingCategoryAmounts[name])}</span> · −{money(spent)}</strong></div><div className="progress-track"><span style={{ width: String(spent / Math.max(totals.out, 1) * 100) + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div><small>{categoryCounts[name]} {t("transactions")} · {t("Money in")} {money(incomingCategoryAmounts[name])} · {t("Money out")} {money(spent)}</small></summary>{categoryItems.filter(item => categoryName(item) === name).map(item => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}</small></span><strong className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(cashFlowAmount(item))}</strong></div>)}</details>)}</section></div>
     <div className="insight-card"><span className="insight-icon"><CircleHelp size={18} /></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Moving money between your own accounts won’t be counted as income or spending.")} {t("Categories come from SMS details; unclear transactions stay in Other. Cash flow uses a total only when the bank message states one.")}</p></div></div>
   </>;
 }

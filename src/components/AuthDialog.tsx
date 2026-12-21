@@ -100,6 +100,7 @@ export default function AuthDialog({ initialMode, resetToken = "", googleSignInE
           </div>
           <button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button>
         </div>
+        <p className="auth-intro">{t(mode === "signup" ? "Create an account to protect sign-in and email recovery. Your financial records remain on this device." : mode === "signin" ? "Sign in to manage your Mine account. Your financial records remain on this device." : "Use the email on your Mine account to continue securely.")}</p>
         {googleSignInEnabled && (mode === "signup" || mode === "signin") && <div className="google-login"><GoogleLogin onSuccess={({ credential }) => submitGoogle(credential)} onError={() => setError(t("Google sign-in failed. Try again."))} theme="outline" size="large" text="continue_with" shape="rectangular" width="260" /><span>{t("Or use your email")}</span></div>}
         <form className="auth-form" onSubmit={submit}>
           {mode !== "reset-confirm" && <label>{t("Email address")}<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>}

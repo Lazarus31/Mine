@@ -14,8 +14,9 @@ export function isPlaceholderParty(value?: string) {
 
 export function transactionMeaning(message: string, type: TransactionDirection, own = false, provider = "") {
   const content = transactionContent(message);
+  const deposit = /\b(?:cash deposit|bank deposit|deposit(?:ed)?|deposit of)\b/i.test(content);
   const transfer = /\b(?:transfer(?:red)?|sent|send)\b/i.test(content) ||
-    /\breceived\b[^.\n]{0,65}\bfrom\b/i.test(content);
+    (!deposit && /\breceived\b[\s\S]{0,180}?\bfrom\b/i.test(content));
   const purpose = content.match(/\bdebited\s+for\s+(.+?)\s+with\s+(?:ETB|Birr|Br)\b/i)?.[1]?.trim() ||
     (transfer ? content.match(/\bfor\s+([^.;\n]{2,80}?)(?=\s+(?:on|with|your|the service)\b|[.;\n]|$)/i)?.[1]?.trim() : "");
   // Names and account details are not evidence of a spending purpose.

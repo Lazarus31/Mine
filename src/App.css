@@ -652,6 +652,23 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
 .analytics-category-item>span { min-width:0; overflow-wrap:anywhere; }
 .analytics-category-item small { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
 .analytics-category-item>strong { white-space:nowrap; }
+.auth-modal { width:min(100%,460px); padding:28px; border-radius:18px; }
+.auth-modal .modal-heading { align-items:center; }
+.auth-modal .modal-heading h2 { font-size:20px; letter-spacing:-.35px; }
+.auth-modal .modal-heading p { font-size:13px; line-height:1.5; }
+.auth-intro { margin:18px 0 0; padding:12px 14px; border:1px solid var(--line); border-radius:10px; color:var(--muted); background:var(--canvas); font-size:13px; line-height:1.5; }
+.auth-form { gap:15px; margin-top:18px; }
+.auth-form label { gap:7px; color:var(--ink); font-size:13px; }
+.auth-form input { min-height:48px; padding-inline:13px; border-radius:10px; font-size:16px; }
+.auth-submit { min-height:48px; justify-content:center; border-radius:10px; font-size:15px; }
+.auth-disclaimer { font-size:12px; }
+.auth-modal>.auth-mode-toggle { min-height:38px; font-size:13px; }
+.receipt-provider { display:flex; align-items:center; gap:8px; }
+.receipt-provider .provider-logo { width:34px; height:34px; }
+.google-login>div { max-width:100%; }
+@media(max-width:480px) {
+  .auth-modal { width:100%; padding:22px 18px; border-radius:16px 16px 0 0; }
+}
 @media(min-width:761px) {
   .transaction-mobile-list { display:none; }
 }

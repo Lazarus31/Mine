@@ -35,6 +35,8 @@ test("incoming sender names stop before the destination phrase and retain the SM
   assert.ok(transaction);
   assert.equal(transaction.provider, "Telebirr");
   assert.equal(transaction.person, "Commercial Bank of Ethiopia");
+  assert.equal(transaction.category, "Transfers");
+  assert.equal(transaction.description, "Money transfer");
   assert.equal(transaction.date, "2026-12-03");
   assert.equal(transaction.time, "15:51:26");
   assert.equal(transaction.balance, 4275.33);

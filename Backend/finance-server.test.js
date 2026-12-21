@@ -311,6 +311,12 @@ test("Google sign-in verifies claims, creates accounts, and links verified email
   });
   assert.equal(oversizedBody.response.status, 413);
   assert.equal(oversizedBody.payload.code, "REQUEST_BODY_TOO_LARGE");
+  const overlongPassword = await request("/api/auth/login", {
+    method: "POST",
+    body: { email: "user@example.test", password: "x".repeat(257) },
+  });
+  assert.equal(overlongPassword.response.status, 400);
+  assert.equal(overlongPassword.payload.code, "INVALID_CREDENTIALS");
   const stateAfterClientErrors = JSON.parse(fs.readFileSync(dataFile, "utf8"));
   assert.equal(stateAfterClientErrors.errors.length, stateBeforeClientErrors.errors.length);
 

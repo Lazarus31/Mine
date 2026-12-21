@@ -37,10 +37,16 @@ export default function TransactionReceipt({ item, onClose, onCategory }: Transa
   }, []);
   const date = item.date ? formatDate(item.date, language === "am" ? "am-ET-u-ca-gregory" : "en-ET") : t("Not provided");
   const party = item.person || (item.type === "in" ? item.sender : item.receiver) || t("Not identified");
+  const providerImage = item.provider === "Telebirr" ? "/providers/telebirr.jpg"
+    : item.provider === "Commercial Bank of Ethiopia" ? "/providers/cbe.jpg"
+      : item.provider === "Bank of Abyssinia" ? "/providers/abyssinia.jpg"
+        : item.provider === "Dashen Bank" ? "/providers/dashen-bank.jpg" : "";
   const rows = [
     [t("Reason"), t(transactionReason(item))],
     [t(item.type === "in" ? "From" : "To"), party],
-    [t("Provider"), t(item.provider) + (item.account ? " · " + item.account : "")],
+    [t("Wallet"), t(item.provider) + (item.account ? " · " + item.account : "")],
+    ...(item.type === "in" && item.sourceAccount ? [[t("From account"), item.sourceAccount]] : []),
+    ...(item.type === "out" && item.destinationAccount ? [[t("To account"), item.destinationAccount]] : []),
     [t("Date and time"), date + (item.time ? " · " + item.time : "")],
     ...(item.ownerNameHint ? [[t("Message addressed to"), item.ownerNameHint]] : []),
     ...(item.reference ? [[t("Reference"), item.reference]] : []),
@@ -56,7 +62,7 @@ export default function TransactionReceipt({ item, onClose, onCategory }: Transa
       <div className="receipt-hero">
         <span className={item.type === "in" ? "receipt-direction in" : "receipt-direction out"}>{item.type === "in" ? <ArrowDownLeft size={19}/> : <ArrowUpRight size={19}/>} {t(item.type === "in" ? "Money in" : "Money out")}</span>
         <strong>{item.type === "in" ? "+" : "−"}{formatBirr(item.amount)}</strong>
-        <span>{t(item.provider)}</span>
+        <span className="receipt-provider">{providerImage && <img className="provider-logo provider-logo-image" src={providerImage} alt=""/>}{t(item.provider)}</span>
       </div>
       {item.receiptUrl ? <a className="receipt-open" href={item.receiptUrl} target="_blank" rel="noopener noreferrer"><FileText size={18}/>{t("Open transaction receipt")}<ExternalLink size={16}/></a>
         : <p className="receipt-unavailable">{t("No bank receipt link in this message.")}</p>}
