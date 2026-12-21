@@ -69,10 +69,11 @@ const providerParsers = [
 ];
 
 function providerFrom(message: string, senderId = "") {
-  const sender = String(senderId).trim().toUpperCase();
-  if (sender === "CBE") return "Commercial Bank of Ethiopia";
+  const sender = String(senderId).trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (sender === "CBE" || sender === "COMMERCIALBANK" || sender === "COMMERCIALBANKOFETHIOPIA") return "Commercial Bank of Ethiopia";
   if (sender.replace(/\D/g, "") === "127") return "Telebirr";
-  if (sender === "BOA") return "Bank of Abyssinia";
+  if (sender === "BOA" || sender === "BANKOFABYSSINIA") return "Bank of Abyssinia";
+  if (sender === "DASHEN" || sender === "DASHENBANK") return "Dashen Bank";
   return providerParsers.find((parser) => parser.matches.test(message))?.name || "Other provider";
 }
 
@@ -233,13 +234,12 @@ export function splitSmsText(value: string) {
   const text = String(value || "").trim();
   if (!text) return [];
   const greetings = text.split(/(?=Dear\s+(?:Mr\.?\s+)?[\p{L}])/u).map(part => part.trim()).filter(Boolean);
-  if (greetings.length > 1 && greetings.every(part => parseSms(part))) return greetings;
+  if (greetings.length > 1) return greetings;
   const blocks = text.split(/\r?\n\s*\r?\n+/).map((part) => part.trim()).filter(Boolean);
   if (blocks.length > 1) {
     const parsedBlocks = blocks.filter((block) => parseSms(block));
-    if (parsedBlocks.length === blocks.length) return blocks;
+    if (parsedBlocks.length) return blocks;
     if (parseSms(text)) return [text];
-    if (parsedBlocks.length > 1) return parsedBlocks;
   }
   const lines = text.split(/\r?\n/).map((part) => part.trim()).filter(Boolean);
   const parsedLines = lines.filter((line) => parseSms(line));
@@ -317,6 +317,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const phone = partyText.match(/(?:\+?251[\s-]?|0)9(?:[\s-]?[\d*Xx]){8}(?![\d*Xx])/)?.[0].replace(/[\s-]/g, "") || "";
   const time = message.match(/\b([01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\s*(?:AM|PM)?\b/i)?.[0] || "";
   const provider = providerFrom(message, sms.senderId || sms.address);
+  if (provider === "Other provider") return null;
   const account = getOwnedAccountNumber({ original: message, type, provider });
   const explicitWalletNumber = provider === "Telebirr"
     ? (findOwnedMobileNumber(message) || findOwnedAccount(message)).replace(/[\s-]/g, "")

@@ -640,6 +640,18 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
   .transaction-card-title strong,.transaction-card-money strong { font-size:13px; }
   .wallet-review-actions { width:100%; justify-content:flex-end; }
 }
+.parser-unrecognized { margin:9px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:9px; color:var(--muted); background:var(--canvas); font-size:13px; line-height:1.45; }
+.analytic-category>summary { display:block; cursor:pointer; list-style:none; }
+.analytic-category>summary::-webkit-details-marker { display:none; }
+.category-breakdown-row>summary>div:first-child { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:7px; color:var(--ink); font-size:14px; }
+.category-breakdown-row>summary>div:first-child>span { display:flex; align-items:center; gap:7px; }
+.category-breakdown-row>summary strong { font-size:14px; }
+.category-breakdown-row>summary small { display:block; margin-top:5px; color:var(--muted); font-size:12px; }
+.category-breakdown-row>summary .progress-track { height:7px; }
+.analytics-category-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 10px; border-top:1px solid var(--line); font-size:13px; }
+.analytics-category-item>span { min-width:0; overflow-wrap:anywhere; }
+.analytics-category-item small { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
+.analytics-category-item>strong { white-space:nowrap; }
 @media(min-width:761px) {
   .transaction-mobile-list { display:none; }
 }

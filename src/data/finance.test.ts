@@ -98,6 +98,13 @@ test("parses anonymized transaction examples for supported providers", () => {
   fixtures.forEach((fixture, index) => assert.equal(parseSms(fixture)?.provider, expectedProviders[index]));
 });
 
+test("ignores personal messages that mention money without a recognized bank or wallet", () => {
+  assert.equal(parseRaw({ senderId: "Alex", body: "I transferred ETB 250.00 to you for dinner." }), null);
+  assert.equal(parseRaw({ senderId: "127", body: "You have transferred ETB 250.00 to Alex on 20/12/2026." })?.provider, "Telebirr");
+  assert.equal(parseRaw({ senderId: "BOA", body: "ETB 300.00 was transferred to Hana Bekele." })?.provider, "Bank of Abyssinia");
+  assert.equal(parseRaw({ senderId: "CommercialBank", body: "Your account was credited with ETB 100.00." })?.provider, "Commercial Bank of Ethiopia");
+});
+
 test("does not infer shopping from deposit or business from the substring bus", () => {
   const deposit = parseSms("CBE: Your account received ETB 2,000.00 from a cash deposit.");
   const salary = parseSms("CBE: Your account was credited ETB 2,000.00 as salary deposit.");

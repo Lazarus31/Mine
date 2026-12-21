@@ -62,3 +62,14 @@ test("categories use stated purpose and never infer a category from a recipient 
   assert.equal(transactionMeaning("You paid ETB 50 for bill payment.", "out").category, "Bill payments");
   assert.equal(transactionMeaning("Your account was debited ETB 50.", "out").category, "Uncategorized");
 });
+
+test("keeps unrecognized messages visible when splitting a batch instead of dropping them", () => {
+  const batch = [
+    "Dear Alex You have transferred ETB 50.00 to Test Person on 20/12/2026. Thank you for using telebirr.",
+    "Dear Alex your appointment is confirmed for tomorrow.",
+    "Dear Alex You have received ETB 25.00 from Test Person on 20/12/2026. Thank you for using telebirr.",
+  ].join("\n\n");
+  const messages = splitSmsText(batch);
+  assert.equal(messages.length, 3);
+  assert.equal(messages.filter(message => parseSms(message)).length, 2);
+});

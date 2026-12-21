@@ -103,8 +103,8 @@ export default function FinancialPlanning({ active, transactions, scope }: {
     {notice && <p className="planning-notice" role="status">{notice}</p>}
     <section className="planning-section">
       <div className="planning-heading"><div><span className="planning-icon"><HandCoins size={20}/></span><h2>Money between people</h2></div>
-        <button className="button button-secondary" onClick={() => void toggleNotifications()}><Bell size={16}/>{data.notifications ? "Reminders on" : "Reminders off"}</button></div>
-      <p>Keep a simple record of money you lent or borrowed.</p>
+        <button className="button button-secondary" onClick={() => void toggleNotifications()}><Bell size={16}/>{data.notifications ? "Alerts on" : "Turn on alerts"}</button></div>
+      <p>Keep a simple record of money you lent or borrowed. Alerts cover repayment reminders and daily limit warnings.</p>
       <div className="planning-actions planning-choice-row">
         <button className="button button-primary" onClick={() => openDebt("lent")}><Plus size={16}/>Someone owes me</button>
         <button className="button button-secondary" onClick={() => openDebt("borrowed")}><Plus size={16}/>I owe someone</button>

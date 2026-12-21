@@ -11,7 +11,7 @@ import {
   Settings, Shield, ShieldCheck, Sun, Users, Wallet, X,
 } from "lucide-react";
 import {
-  DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
+  CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
   cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, hasWalletEvidence, parseSmsBatch, redactSmsText, refreshTransactionMeaning, splitSmsText, transactionFingerprint,
 } from "./data/finance.ts";
 import { exactAmountMatches, isPlaceholderParty, matchesTransactionSearch, sortTransactions, type TransactionSort } from "./data/transaction-meaning.ts";
@@ -498,7 +498,9 @@ function MineApp() {
       category: rules[categoryRuleKey(item)] || item.category,
     }));
     if (!parsed.length) {
-      notify("No supported transaction messages found. Check the SMS text and try again.");
+      notify(separatedMessages.length > 1
+        ? `None of these ${separatedMessages.length} messages matched a supported bank or wallet transaction.`
+        : "No supported transaction message found. Check the SMS text and try again.");
       return;
     }
     const baseTransactions = transactions.filter((item) => !item.demo);
@@ -525,7 +527,10 @@ function MineApp() {
     }
     setSmsText("");
     setImportOpen(false);
-    notify(`${unique.length} transaction${unique.length === 1 ? "" : "s"} imported. Your data stays in this browser.`);
+    const skipped = separatedMessages.length - parsed.length;
+    const duplicates = parsed.length - unique.length;
+    const details = [skipped && `${skipped} unrecognized message${skipped === 1 ? "" : "s"} skipped`, duplicates && `${duplicates} duplicate${duplicates === 1 ? "" : "s"} skipped`].filter(Boolean).join("; ");
+    notify(`${unique.length} transaction${unique.length === 1 ? "" : "s"} imported${details ? ` · ${details}` : ""}. Your data stays in this browser.`);
   };
 
   const finishSmsOnboarding = (skipped = false) => {
@@ -1130,24 +1135,29 @@ function AnalyticsPage({ items, dateRange, setDateRange }: AnalyticsProps) {
   });
   const max = Math.max(...days.flatMap((day) => [day.income, day.expense]), 1);
   const fees = filtered.reduce((sum, item) => sum + (item.fee || 0), 0);
-  const categories = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => { const category = item.category || "Other"; sum[category] = (sum[category] || 0) + cashFlowAmount(item); return sum; }, {} as Record<string, number>);
+  const categoryItems = filtered.filter((item) => item.type === "out" && !item.isOwnTransfer);
+  const categories = categoryItems.reduce((sum, item) => {
+    const category = item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized";
+    sum[category] = (sum[category] || 0) + cashFlowAmount(item);
+    return sum;
+  }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
   let ringPosition = 0;
-  const ringStops = numericEntries(categories).sort((a, b) => b[1] - a[1]).map(([, value], index) => {
+  const ringStops = numericEntries(categories).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]).map(([, value], index) => {
     const start = ringPosition;
     ringPosition += value / Math.max(totals.out, 1) * 100;
     return "var(--swatch-" + index % 6 + ") " + start + "% " + ringPosition + "%";
   });
   const categoryRing = "conic-gradient(" + ringStops.join(",") + ")";
-  const categoryCounts = filtered.filter(item => item.type === "out" && !item.isOwnTransfer).reduce((counts, item) => {
-    const category = item.category || "Other";
+  const categoryCounts = categoryItems.reduce((counts, item) => {
+    const category = item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized";
     counts[category] = (counts[category] || 0) + 1;
     return counts;
-  }, {} as Record<string, number>);
+  }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
   return <>
     <section className="analytics-toolbar"><div><strong>{t("Reporting period")}</strong><span>{t("All figures calculated from transaction records")}</span></div><select value={dateRange} onChange={(e) => setDateRange(e.target.value)}><option>This week</option><option>This month</option><option>This year</option></select></section>
     <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={`${filtered.length} transactions`} icon={CreditCard} tone="blue" /></section>
     <div className="analytics-grid"><section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div><div className="column-chart">{days.map((day) => <div className="chart-column-group" key={day.label}><div className="chart-columns"><div className="chart-column income-column" style={{ height: `${Math.max(day.income / max * 100, day.income ? 8 : 2)}%` }} title={`${t("Income")} ${money(day.income)}`} /><div className="chart-column expense-column" style={{ height: `${Math.max(day.expense / max * 100, day.expense ? 8 : 2)}%` }} title={`${t("Expenses")} ${money(day.expense)}`} /></div><span>{day.label}</span></div>)}</div></section>
-      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Money out by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>{totals.out > 0 && <div className="category-ring" style={{ background: categoryRing }} aria-hidden="true"><div><small>{t("Money out")}</small><strong>{money(totals.out)}</strong></div></div>}{Object.keys(categories).length ? numericEntries(categories).sort((a, b) => b[1] - a[1]).map(([name, value], index) => <div className="analytic-category category-breakdown-row" key={name}><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: String(value / Math.max(totals.out, 1) * 100) + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div><small>{Math.round(value / Math.max(totals.out, 1) * 100)}% · {categoryCounts[name]} {t("transactions")}</small></div>) : <EmptyState title="No spending data" detail="Expenses will be categorized here." />}</section></div>
+      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Money out by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>{totals.out > 0 && <div className="category-ring" style={{ background: categoryRing }} aria-hidden="true"><div><small>{t("Money out")}</small><strong>{money(totals.out)}</strong></div></div>}{numericEntries(categories).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, value], index) => <details className="analytic-category category-breakdown-row" key={name}><summary><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(name)}</span><strong>{money(value)}</strong></div><div className="progress-track"><span style={{ width: String(value / Math.max(totals.out, 1) * 100) + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div><small>{Math.round(value / Math.max(totals.out, 1) * 100)}% · {categoryCounts[name]} {t("transactions")}</small></summary>{categoryItems.filter(item => (item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized") === name).map(item => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}</small></span><strong>{money(cashFlowAmount(item))}</strong></div>)}</details>)}</section></div>
     <div className="insight-card"><span className="insight-icon"><CircleHelp size={18} /></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Moving money between your own accounts won’t be counted as income or spending.")} {t("Categories come from SMS details; unclear transactions stay in Other. Cash flow uses a total only when the bank message states one.")}</p></div></div>
   </>;
 }
@@ -1256,7 +1266,9 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
     const timer = window.setTimeout(() => setPreviewText(smsText), 100);
     return () => window.clearTimeout(timer);
   }, [smsText]);
-  const previews = useMemo(() => parseSmsBatch(splitSmsText(previewText)), [previewText]);
+  const separated = useMemo(() => splitSmsText(previewText), [previewText]);
+  const previews = useMemo(() => parseSmsBatch(separated), [separated]);
+  const unrecognized = Math.max(0, separated.length - previews.length);
   const preview = previews[0] || null;
   const [reportOpen, setReportOpen] = useState(false);
   const [reportText, setReportText] = useState("");
@@ -1303,6 +1315,7 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
     {smsText.trim() && (preview?.amount
       ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${t(preview.provider)} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description || "")}</strong><small>{t(item.provider)} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
       : <div className="parse-preview"><CircleHelp size={16} /><div><strong>{t("Message not recognized yet")}</strong><span>{t("We couldn’t confidently identify a transaction amount and direction.")}</span></div></div>)}
+    {smsText.trim() && preview?.amount && unrecognized > 0 && <p className="parser-unrecognized" role="status">{unrecognized} {t("message(s) could not be recognized as a supported bank or wallet transaction and will not be saved.")}</p>}
     {smsText.trim() && !preview?.amount && <div className="parser-feedback"><button className="auth-mode-toggle" onClick={() => setReportOpen(!reportOpen)}>{t(reportOpen ? "Close parser feedback" : "Report a parsing problem")}</button>{reportOpen && (authUser ? <div className="report-form"><p>{t("Describe what failed without including the SMS text, account number, or PIN.")}</p><textarea value={reportText} onChange={(event) => setReportText(event.target.value)} maxLength={1000} placeholder={t("For example: Telebirr transfer-out messages are not detected.")} /><button className="button button-secondary" disabled={reportBusy || reportText.trim().length < 8} onClick={sendReport}>{reportBusy ? t("Sending…") : t("Send redacted feedback")}</button>{reportError && <p className="form-error" role="alert">{reportError}</p>}</div> : <p className="report-login-note">{t("Sign in to send parser feedback. The original SMS is never sent with a report.")}</p>)}</div>}
     <div className="import-hint"><LockKeyhole size={14} /><span>{Capacitor.isNativePlatform() ? t("Mine requests SMS access only after you tap scan. Matching bank messages are filtered and parsed on this device; SMS content is not uploaded.") : t("SMS permission isn’t available in a web browser. This import is processed locally and never uploaded.")}</span></div>
     {Capacitor.isNativePlatform() && <div className="android-scan"><button className="button button-secondary" disabled={scanBusy} onClick={scanInbox}>{scanBusy ? t("Scanning messages…") : t("Scan inbox on this Android device")}</button>{scanError && <p className="form-error" role="alert">{scanError}</p>}</div>}
