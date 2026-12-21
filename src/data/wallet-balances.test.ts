@@ -21,6 +21,14 @@ test("balances from messages in the same minute use seconds", () => {
   assert.equal(result.accounts[0].sourceId, "new");
 });
 
+test("transaction time wins over a later import timestamp when choosing a balance", () => {
+  const result = getAccountBalances([
+    { id: "later-transaction", provider: "Telebirr", balance: 1281.70, date: "2026-12-20", time: "11:42:59", timestamp: 1766260000000 },
+    { id: "older-transaction-imported-later", provider: "Telebirr", balance: 4281.70, date: "2026-12-20", time: "11:42:01", timestamp: 1766261000000 },
+  ]);
+  assert.equal(result.accounts[0].balance, 1281.70);
+  assert.equal(result.accounts[0].sourceId, "later-transaction");
+});
 test("a wallet correction changes the total without changing the transaction", () => {
   const item = parseSms("You have transferred ETB 200 to Genet Girma (2519****6210). Your current E-Money Account balance is ETB 4281.70. Thank you for using telebirr.");
   assert.ok(item);

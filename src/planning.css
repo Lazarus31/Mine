@@ -58,3 +58,6 @@
   .planning-debt>div:not(.planning-actions) { min-width:110px; }
   .planning-heading .button { min-height:44px; }
 }
+
+.planning-choice-row { margin-top: 14px; }
+.planning-choice-row .button { min-height: 46px; }

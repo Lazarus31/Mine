@@ -461,10 +461,11 @@ export function getAccountBalances(transactions: { id?: string; timestamp?: numb
     const previousTime = timeInSeconds(previous?.time);
     const laterTimestamp = Boolean(item.timestamp && previous?.timestamp && item.timestamp > previous.timestamp);
     const comparableTimestamps = Boolean(item.timestamp && previous?.timestamp);
-    if (!previous || currentDate > previousDate || (
-      currentDate === previousDate && (comparableTimestamps ? laterTimestamp :
-        currentTime != null && (previousTime == null || currentTime > previousTime))
-    )) latest.set(key, item);
+    const sameDateIsLater = currentTime != null && previousTime != null
+      ? currentTime > previousTime
+      : comparableTimestamps ? laterTimestamp
+      : currentTime != null && (previousTime == null || currentTime > previousTime);
+    if (!previous || currentDate > previousDate || (currentDate === previousDate && sameDateIsLater)) latest.set(key, item);
   });
   const accounts = [...latest.values()].map((item) => ({
     provider: item.provider || "Other provider",

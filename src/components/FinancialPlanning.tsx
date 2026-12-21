@@ -9,7 +9,7 @@ function readPlanning(key: string): PlanningData {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || "null") as PlanningData | null;
     if (!saved || !Array.isArray(saved.debts)) return emptyPlanning();
-    return { ...emptyPlanning(), ...saved, limits: { ...emptyPlanning().limits, ...saved.limits } };
+    return { ...emptyPlanning(), ...saved, limits: { daily: saved.limits?.daily ?? null, monthly: null } };
   } catch { return emptyPlanning(); }
 }
 
@@ -19,18 +19,16 @@ export default function FinancialPlanning({ active, transactions, scope }: {
   const storageKey = scope === "guest" ? "mine.planning" : `mine:user:${scope}:planning`;
   const [data, setData] = useState(() => readPlanning(storageKey));
   const [today, setToday] = useState(getTodayAddis);
-  const [editing, setEditing] = useState<Debt | "new" | null>(null);
+  const [editing, setEditing] = useState<Debt | "lent" | "borrowed" | null>(null);
   const [person, setPerson] = useState("");
-  const [direction, setDirection] = useState<Debt["direction"]>("lent");
   const [amount, setAmount] = useState("");
   const [repaid, setRepaid] = useState("");
   const [due, setDue] = useState("");
   const [daily, setDaily] = useState(String(data.limits.daily ?? ""));
-  const [monthly, setMonthly] = useState(String(data.limits.monthly ?? ""));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const alerts = useMemo(() => planningAlerts(data, transactions, today), [data, transactions, today]);
-  const progress = spendingProgress(transactions, data.limits, today);
+  const withdrawals = spendingProgress(transactions, data.limits, today).find(row => row.period === "daily");
 
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch { /* Storage may be unavailable. */ }
@@ -40,8 +38,9 @@ export default function FinancialPlanning({ active, transactions, scope }: {
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
+    // Keep alarms alive when the user leaves this screen. syncDebtReminders
+    // replaces old alarms when the debt list or notification setting changes.
     void syncDebtReminders(data.debts, data.notifications, today, scope).catch(() => {});
-    return () => { void syncDebtReminders([], false, today, scope).catch(() => {}); };
   }, [data.debts, data.notifications, today, scope]);
   useEffect(() => {
     if (!data.notifications) return;
@@ -60,85 +59,87 @@ export default function FinancialPlanning({ active, transactions, scope }: {
     return () => { cancelled = true; };
   }, [alerts, data.notifications, data.notified, scope]);
 
-  const openDebt = (debt: Debt | "new") => {
+  const openDebt = (debt: Debt | "lent" | "borrowed") => {
     setEditing(debt); setError("");
-    setPerson(debt === "new" ? "" : debt.person);
-    setDirection(debt === "new" ? "lent" : debt.direction);
-    setAmount(debt === "new" ? "" : String(debt.amount));
-    setRepaid(debt === "new" ? "" : String(debt.repaid));
-    setDue(debt === "new" ? "" : debt.dueDate);
+    setPerson(debt === "lent" || debt === "borrowed" ? "" : debt.person);
+    setAmount(debt === "lent" || debt === "borrowed" ? "" : String(debt.amount));
+    setRepaid(debt === "lent" || debt === "borrowed" ? "0" : String(debt.repaid));
+    setDue(debt === "lent" || debt === "borrowed" ? "" : debt.dueDate || "");
   };
   const saveDebt = (event: React.FormEvent) => {
     event.preventDefault();
     const total = Number(amount), paid = Number(repaid || 0);
-    if (!person.trim() || !due || !Number.isFinite(total) || total <= 0 || !Number.isFinite(paid) || paid < 0 || paid > total) {
-      setError("Enter a name, amount, repayment date and valid repaid amount."); return;
+    if (!person.trim() || !Number.isFinite(total) || total <= 0 || !Number.isFinite(paid) || paid < 0 || paid > total) {
+      setError("Enter a person and a valid amount."); return;
     }
-    const debt: Debt = { id: editing && editing !== "new" ? editing.id : globalThis.crypto?.randomUUID?.() || `debt-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      person: person.trim(), direction, amount: Math.round(total * 100) / 100, repaid: Math.round(paid * 100) / 100, dueDate: due };
+    const direction = editing === "lent" || editing === "borrowed" ? editing : editing?.direction || "lent";
+    const debt: Debt = {
+      id: editing && editing !== "lent" && editing !== "borrowed" ? editing.id : globalThis.crypto?.randomUUID?.() || `debt-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      person: person.trim(), direction, amount: Math.round(total * 100) / 100,
+      repaid: Math.round(paid * 100) / 100, dueDate: due,
+    };
     setData(current => ({ ...current, debts: [...current.debts.filter(item => item.id !== debt.id), debt] }));
-    setEditing(null); setError(""); setNotice("Repayment saved.");
+    setEditing(null); setError(""); setNotice("Saved.");
   };
-  const saveLimits = (event: React.FormEvent) => {
+  const saveDailyLimit = (event: React.FormEvent) => {
     event.preventDefault();
-    const parse = (value: string) => value.trim() ? Number(value) : null;
-    const limits = { daily: parse(daily), monthly: parse(monthly) };
-    if (Object.values(limits).some(value => value !== null && (!Number.isFinite(value) || value <= 0))) {
-      setError("Enter positive limits or leave them blank."); return;
+    const limit = daily.trim() ? Number(daily) : null;
+    if (limit !== null && (!Number.isFinite(limit) || limit <= 0)) {
+      setError("Enter a positive daily limit or leave it blank."); return;
     }
-    setData(current => ({ ...current, limits })); setError(""); setNotice("Spending limits saved.");
+    setData(current => ({ ...current, limits: { daily: limit, monthly: null } }));
+    setError(""); setNotice("Daily withdrawal limit saved.");
   };
   const toggleNotifications = async () => {
     if (data.notifications) { setData(current => ({ ...current, notifications: false })); return; }
     try {
       const granted = await enablePlanningNotifications();
-      if (!granted) { setNotice("Notification permission was not granted. Alerts remain visible here."); return; }
-      setData(current => ({ ...current, notifications: true })); setNotice("Notifications enabled.");
-    } catch { setNotice("Notifications are unavailable on this device. Alerts remain visible here."); }
+      if (!granted) { setNotice("Notification permission was not granted. Reminders remain visible here."); return; }
+      setData(current => ({ ...current, notifications: true })); setNotice("Repayment reminders enabled.");
+    } catch { setNotice("Notifications are unavailable on this device."); }
   };
   if (!active) return null;
   return <div className="planning-page">
     {notice && <p className="planning-notice" role="status">{notice}</p>}
     <section className="planning-section">
-      <div className="planning-heading"><div><span className="planning-icon"><Bell size={19}/></span><h2>Reminders</h2></div>
-        <button className="button button-secondary" onClick={() => void toggleNotifications()}>{data.notifications ? "Turn off notifications" : "Enable notifications"}</button></div>
-      <p>Repayment reminders arrive three days before the due date and again when overdue. Spending alerts update when expenses are imported or changed.</p>
-      {alerts.length ? <ul className="planning-alerts">{alerts.map(alert => <li key={alert.key} className={alert.severity}>{alert.message}</li>)}</ul>
-        : <p className="planning-muted">No upcoming or overdue alerts.</p>}
-    </section>
-    <section className="planning-section">
-      <div className="planning-heading"><div><span className="planning-icon"><HandCoins size={20}/></span><h2>Personal debts</h2></div>
-        <button className="button button-primary" onClick={() => openDebt("new")}><Plus size={17}/> Add debt</button></div>
+      <div className="planning-heading"><div><span className="planning-icon"><HandCoins size={20}/></span><h2>Money between people</h2></div>
+        <button className="button button-secondary" onClick={() => void toggleNotifications()}><Bell size={16}/>{data.notifications ? "Reminders on" : "Reminders off"}</button></div>
+      <p>Keep a simple record of money you lent or borrowed.</p>
+      <div className="planning-actions planning-choice-row">
+        <button className="button button-primary" onClick={() => openDebt("lent")}><Plus size={16}/>Someone owes me</button>
+        <button className="button button-secondary" onClick={() => openDebt("borrowed")}><Plus size={16}/>I owe someone</button>
+      </div>
       {editing && <form className="planning-form" onSubmit={saveDebt}>
-        <label>Type<select value={direction} onChange={e => setDirection(e.target.value as Debt["direction"])}><option value="lent">I lent money</option><option value="borrowed">I borrowed money</option></select></label>
-        <label>Person<input required value={person} onChange={e => setPerson(e.target.value)} maxLength={80}/></label>
-        <label>Amount (ETB)<input required type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)}/></label>
-        <label>Already repaid (ETB)<input type="number" min="0" step="0.01" value={repaid} onChange={e => setRepaid(e.target.value)}/></label>
-        <label>Expected repayment date<input required type="date" value={due} onChange={e => setDue(e.target.value)}/></label>
+        <label>Person<input required value={person} onChange={event => setPerson(event.target.value)} maxLength={80}/></label>
+        <label>Amount (ETB)<input required type="number" min="0.01" step="0.01" value={amount} onChange={event => setAmount(event.target.value)}/></label>
+        {editing !== "lent" && editing !== "borrowed" && <label>Amount repaid (ETB)<input type="number" min="0" step="0.01" value={repaid} onChange={event => setRepaid(event.target.value)}/></label>}
+        <label>Repayment date (optional)<input type="date" value={due} onChange={event => setDue(event.target.value)}/></label>
         {error && <p role="alert" className="form-error">{error}</p>}
-        <div className="planning-actions"><button className="button button-primary">Save debt</button><button type="button" className="button button-secondary" onClick={() => { setEditing(null); setError(""); }}>Cancel</button></div>
+        <div className="planning-actions"><button className="button button-primary">Save</button><button type="button" className="button button-secondary" onClick={() => { setEditing(null); setError(""); }}>Cancel</button></div>
       </form>}
-      {!data.debts.length && !editing && <p className="planning-muted">Record money you lend or borrow to track repayments.</p>}
+      {!data.debts.length && !editing && <p className="planning-muted">No money records yet.</p>}
       {data.debts.map(debt => <article className="planning-debt" key={debt.id}>
-        <div><strong>{debt.person}</strong><span>{debt.direction === "lent" ? "You lent" : "You borrowed"} · Due {debt.dueDate}</span></div>
-        <div><strong>{formatBirr(remainingDebt(debt))}</strong><span>{remainingDebt(debt) ? "Remaining" : "Paid in full"}</span></div>
+        <div><strong>{debt.person}</strong><span>{debt.direction === "lent" ? "Owes you" : "You owe"}{debt.dueDate ? ` · Due ${debt.dueDate}` : ""}</span></div>
+        <div><strong>{formatBirr(remainingDebt(debt))}</strong><span>{remainingDebt(debt) ? "Remaining" : "Paid"}</span></div>
         <div className="planning-actions"><button onClick={() => openDebt(debt)}>Edit / record repayment</button>
-          <button onClick={() => { if (window.confirm("Delete this debt record?")) setData(current => ({ ...current, debts: current.debts.filter(item => item.id !== debt.id) })); }}>Delete</button></div>
+          <button onClick={() => { if (window.confirm("Delete this record?")) setData(current => ({ ...current, debts: current.debts.filter(item => item.id !== debt.id) })); }}>Delete</button></div>
       </article>)}
+      {alerts.filter(alert => alert.kind === "debt").length > 0 && <ul className="planning-alerts">{alerts.filter(alert => alert.kind === "debt").map(alert => <li key={alert.key} className={alert.severity}>{alert.message}</li>)}</ul>}
     </section>
     <section className="planning-section">
-      <div className="planning-heading"><div><span className="planning-icon"><SlidersHorizontal size={19}/></span><h2>Spending limits</h2></div></div>
-      {progress.map(row => <div className="planning-progress" key={row.period}>
-        <div><strong>{row.period === "daily" ? "Today" : "This month"}</strong><span>{formatBirr(row.spent)}{row.limit ? " / " + formatBirr(row.limit) : ""}</span></div>
-        {row.limit && <progress max={row.limit} value={Math.min(row.spent, row.limit)} aria-label={row.period + " spending"}/>}
-      </div>)}
-      <form className="planning-form" onSubmit={saveLimits}>
-        <label>Daily limit (ETB)<input type="number" min="0.01" step="0.01" placeholder="No limit" value={daily} onChange={e => setDaily(e.target.value)}/></label>
-        <label>Monthly limit (ETB)<input type="number" min="0.01" step="0.01" placeholder="No limit" value={monthly} onChange={e => setMonthly(e.target.value)}/></label>
+      <div className="planning-heading"><div><span className="planning-icon"><SlidersHorizontal size={19}/></span><h2>Daily cash withdrawal limit</h2></div></div>
+      <p>Set the most you want to withdraw in one day. Mine counts transactions marked as cash withdrawals.</p>
+      <div className="planning-progress">
+        <div><strong>Withdrawn today</strong><span>{formatBirr(withdrawals?.spent || 0)}{withdrawals?.limit ? ` / ${formatBirr(withdrawals.limit)}` : ""}</span></div>
+        {withdrawals?.limit && <progress max={withdrawals.limit} value={Math.min(withdrawals.spent, withdrawals.limit)} aria-label="Daily cash withdrawn"/>}
+      </div>
+      {alerts.filter(alert => alert.kind === "budget").map(alert => <p className="planning-notice" role="status" key={alert.key}>{alert.message}</p>)}
+      <form className="planning-form" onSubmit={saveDailyLimit}>
+        <label>Maximum cash to withdraw per day (ETB)<input type="number" min="0.01" step="0.01" placeholder="No daily limit" value={daily} onChange={event => setDaily(event.target.value)}/></label>
         {error && !editing && <p role="alert" className="form-error">{error}</p>}
-        <button className="button button-primary">Save limits</button>
+        <button className="button button-primary">Save daily limit</button>
       </form>
-      <p className="planning-muted">Alerts appear at 80% and 100% of each limit. Transfers between your own accounts and demo transactions are excluded.</p>
+      <p className="planning-muted">Only recorded cash withdrawal transactions count toward this limit.</p>
     </section>
   </div>;
 }

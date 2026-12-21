@@ -31,8 +31,11 @@ export function spendingProgress(items: Transaction[], limits: SpendingLimits, t
   const expenses = items.filter(item => !item.demo && item.type === "out" && !item.isOwnTransfer && item.date <= today);
   const sum = (matches: (date: string) => boolean) => Math.round(expenses.filter(item => matches(item.date))
     .reduce((total, item) => total + cashFlowAmount(item), 0) * 100) / 100;
+  const dailyWithdrawals = expenses.filter(item => item.category === "Cash withdrawals");
+  const dailySpent = Math.round(dailyWithdrawals.filter(item => item.date === today)
+    .reduce((total, item) => total + cashFlowAmount(item), 0) * 100) / 100;
   return [
-    { period: "daily" as const, spent: sum(date => date === today), limit: limits.daily, key: today },
+    { period: "daily" as const, spent: dailySpent, limit: limits.daily, key: today },
     { period: "monthly" as const, spent: sum(date => date.slice(0, 7) === today.slice(0, 7)), limit: limits.monthly, key: today.slice(0, 7) },
   ];
 }
