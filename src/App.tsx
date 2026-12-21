@@ -18,7 +18,8 @@ import { exactAmountMatches, isPlaceholderParty, matchesTransactionSearch, sortT
 import { attachLinkedWallets, selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
 import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
-import { counterpartyAccount, partyKey, transactionReason } from "./data/transaction-details.ts";
+import { counterpartyAccount, groupTransactionsByPerson, transactionReason } from "./data/transaction-details.ts";
+import { transitionListPage } from "./data/list-pagination.ts";
 import { financeApi } from "./lib/api.ts";
 import TransactionDialog from "./components/TransactionReceipt.tsx";
 import FinancialPlanning from "./components/FinancialPlanning.tsx";
@@ -928,6 +929,64 @@ function MetricCard({ label, value, trend, icon: Icon, tone }: MetricProps) {
   return <div className={`metric-card${label === "Total balances" ? " balance-card" : ""}`}><div className="metric-top"><span className="metric-label">{t(label)}</span><span className={`metric-icon ${tone}`}><Icon size={17} /></span></div><div className="metric-value">{value}</div><div className="metric-foot"><span>{trendText}</span><span className={`metric-indicator ${tone}`}><span /></span></div></div>;
 }
 
+function readDisplayNumber(key: string, fallback: number) {
+  try {
+    const value = Number(window.localStorage.getItem(key));
+    return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+  } catch { return fallback; }
+}
+
+function useListPaging(total: number, query: string, key: string, initialSize: number) {
+  const sizeKey = `mine.display.${key}.size`;
+  const pageKey = `mine.display.${key}.page`;
+  const restoreKey = `mine.display.${key}.restore`;
+  const [pageSize, setPageSize] = useState(() => readDisplayNumber(sizeKey, initialSize));
+  const [page, setPage] = useState(() => readDisplayNumber(pageKey, 1) - 1);
+  const previousQuery = useRef(query);
+  const restorePage = useRef(readDisplayNumber(restoreKey, page + 1) - 1);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  useEffect(() => {
+    try { window.localStorage.setItem(sizeKey, String(pageSize)); } catch { /* Display preferences are optional. */ }
+  }, [pageSize, sizeKey]);
+  useEffect(() => {
+    try { window.localStorage.setItem(pageKey, String(page + 1)); } catch { /* Display preferences are optional. */ }
+  }, [page, pageKey]);
+  useEffect(() => {
+    const transition = transitionListPage(previousQuery.current, query, page, restorePage.current, pageCount);
+    restorePage.current = transition.restorePage;
+    try { window.localStorage.setItem(restoreKey, String(transition.restorePage + 1)); } catch { /* Display preferences are optional. */ }
+    if (transition.page !== page) setPage(transition.page);
+    previousQuery.current = query;
+  }, [query, page, pageCount, restoreKey]);
+  return { page, setPage, pageSize, setPageSize, pageCount };
+}
+
+function RecordPagination({ total, page, pageCount, pageSize, onPage, onPageSize }: {
+  total: number; page: number; pageCount: number; pageSize: number;
+  onPage: (page: number) => void; onPageSize: (size: number) => void;
+}) {
+  const t = useTranslate();
+  const [draft, setDraft] = useState(String(pageSize));
+  useEffect(() => setDraft(String(pageSize)), [pageSize]);
+  const commitSize = () => {
+    const next = Number(draft);
+    if (Number.isSafeInteger(next) && next > 0) onPageSize(next);
+    else setDraft(String(pageSize));
+  };
+  const first = total ? page * pageSize + 1 : 0;
+  const last = Math.min(total, (page + 1) * pageSize);
+  return <div className="record-pagination">
+    <label>{t("Records per page")}<input type="number" min="1" step="1" value={draft} aria-label={t("Records per page")}
+      onChange={event => setDraft(event.target.value)} onBlur={commitSize}
+      onKeyDown={event => { if (event.key === "Enter") { commitSize(); event.currentTarget.blur(); } }}/></label>
+    <span className="record-range">{t("Showing")} {first}–{last} {t("of")} {total}</span>
+    <div className="record-page-actions">
+      <button type="button" className="button button-secondary" disabled={page <= 0} onClick={() => onPage(page - 1)}>{t("Previous")}</button>
+      <span>{t("Page")} {page + 1} {t("of")} {pageCount}</span>
+      <button type="button" className="button button-secondary" disabled={page + 1 >= pageCount} onClick={() => onPage(page + 1)}>{t("Next")}</button>
+    </div>
+  </div>;
+}
 function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelect, onImport }: TransactionsProps) {
   const t = useTranslate();
   const [mobile, setMobile] = useState(() => window.matchMedia("(max-width:760px)").matches);
@@ -981,7 +1040,7 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
       </div>}
     </div>
     <div className="table-summary"><span><strong>{results.length}</strong> {t("transactions")}</span></div>
-    {results.length ? mobile ? <TransactionRows items={results} onSelect={onSelect}/> : <TransactionTable items={results} onSelect={onSelect}/> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
+    {results.length ? mobile ? <TransactionRows items={results} onSelect={onSelect} search={search} pageKey="transactions"/> : <TransactionTable items={results} onSelect={onSelect} search={search} pageKey="transactions"/> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
   </section>;
 }
 
@@ -989,40 +1048,30 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
   const allPeople = useMemo(() => {
-    const map = new Map();
-    items.forEach((item) => {
-      const name = item.person || item.sender || item.receiver;
-      if (!name || isPlaceholderParty(name)) return;
-      const key = partyKey(item);
-      if (!key) return;
-      if (!map.has(key)) map.set(key, { key, name, items: [], received: 0, sent: 0, phone: counterpartyAccount(item) });
-      const person = map.get(key);
-      person.items.push(item);
-      if (item.type === "in") person.received += item.amount;
-      else person.sent += item.amount;
-    });
     const collator = new Intl.Collator(language === "am" ? "am-ET" : "en-ET", { sensitivity: "base", numeric: true });
-    return [...map.values()].sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.phone || "", b.phone || ""));
+    return groupTransactionsByPerson(items).sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.phone || "", b.phone || ""));
   }, [items, language]);
-  const people = useMemo(() => allPeople.filter(person => person.name.toLowerCase().includes(query.toLowerCase()) || (person.phone || "").includes(query)), [allPeople, query]);
-  const [visiblePeople, setVisiblePeople] = useState(40);
+  const term = query.trim().toLocaleLowerCase();
+  const people = useMemo(() => allPeople.filter(entry => entry.name.toLocaleLowerCase().includes(term) || (entry.phone || "").includes(query.trim())), [allPeople, term, query]);
+  const paging = useListPaging(people.length, query, "people", 40);
+  const pagePeople = people.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
+  const selectedPerson = person ? allPeople.find(entry => entry.key === person.key) || person : null;
   return <>
     <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} /><span className="visually-hidden">{t("Search people or phone numbers...")}</span></div><span className="muted-copy">{people.length} {t("people found")}</span></div>
-    {people.length ? <section className="people-grid">{people.slice(0, visiblePeople).map(entry => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}>
+    {people.length ? <section className="people-grid">{pagePeople.map(entry => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}>
       <div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16}/></div>
       <h3>{entry.name}</h3><p>{entry.phone || entry.items.length + " " + t("transactions")}</p>
       <div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div>
     </button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here."/>}
-    {person && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setPerson(null); }}><section className="modal person-detail" role="dialog" aria-modal="true" aria-label={person.name}>
-      <header className="receipt-header"><h2>{person.name}</h2><button className="icon-button" onClick={() => setPerson(null)} aria-label={t("Close")}><X size={20}/></button></header>
-      <p className="muted-copy">{person.phone || t("No phone number in messages")} · {person.items.length} {t("transactions")}</p>
-      <div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(person.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(person.sent)}</strong></div></div>
-      <TransactionRows items={person.items} onSelect={onSelect}/>
+    {people.length > 0 && <RecordPagination total={people.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(people.length / size) - 1))); }}/ >}
+    {selectedPerson && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setPerson(null); }}><section className="modal person-detail" role="dialog" aria-modal="true" aria-label={selectedPerson.name}>
+      <header className="receipt-header"><h2>{selectedPerson.name}</h2><button className="icon-button" onClick={() => setPerson(null)} aria-label={t("Close")}><X size={20}/></button></header>
+      <p className="muted-copy">{selectedPerson.phone || t("No phone number in messages")} · {selectedPerson.items.length} {t("transactions")}</p>
+      <div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(selectedPerson.sent)}</strong></div></div>
+      <TransactionRows items={selectedPerson.items} onSelect={onSelect}/>
     </section></div>}
-    {people.length > visiblePeople && <button className="list-more" onClick={() => setVisiblePeople(n => n + 40)}>{t("Show more")}</button>}
   </>;
 }
-
 function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onSelect }: CalendarProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
@@ -1261,11 +1310,12 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
   </section></div>;
 }
 
-function TransactionRows({ items, onSelect }: TransactionListProps) {
+function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-rows" }: TransactionListProps & { search?: string; pageKey?: string }) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
-  const [limit, setLimit] = useState(40);
-  return <div className="transaction-rows">{items.slice(0, limit).map(item => {
+  const paging = useListPaging(items.length, search, pageKey, 50);
+  const visible = items.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
+  return <div className="transaction-rows">{visible.map(item => {
     const reason = t(transactionReason(item));
     const party = item.person || (item.type === "in" ? item.sender : item.receiver) || reason;
     const wallet = [providerInitials(item.provider), item.account].filter(Boolean).join(" · ");
@@ -1288,17 +1338,16 @@ function TransactionRows({ items, onSelect }: TransactionListProps) {
         {item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")}/>}
       </span>
     </button>;
-  })}{items.length > limit && <button className="list-more" onClick={() => setLimit(n => n + 40)}>{t("Show more")}</button>}</div>;
+  })}{(pageKey === "transactions" || items.length > paging.pageSize) && <RecordPagination total={items.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(items.length / size) - 1))); }}/>}</div>;
 }
 
-
-function TransactionTable({ items, onSelect }: TransactionListProps) {
+function TransactionTable({ items, onSelect, search = "", pageKey = "transactions" }: TransactionListProps & { search?: string; pageKey?: string }) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
-  const [limit, setLimit] = useState(50);
-  return <><div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{items.slice(0, limit).map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={`table-transaction-icon ${item.type === "in" ? "income" : "expense"}`}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td><span className="table-provider"><ProviderLogo name={item.provider}/>{t(item.provider)}</span></td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={`table-amount ${item.type === "in" ? "positive-text" : ""}`}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div>{items.length > limit && <button className="list-more" onClick={() => setLimit(n => n + 50)}>{t("Show more")}</button>}</>;
+  const paging = useListPaging(items.length, search, pageKey, 50);
+  const visible = items.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
+  return <><div className="table-scroll"><table><thead><tr><th>{t("TRANSACTION")}</th><th>{t("PROVIDER")}</th><th>{t("DATE")}</th><th>{t("REFERENCE")}</th><th>{t("AMOUNT")}</th><th /></tr></thead><tbody>{visible.map((item) => <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onSelect(item)}><td><span className={"table-transaction-icon " + (item.type === "in" ? "income" : "expense")}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span><span className="table-person"><strong>{item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item))}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small></span></td><td><span className="table-provider"><ProviderLogo name={item.provider}/>{t(item.provider)}</span></td><td>{prettyDate(item.date, language)}{item.time && <small className="table-time">{item.time} EAT</small>}</td><td className="reference-cell">{item.reference || "—"}</td><td className={"table-amount " + (item.type === "in" ? "positive-text" : "")}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</td><td><ChevronRight size={15} className="table-chevron" /></td></tr>)}</tbody></table></div><RecordPagination total={items.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(items.length / size) - 1))); }}/></>;
 }
-
 function CategoryIcon({ name }: { name: string }) {
   const Icon = name === "Transfers between own accounts" ? ArrowLeftRight : name === "Transportation" ? ArrowRight : name === "Food and groceries" ? CreditCard : name === "Utilities" ? Sun : name === "Shopping" ? Wallet : CircleHelp;
   return <Icon size={16} />;
