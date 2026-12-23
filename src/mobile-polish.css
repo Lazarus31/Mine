@@ -115,6 +115,23 @@
 .figma-person-totals span { color:var(--muted); font-size:12px; }
 .figma-person-totals strong { font-size:clamp(16px,3vw,21px); }
 .figma-person-activity { padding:17px; border:1px solid var(--line); border-radius:18px; background:var(--panel); }
+.figma-person-identities { display:grid; gap:11px; margin:0 0 14px; padding:15px; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
+.figma-person-identities>div:first-child { display:grid; gap:3px; }
+.figma-person-identities>div:first-child strong { font-size:13px; }
+.figma-person-identities>div:first-child span { color:var(--muted); font-size:11px; }
+.figma-provider-matches { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; }
+.figma-provider-match { display:flex; min-width:0; min-height:42px; align-items:center; gap:8px; padding:7px 9px; border:1px solid var(--line); border-radius:11px; background:var(--canvas); font-size:11px; }
+.figma-provider-match .provider-logo { width:26px; height:26px; flex:none; border-radius:8px; }
+.figma-provider-match>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.figma-provider-match small { margin-left:auto; color:var(--muted); font-size:10px; }
+.transaction-date-group { display:grid; gap:8px; }
+.transaction-date-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:9px 2px 1px; }
+.transaction-date-heading strong { color:var(--ink); font-size:15px; font-weight:720; }
+.transaction-date-heading span { color:var(--muted); font-size:10px; }
+.grouped-transaction-rows { gap:15px; }
+.nav-link.active { color:#3449cb; background:#edf0ff; }
+.dark .nav-link.active { color:#b8c2ff; background:#20294a; }
+.figma-back,.figma-reset { color:#3449cb; }
 .figma-section-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
 .figma-section-head h3 { margin:0; font-size:17px; }
 .figma-section-head span { color:var(--muted); font-size:12px; }
