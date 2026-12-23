@@ -518,11 +518,23 @@ function createFinanceServer(options = {}) {
     const email = String(request.body?.email || "").trim().toLowerCase();
     const user = state.users.find((item) => item.email === email && item.active && !item.emailVerified);
     if (user && canSendEmailToken(email, "verify")) {
+      const previousTokenHash = user.emailVerificationTokenHash;
+      const previousExpiresAt = user.emailVerificationExpiresAt;
       const token = crypto.randomBytes(32).toString("hex");
       user.emailVerificationTokenHash = hashToken(token);
       user.emailVerificationExpiresAt = Date.now() + EMAIL_VERIFY_DURATION_MS;
       await writeState();
-      await sendAccountEmail(user, "verify", token);
+      try {
+        await sendAccountEmail(user, "verify", token);
+      } catch (error) {
+        emailTokenAttempts.delete(`verify:${email}`);
+        if (previousTokenHash === undefined) delete user.emailVerificationTokenHash;
+        else user.emailVerificationTokenHash = previousTokenHash;
+        if (previousExpiresAt === undefined) delete user.emailVerificationExpiresAt;
+        else user.emailVerificationExpiresAt = previousExpiresAt;
+        await writeState();
+        throw error;
+      }
     }
     response.status(202).json({ message: "If the account needs verification, a link will be sent to that email." });
   });
@@ -546,11 +558,23 @@ function createFinanceServer(options = {}) {
     const email = String(request.body?.email || "").trim().toLowerCase();
     const user = state.users.find((item) => item.email === email && item.active && item.emailVerified);
     if (user && canSendEmailToken(email, "reset")) {
+      const previousTokenHash = user.passwordResetTokenHash;
+      const previousExpiresAt = user.passwordResetExpiresAt;
       const token = crypto.randomBytes(32).toString("hex");
       user.passwordResetTokenHash = hashToken(token);
       user.passwordResetExpiresAt = Date.now() + PASSWORD_RESET_DURATION_MS;
       await writeState();
-      await sendAccountEmail(user, "reset", token);
+      try {
+        await sendAccountEmail(user, "reset", token);
+      } catch (error) {
+        emailTokenAttempts.delete(`reset:${email}`);
+        if (previousTokenHash === undefined) delete user.passwordResetTokenHash;
+        else user.passwordResetTokenHash = previousTokenHash;
+        if (previousExpiresAt === undefined) delete user.passwordResetExpiresAt;
+        else user.passwordResetExpiresAt = previousExpiresAt;
+        await writeState();
+        throw error;
+      }
     }
     response.status(202).json({ message: "If an active account exists for that email, a password-reset link will be sent." });
   });
