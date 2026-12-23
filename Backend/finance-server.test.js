@@ -399,3 +399,57 @@ test("removes expired unverified accounts and limits sign-up requests by IP", as
     await limitedApp.locals.close();
   }
 });
+
+test("does not overwrite an unverified account password during signup cooldown", async () => {
+  const cooldownDataFile = path.join(temporaryDirectory, "cooldown-users.json");
+  const emails = [];
+  const cooldownApp = createFinanceServer({
+    dataFile: cooldownDataFile,
+    ownerEmail: "",
+    ownerPassword: "",
+    sendEmail: async (message) => emails.push(message),
+  });
+  const cooldownServer = cooldownApp.listen(0);
+  await new Promise((resolve) => cooldownServer.once("listening", resolve));
+  const cooldownUrl = `http://127.0.0.1:${cooldownServer.address().port}`;
+  try {
+    const first = await fetch(`${cooldownUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "pending@example.test", password: "Victim-original-password-1!" }),
+    });
+    assert.equal(first.status, 202);
+    const second = await fetch(`${cooldownUrl}/api/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "pending@example.test", password: "Attacker-overwrite-password-2!" }),
+    });
+    assert.equal(second.status, 202);
+    assert.equal(emails.length, 1);
+
+    const token = new URL(emails[0].text.match(/http:\/\/\S+/)[0]).searchParams.get("verify");
+    const verify = await fetch(`${cooldownUrl}/api/auth/verify-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    assert.equal(verify.status, 200);
+
+    const attackerLogin = await fetch(`${cooldownUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "pending@example.test", password: "Attacker-overwrite-password-2!" }),
+    });
+    assert.equal(attackerLogin.status, 401);
+
+    const victimLogin = await fetch(`${cooldownUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "pending@example.test", password: "Victim-original-password-1!" }),
+    });
+    assert.equal(victimLogin.status, 200);
+  } finally {
+    await new Promise((resolve) => cooldownServer.close(resolve));
+    await cooldownApp.locals.close();
+  }
+});

@@ -390,7 +390,9 @@ function createFinanceServer(options = {}) {
     let user = state.users.find((item) => item.email === email);
     if (user && (user.emailVerified || !user.active)) return response.status(202).json(responseMessage);
     const previousUser = user ? { ...user } : null;
-    const shouldSendVerification = !previousUser || canSendEmailToken(email, "verify");
+    const canSend = canSendEmailToken(email, "verify");
+    const shouldSendVerification = !previousUser || canSend;
+    if (!shouldSendVerification) return response.status(202).json(responseMessage);
     const credentials = await hashPassword(password);
     if (!user) {
       user = {
@@ -410,21 +412,18 @@ function createFinanceServer(options = {}) {
     user.salt = credentials.salt;
     user.passwordHash = credentials.hash;
     user.emailVerified = false;
-    const token = shouldSendVerification ? crypto.randomBytes(32).toString("hex") : "";
-    if (shouldSendVerification) {
-      user.emailVerificationTokenHash = hashToken(token);
-      user.emailVerificationExpiresAt = Date.now() + EMAIL_VERIFY_DURATION_MS;
-    }
+    const token = crypto.randomBytes(32).toString("hex");
+    user.emailVerificationTokenHash = hashToken(token);
+    user.emailVerificationExpiresAt = Date.now() + EMAIL_VERIFY_DURATION_MS;
     await writeState();
-    if (shouldSendVerification) {
-      try {
-        await sendAccountEmail(user, "verify", token);
-      } catch (error) {
-        if (previousUser) Object.assign(user, previousUser);
-        else state.users = state.users.filter((item) => item.id !== user.id);
-        await writeState();
-        throw error;
-      }
+    try {
+      await sendAccountEmail(user, "verify", token);
+    } catch (error) {
+      emailTokenAttempts.delete(`verify:${email}`);
+      if (previousUser) Object.assign(user, previousUser);
+      else state.users = state.users.filter((item) => item.id !== user.id);
+      await writeState();
+      throw error;
     }
     response.status(202).json(responseMessage);
   });
