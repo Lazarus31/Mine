@@ -131,6 +131,14 @@
 .grouped-transaction-rows { gap:15px; }
 .nav-link.active { color:#3449cb; background:#edf0ff; }
 .dark .nav-link.active { color:#b8c2ff; background:#20294a; }
+.app-shell:not(.dark) .nav-link.active { color:#3449cb; background:#edf0ff; }
+.app-shell.dark .nav-link.active { color:#b8c2ff; background:#20294a; }
+.app-shell:not(.dark) .dashboard-balance-hero,.app-shell.dark .dashboard-balance-hero { border:1px solid #3047bc; color:#f7f8ff; background:radial-gradient(ellipse at 100% 0%,#5269df 0%,transparent 55%),linear-gradient(120deg,#283dba,#1f2d80 78%); box-shadow:0 10px 28px #2536a326; }
+.app-shell:not(.dark) .dashboard-balance-hero .hero-label,.app-shell:not(.dark) .dashboard-balance-hero p,.app-shell.dark .dashboard-balance-hero .hero-label,.app-shell.dark .dashboard-balance-hero p { color:#e0e5ff; }
+.app-shell:not(.dark) .dashboard-balance-hero .hero-wallet-button,.app-shell.dark .dashboard-balance-hero .hero-wallet-button { border-color:#ffffff55; color:#fff; background:#ffffff12; }
+.app-shell:not(.dark) .mobile-tab.active,.app-shell.dark .mobile-tab.active { color:#3449cb; background:#edf0ff; }
+.app-shell:not(.dark) .mobile-tab.active::before,.app-shell.dark .mobile-tab.active::before { background:#4055d8; }
+.app-shell:not(.dark) .mobile-tab.active svg,.app-shell.dark .mobile-tab.active svg { color:#3449cb; }
 .figma-back,.figma-reset { color:#3449cb; }
 .figma-section-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
 .figma-section-head h3 { margin:0; font-size:17px; }
