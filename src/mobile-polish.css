@@ -161,6 +161,11 @@
   .figma-import-paste-heading { align-items:flex-start; flex-direction:column; }
   .figma-import-paste-heading span { text-align:left; }
 }
+@media(max-width:760px) {
+  .figma-filter-screen,.figma-person-screen { position:fixed; z-index:70; inset:0; width:auto; max-width:none; overflow-y:auto; padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px)); background:var(--canvas); }
+  .figma-filter-screen .figma-screen-top,.figma-person-screen .figma-screen-top { min-height:44px; }
+  .figma-filter-screen .figma-eyebrow { margin-top:20px; }
+}
 @media (max-width:360px) {
   .page-content { padding-left:10px; padding-right:10px; }
   .transaction-card-head { grid-template-columns:38px minmax(0,1fr); }
