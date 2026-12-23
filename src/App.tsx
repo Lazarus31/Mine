@@ -18,7 +18,10 @@ import { exactAmountMatches, isPlaceholderParty, matchesTransactionSearch, sortT
 import { attachLinkedWallets, selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
 import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
-import { counterpartyAccount, groupTransactionsByPerson, transactionReason } from "./data/transaction-details.ts";
+import { useLiveQuery } from "dexie-react-hooks";
+import { counterpartyAccount, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
+import { clearScopeDatabase, getScopeKey, migrateScopeFromLocalStorage, mineDb, putScopeKv, replaceScopeTransactions } from "./db/mineDb.ts";
+import { useUiStore } from "./store/uiStore.ts";
 import { transitionListPage } from "./data/list-pagination.ts";
 import { financeApi } from "./lib/api.ts";
 import { syncDebtReminders } from "./lib/planning-notifications.ts";
@@ -222,27 +225,43 @@ function App() {
 function MineApp() {
   const { language, setLanguage } = useContext(LanguageContext);
   const t = useTranslate();
-  const [transactions, setTransactions] = useState(() => readStoredTransactions());
-  const [accountDetails, setAccountDetails] = useState(() => readAccountDetails());
-  const [walletDecisions, setWalletDecisions] = useState<WalletDecisions>(() => readWalletDecisions());
-  const [balanceOverrides, setBalanceOverrides] = useState<BalanceOverrides>(() => readBalanceOverrides());
-  const [balanceEditor, setBalanceEditor] = useState<{ provider: string; account: string } | null>(null);
-  const [planningResetKey, setPlanningResetKey] = useState(0);
-  const [activePage, setPageState] = useState("Dashboard");
+  const activePage = useUiStore((s) => s.activePage);
+  const setActivePageStore = useUiStore((s) => s.setActivePage);
+  const goBackPageStore = useUiStore((s) => s.goBackPage);
+  const search = useUiStore((s) => s.search);
+  const setSearch = useUiStore((s) => s.setSearch);
+  const filter = useUiStore((s) => s.filter);
+  const setFilter = useUiStore((s) => s.setFilter);
+  const personSearch = useUiStore((s) => s.personSearch);
+  const setPersonSearch = useUiStore((s) => s.setPersonSearch);
+  const dateRange = useUiStore((s) => s.dateRange);
+  const setDateRange = useUiStore((s) => s.setDateRange);
+  const hideAmounts = useUiStore((s) => s.hideAmounts);
+  const toggleHideAmounts = useUiStore((s) => s.toggleHideAmounts);
+  const darkMode = useUiStore((s) => s.darkMode);
+  const setDarkMode = useUiStore((s) => s.setDarkMode);
+  const menuOpen = useUiStore((s) => s.menuOpen);
+  const setMenuOpen = useUiStore((s) => s.setMenuOpen);
+  const toggleMenuOpen = useUiStore((s) => s.toggleMenuOpen);
+  const notice = useUiStore((s) => s.notice);
+  const setNotice = useUiStore((s) => s.setNotice);
+  const importOpen = useUiStore((s) => s.importOpen);
+  const setImportOpen = useUiStore((s) => s.setImportOpen);
+  const walletEditor = useUiStore((s) => s.walletEditor);
+  const setWalletEditor = useUiStore((s) => s.setWalletEditor);
+  const balanceEditor = useUiStore((s) => s.balanceEditor);
+  const setBalanceEditor = useUiStore((s) => s.setBalanceEditor);
+  const planningResetKey = useUiStore((s) => s.planningResetKey);
+  const bumpPlanningResetKey = useUiStore((s) => s.bumpPlanningResetKey);
+
   const [personDetail, setPersonDetail] = useState<PersonGroup | null>(null);
-  const currentPage = useRef("Dashboard");
-  const pageHistory = useRef<string[]>([]);
+  const currentPage = useRef(activePage);
+  useEffect(() => { currentPage.current = activePage; }, [activePage]);
   const setActivePage = useCallback((page: string) => {
-    if (page === currentPage.current) return;
     setPersonDetail(null);
-    if (page === "Dashboard") pageHistory.current = [];
-    else pageHistory.current.push(currentPage.current);
     currentPage.current = page;
-    setPageState(page);
-  }, []);
-  const [walletEditor, setWalletEditor] = useState<{ provider?: string; account?: string } | null>(null);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All");
+    setActivePageStore(page);
+  }, [setActivePageStore]);
   const [selected, setSelected] = useState<Transaction | null>(null);
   const closeSelected = useCallback(() => setSelected(null), []);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [activePage]);
@@ -251,15 +270,6 @@ function MineApp() {
     return new Date(Date.UTC(year, monthNumber - 1, 15));
   });
   const [selectedDay, setSelectedDay] = useState(getTodayAddis);
-  const [dateRange, setDateRange] = useState("This month");
-  const [hideAmounts, setHideAmounts] = useState(() => readLocalPreference("mine.hideAmounts") === "true");
-  useEffect(() => { saveLocalPreference("mine.hideAmounts", String(hideAmounts)); }, [hideAmounts]);
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = readLocalPreference("mine.theme");
-    return saved ? saved === "dark" : true;
-  });
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [notice, setNotice] = useState("");
   const [smsText, setSmsText] = useState("");
   const [smsOnboardingStep, setSmsOnboardingStep] = useState(1);
   const [smsOnboardingOpen, setSmsOnboardingOpen] = useState(() =>
@@ -273,14 +283,54 @@ function MineApp() {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [menuOpen]);
+  }, [menuOpen, setMenuOpen]);
+
+  const [authUser, setAuthUser] = useState<MineUser | null>(null);
+  const scopeKey = getScopeKey(authUser?.id);
+
+  // Hydrate transactions and scoped settings from IndexedDB via Dexie useLiveQuery.
+  const liveMessages = useLiveQuery(
+    () => mineDb.messages.where("scope").equals(scopeKey).toArray(),
+    [scopeKey],
+  );
+  const liveAccountDetails = useLiveQuery(
+    () => mineDb.kv.get(`${scopeKey}:accountDetails`).then((row) => (row?.value as AccountDetails[] | undefined)),
+    [scopeKey],
+  );
+  const liveWalletDecisions = useLiveQuery(
+    () => mineDb.kv.get(`${scopeKey}:walletDecisions`).then((row) => (row?.value as WalletDecisions | undefined)),
+    [scopeKey],
+  );
+  const liveBalanceOverrides = useLiveQuery(
+    () => mineDb.kv.get(`${scopeKey}:balanceOverrides`).then((row) => (row?.value as BalanceOverrides | undefined)),
+    [scopeKey],
+  );
+
+  const [transactions, setTransactions] = useState<Transaction[]>(() => readStoredTransactions());
+  const [accountDetails, setAccountDetails] = useState<AccountDetails[]>(() => readAccountDetails());
+  const [walletDecisions, setWalletDecisions] = useState<WalletDecisions>(() => readWalletDecisions());
+  const [balanceOverrides, setBalanceOverrides] = useState<BalanceOverrides>(() => readBalanceOverrides());
 
   useEffect(() => {
-    saveLocalPreference("mine.theme", darkMode ? "dark" : "light");
-  }, [darkMode]);
-  const [importOpen, setImportOpen] = useState(false);
-  const [personSearch, setPersonSearch] = useState("");
-  const [authUser, setAuthUser] = useState<MineUser | null>(null);
+    let active = true;
+    void migrateScopeFromLocalStorage(authUser?.id).catch((error) => {
+      if (active) console.warn("Mine could not migrate legacy data to IndexedDB.", error);
+    });
+    return () => { active = false; };
+  }, [authUser?.id]);
+
+  useEffect(() => {
+    if (liveMessages) setTransactions(liveMessages.map((row) => row.data));
+  }, [liveMessages]);
+  useEffect(() => {
+    if (liveAccountDetails) setAccountDetails(liveAccountDetails);
+  }, [liveAccountDetails]);
+  useEffect(() => {
+    if (liveWalletDecisions) setWalletDecisions(liveWalletDecisions);
+  }, [liveWalletDecisions]);
+  useEffect(() => {
+    if (liveBalanceOverrides) setBalanceOverrides(liveBalanceOverrides);
+  }, [liveBalanceOverrides]);
   const [verificationToken] = useState(() => new URLSearchParams(window.location.search).get("verify") || "");
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("reset") || "");
   const [authDialog, setAuthDialog] = useState(() => Boolean(resetToken));
@@ -310,14 +360,13 @@ function MineApp() {
       if (menuOpen) { event.preventDefault(); setMenuOpen(false); return; }
       if (currentPage.current !== "Dashboard") {
         event.preventDefault();
-        const previous = pageHistory.current.pop() || "Dashboard";
+        const previous = goBackPageStore();
         currentPage.current = previous;
-        setPageState(previous);
       }
     };
     window.addEventListener("mine-back", handleBack);
     return () => window.removeEventListener("mine-back", handleBack);
-  }, [balanceEditor, walletEditor, selected, personDetail, authDialog, resetToken, importOpen, smsOnboardingOpen, smsOnboardingBusy, menuOpen]);
+  }, [balanceEditor, walletEditor, selected, personDetail, authDialog, resetToken, importOpen, smsOnboardingOpen, smsOnboardingBusy, menuOpen, goBackPageStore, setBalanceEditor, setWalletEditor, setImportOpen, setMenuOpen]);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const trackedPageView = useRef("");
 
@@ -400,6 +449,9 @@ function MineApp() {
     } catch {
       setNotice("Could not save your transactions in this browser.");
     }
+    void replaceScopeTransactions(authUser?.id, next).catch((error) => {
+      console.warn("Mine could not sync transactions to IndexedDB.", error);
+    });
   };
 
   const persistAccountDetails = (next: AccountDetails[]) => {
@@ -410,6 +462,9 @@ function MineApp() {
     } catch {
       notify("Account details could not be saved in this browser.");
     }
+    void putScopeKv(authUser?.id, "accountDetails", next).catch((error) => {
+      console.warn("Mine could not sync account details to IndexedDB.", error);
+    });
   };
   const walletSelection = useMemo(() => selectWallets(transactions, walletDecisions, accountDetails, balanceOverrides), [transactions, walletDecisions, accountDetails, balanceOverrides]);
   const displayTransactions = useMemo(() => attachLinkedWallets(transactions, accountDetails, walletDecisions), [transactions, accountDetails, walletDecisions]);
@@ -424,12 +479,14 @@ function MineApp() {
       window.localStorage.setItem(authUser?.id ? scopedStorageKey("balanceOverrides", authUser.id) : "mine.balanceOverrides", JSON.stringify(next));
       setBalanceOverrides(next); setBalanceEditor(null);
     } catch { notify("Balance correction could not be saved."); }
+    void putScopeKv(authUser?.id, "balanceOverrides", next).catch(() => {});
   };
   const decideWallet = (provider: string, account: string, accepted: boolean) => {
     const next = { ...walletDecisions, [walletKey(provider, account)]: accepted };
     const key = authUser?.id ? scopedStorageKey("walletDecisions", authUser.id) : "mine.walletDecisions";
     try { window.localStorage.setItem(key, JSON.stringify(next)); setWalletDecisions(next); }
     catch { notify("Wallet preferences could not be saved."); }
+    void putScopeKv(authUser?.id, "walletDecisions", next).catch(() => {});
   };
   const saveManualWallet = (value: Omit<AccountDetails, "id">) => {
     const existing = accountDetails.find(item => item.provider === value.provider &&
@@ -748,7 +805,7 @@ function MineApp() {
 
       <main className="main-area">
         <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setMenuOpen((open) => !open)} aria-label={t(menuOpen ? "Close navigation menu" : "Open menu")} aria-expanded={menuOpen}><Menu size={20} /></button>
+          <button className="icon-button mobile-menu" onClick={toggleMenuOpen} aria-label={t(menuOpen ? "Close navigation menu" : "Open menu")} aria-expanded={menuOpen}><Menu size={20} /></button>
           <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser?.offline ? t("Offline account") : authUser ? t("Personal account") : t("Local demo")}</small></span></div>
             <div className="breadcrumbs"><span>Mine</span><span className="crumb-slash">/</span><strong>{t(activePage)}</strong></div>
           <div className="top-actions">
@@ -772,7 +829,7 @@ function MineApp() {
           </div>
           {transactions.some((item) => item.demo) && <div className="demo-banner"><span className="demo-dot" /><strong>{t("Demo data")}</strong><span>{t("Sample transactions are shown to help you explore. Import your SMS to see your own financial picture.")}</span><button onClick={() => setActivePage("Settings")}>{t("Learn more")} <ArrowRight size={13} /></button></div>}
 
-          {activePage === "Dashboard" && <Dashboard transactions={displayTransactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} onImport={() => setImportOpen(true)} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} />}
+          {activePage === "Dashboard" && <Dashboard transactions={displayTransactions} balances={metrics.balances} dateRange={dateRange} setDateRange={setDateRange} onNavigate={setActivePage} onSelect={setSelected} onImport={() => setImportOpen(true)} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} />}
           {activePage === "Dashboard" && <button className="planning-shortcut" onClick={() => setActivePage("Debts & limits")}><HandCoins size={20}/><span><strong>Debts & spending limits</strong><small>Repayments, reminders and spending alerts</small></span><ChevronRight size={19}/></button>}
           {activePage === "Dashboard" && walletSelection.pending.length > 0 && <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Review detected wallets")} · {walletSelection.pending.length}</span><ChevronRight size={17}/></button>}
           {activePage === "Dashboard" && (missingProviders.length > 0 || walletSelection.discovered.some(item => !item.displayNumber) || (realTransactions.length > 0 && walletSelection.confirmed.some(item => !item.displayNumber))) &&
@@ -782,10 +839,10 @@ function MineApp() {
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
           {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} />}
           <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
-          {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
+          {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
           {activePage === "Owner console" && authUser?.role !== "owner" && <EmptyPanel title="Owner sign-in required" detail="Sign in with the configured owner email to open the management console." />}
-          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { clearLocalAccountData(authUser?.id, Boolean(authUser?.id)); setTransactions([]); setAccountDetails([]); setWalletDecisions({}); setBalanceOverrides({}); setPlanningResetKey(value => value + 1); void syncDebtReminders([], false, getTodayAddis(), authUser?.id || "guest").catch(() => {}); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); setBalanceOverrides({}); persistAccountDetails([]); notify("Demo data restored."); }} />}
+          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { clearLocalAccountData(authUser?.id, Boolean(authUser?.id)); void clearScopeDatabase(authUser?.id).catch(() => {}); setTransactions([]); setAccountDetails([]); setWalletDecisions({}); setBalanceOverrides({}); bumpPlanningResetKey(); void syncDebtReminders([], false, getTodayAddis(), authUser?.id || "guest").catch(() => {}); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); setBalanceOverrides({}); persistAccountDetails([]); notify("Demo data restored."); }} />}
         </div>
       </main>
 
@@ -1054,35 +1111,68 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
 function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: PeopleProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
-  const allPeople = useMemo(() => {
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia("(min-width:960px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width:960px)");
+    const update = () => setIsDesktop(media.matches);
+    media.addEventListener("change", update);
+    update();
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const people = useMemo(() => {
     const collator = new Intl.Collator(language === "am" ? "am-ET" : "en-ET", { sensitivity: "base", numeric: true });
-    return groupTransactionsByPerson(items).sort((a, b) => collator.compare(a.name, b.name) || collator.compare(a.phone || "", b.phone || ""));
-  }, [items, language]);
-  const term = query.trim().toLocaleLowerCase();
-  const people = useMemo(() => allPeople.filter(entry => entry.name.toLocaleLowerCase().includes(term) || (entry.phone || "").includes(query.trim())), [allPeople, term, query]);
+    return searchConsolidatedPeople(items, query, (item) => [t(item.category || "Other"), t(transactionReason(item)), t(item.provider)])
+      .sort((a, b) => (b.latestDate || "").localeCompare(a.latestDate || "") || collator.compare(a.name, b.name));
+  }, [items, query, language, t]);
   const paging = useListPaging(people.length, query, "people", 40);
   const pagePeople = people.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
-  const selectedPerson = person ? allPeople.find(entry => entry.key === person.key) || person : null;
+  const selectedPerson = person ? people.find(entry => entry.key === person.key) || person : null;
   useEffect(() => {
     if (!selectedPerson) return undefined;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setPerson(null); };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedPerson, setPerson]);
-  return <>
-    <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} /><span className="visually-hidden">{t("Search people or phone numbers...")}</span></div><span className="muted-copy">{people.length} {t("people found")}</span></div>
-    {people.length ? <section className="people-grid">{pagePeople.map(entry => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}>
-      <div className="person-card-top"><div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div><ArrowRight size={16}/></div>
-      <h3>{entry.name}</h3><p>{entry.phone || entry.items.length + " " + t("transactions")}</p>
-      <div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div>
-    </button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here."/>}
-    {people.length > 0 && <RecordPagination total={people.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(people.length / size) - 1))); }}/ >}
-    {selectedPerson && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setPerson(null); }}><section className="modal person-detail" role="dialog" aria-modal="true" aria-label={selectedPerson.name}>
-      <header className="receipt-header"><h2>{selectedPerson.name}</h2><button className="icon-button" onClick={() => setPerson(null)} aria-label={t("Close")}><X size={20}/></button></header>
+  const threadContent = selectedPerson && (
+    <>
+      <header className="receipt-header">
+        <div>
+          <h2>{selectedPerson.name}</h2>
+          {selectedPerson.aliasNames && selectedPerson.aliasNames.length > 0 && (
+            <div className="thread-aliases" aria-label={t("Also seen as")}>
+              {selectedPerson.aliasNames.map((alias) => <span className="thread-alias-badge" key={alias}>{alias}</span>)}
+            </div>
+          )}
+        </div>
+        <button className="icon-button" onClick={() => setPerson(null)} aria-label={t("Close")}><X size={20}/></button>
+      </header>
       <p className="muted-copy">{selectedPerson.phone || t("No phone number in messages")} · {selectedPerson.items.length} {t("transactions")}</p>
       <div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(selectedPerson.sent)}</strong></div></div>
       <TransactionRows items={selectedPerson.items} onSelect={onSelect}/>
-    </section></div>}
+    </>
+  );
+  return <>
+    <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} />{query && <button type="button" onClick={() => setQuery("")} aria-label={t("Clear search")}><X size={15}/></button>}</div><span className="muted-copy">{people.length} {t("people found")}</span></div>
+    <div className={`people-split-layout${selectedPerson && isDesktop ? " has-selection" : ""}`}>
+      <div>
+        {people.length ? <section className="people-grid">{pagePeople.map(entry => <button className={`panel person-card${selectedPerson?.key === entry.key ? " active-thread" : ""}`} key={entry.key} onClick={() => setPerson(entry)}>
+          <div className="person-card-top">
+            <div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div>
+            <span className="thread-count-badge" title={`${entry.matchCount ?? entry.items.length} matches`}>{entry.matchCount ?? entry.items.length}</span>
+          </div>
+          <h3>{entry.name}</h3>
+          <p>{entry.phone || entry.items.length + " " + t("transactions")}</p>
+          {entry.latestSnippet && <p className="thread-snippet">{entry.latestSnippet}</p>}
+          {entry.aliasNames && entry.aliasNames.length > 0 && (
+            <div className="thread-aliases">{entry.aliasNames.slice(0, 2).map((alias) => <span className="thread-alias-badge" key={alias}>{alias}</span>)}</div>
+          )}
+          <div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div>
+        </button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here."/>}
+        {people.length > 0 && <RecordPagination total={people.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(people.length / size) - 1))); }}/ >}
+      </div>
+      {selectedPerson && isDesktop && <aside className="people-thread-pane" aria-label={selectedPerson.name}>{threadContent}</aside>}
+    </div>
+    {selectedPerson && !isDesktop && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setPerson(null); }}><section className="modal person-detail" role="dialog" aria-modal="true" aria-label={selectedPerson.name}>{threadContent}</section></div>}
   </>;
 }
 function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onSelect }: CalendarProps) {
