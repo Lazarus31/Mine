@@ -67,7 +67,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   hideAmounts: readPref("mine.hideAmounts") === "true",
   darkMode: (() => {
     const saved = readPref("mine.theme");
-    return saved ? saved === "dark" : true;
+    return saved ? saved === "dark" : false;
   })(),
   notice: "",
   walletEditor: null,
