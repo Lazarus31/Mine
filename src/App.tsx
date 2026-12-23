@@ -21,6 +21,7 @@ import type { BalanceOverrides } from "./data/wallet-balances.ts";
 import { counterpartyAccount, groupTransactionsByPerson, transactionReason } from "./data/transaction-details.ts";
 import { transitionListPage } from "./data/list-pagination.ts";
 import { financeApi } from "./lib/api.ts";
+import { syncDebtReminders } from "./lib/planning-notifications.ts";
 import TransactionDialog from "./components/TransactionReceipt.tsx";
 import FinancialPlanning from "./components/FinancialPlanning.tsx";
 import WalletSetupDialog from "./components/WalletSetupDialog.tsx";
@@ -70,13 +71,13 @@ function scopedStorageKey(base: string, userId: string | undefined) {
   return userId ? `mine:${storageScope(userId)}:${base}` : base;
 }
 
-function clearLocalAccountData(userId: string | undefined) {
+function clearLocalAccountData(userId: string | undefined, keepLastUser = false) {
   const keys = userId
     ? ["transactions", "categoryRules", "accountDetails", "walletDecisions", "balanceOverrides", "planning"].map((base) => scopedStorageKey(base, userId))
     : ["finora.transactions", "finora.categoryRules", "mine.accountDetails", "mine.walletDecisions", "mine.balanceOverrides", "mine.planning"];
   try {
     keys.forEach((key) => window.localStorage.removeItem(key));
-    if (userId && readLocalPreference("mine.lastUserId") === userId) window.localStorage.removeItem("mine.lastUserId");
+    if (!keepLastUser && userId && readLocalPreference("mine.lastUserId") === userId) window.localStorage.removeItem("mine.lastUserId");
   } catch {
     // Storage can be unavailable in private browsing; in-memory state is still cleared.
   }
@@ -226,6 +227,7 @@ function MineApp() {
   const [walletDecisions, setWalletDecisions] = useState<WalletDecisions>(() => readWalletDecisions());
   const [balanceOverrides, setBalanceOverrides] = useState<BalanceOverrides>(() => readBalanceOverrides());
   const [balanceEditor, setBalanceEditor] = useState<{ provider: string; account: string } | null>(null);
+  const [planningResetKey, setPlanningResetKey] = useState(0);
   const [activePage, setPageState] = useState("Dashboard");
   const [personDetail, setPersonDetail] = useState<PersonGroup | null>(null);
   const currentPage = useRef("Dashboard");
@@ -779,11 +781,11 @@ function MineApp() {
           {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={setPersonDetail} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
           {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} />}
-          <FinancialPlanning key={authUser?.id || "guest"} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
+          <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={() => setHideAmounts(v => !v)} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
           {activePage === "Owner console" && authUser?.role !== "owner" && <EmptyPanel title="Owner sign-in required" detail="Sign in with the configured owner email to open the management console." />}
-          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { clearLocalAccountData(authUser?.id); setBalanceOverrides({}); persist([]); persistAccountDetails([]); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); setBalanceOverrides({}); persistAccountDetails([]); notify("Demo data restored."); }} />}
+          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { clearLocalAccountData(authUser?.id, Boolean(authUser?.id)); setTransactions([]); setAccountDetails([]); setWalletDecisions({}); setBalanceOverrides({}); setPlanningResetKey(value => value + 1); void syncDebtReminders([], false, getTodayAddis(), authUser?.id || "guest").catch(() => {}); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); setBalanceOverrides({}); persistAccountDetails([]); notify("Demo data restored."); }} />}
         </div>
       </main>
 
