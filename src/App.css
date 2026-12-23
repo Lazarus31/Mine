@@ -98,6 +98,37 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
   .bottom-nav { background:color-mix(in srgb,var(--panel) 94%,transparent); backdrop-filter:blur(16px); border-top:1px solid var(--line); }
   .mobile-tab.active { color:var(--green); }
 }
+
+/* Figma screen treatments: clear hierarchy on home, history and account flows. */
+.dashboard-balance-hero {
+  overflow:hidden; border:1px solid color-mix(in srgb,var(--green) 22%,var(--line));
+  border-radius:22px; background:linear-gradient(135deg,color-mix(in srgb,var(--green) 10%,var(--panel)),var(--panel) 72%);
+}
+.dark .dashboard-balance-hero { background:linear-gradient(135deg,#10251d,#121820 72%); }
+.dashboard-balance-hero .balance-amount { letter-spacing:-.055em; font-variant-numeric:tabular-nums; }
+.metric-card { border-radius:17px; }
+.dashboard-grid,.analytics-grid { gap:18px; }
+.panel-heading { align-items:center; }
+.panel-heading h2,.calendar-heading h2 { font-size:15px; letter-spacing:-.25px; }
+.transaction-card { border-color:var(--line); background:var(--panel); }
+.transaction-card:hover,.person-card:hover,.wallet-card:hover { border-color:color-mix(in srgb,var(--green) 38%,var(--line)); }
+.transaction-card-money strong,.table-amount,.balance-amount { font-variant-numeric:tabular-nums; }
+.wallet-card,.add-wallet { border-radius:20px; }
+.modal { border:1px solid var(--line); border-radius:22px; background:var(--panel); box-shadow:0 24px 72px #0004; }
+.search-field,.filter-fields input,.filter-fields select,.analytics-toolbar select { border-radius:13px; }
+.page-heading { margin-bottom:22px; }
+.page-heading h1 { font-size:clamp(24px,3vw,34px); }
+@media(max-width:760px) {
+  .dashboard-balance-hero { border-radius:20px; }
+  .dashboard-grid,.analytics-grid { gap:12px; }
+  .panel-heading h2,.calendar-heading h2 { font-size:16px; }
+  .transaction-card { padding:14px; }
+  .bottom-nav { min-height:72px; }
+  .mobile-tab { min-width:0; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .transaction-card,.person-card,.wallet-card,.nav-link { transition:none; }
+}
 .dark .nav-link:hover { background:#25282a; }
 .dark .nav-link.active { color:#a0e3bb; background:#25382e; }
 .dark .nav-count { color:#c0d8c8; background:#303733; }
