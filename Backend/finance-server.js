@@ -152,7 +152,6 @@ function createFinanceServer(options = {}) {
   let state = { users: [], reports: [], errors: [], sessions: [] };
   const sessions = new Map();
   const loginAttempts = new Map();
-  const emailLoginAttempts = new Map();
   const emailTokenAttempts = new Map();
   let lastUnverifiedCleanup = 0;
   let writeQueue = Promise.resolve();
@@ -435,27 +434,22 @@ function createFinanceServer(options = {}) {
     }
     const key = `${request.ip}|${email}`;
     for (const [attemptKey, value] of loginAttempts) if (Date.now() - value.startedAt > 15 * 60 * 1000) loginAttempts.delete(attemptKey);
-    for (const [attemptEmail, value] of emailLoginAttempts) if (Date.now() - value.startedAt > 15 * 60 * 1000) emailLoginAttempts.delete(attemptEmail);
     const attempt = loginAttempts.get(key) || { count: 0, startedAt: Date.now() };
-    const emailAttempt = emailLoginAttempts.get(email) || { count: 0, startedAt: Date.now() };
     if (Date.now() - attempt.startedAt > 15 * 60 * 1000) {
       attempt.count = 0;
       attempt.startedAt = Date.now();
     }
-    if (attempt.count >= 10 || emailAttempt.count >= 10) return sendError(response, 429, "RATE_LIMITED", "Too many sign-in attempts. Try again later.");
+    if (attempt.count >= 10) return sendError(response, 429, "RATE_LIMITED", "Too many sign-in attempts. Try again later.");
     const user = state.users.find((item) => item.email === email);
     if (!user || !user.active || !(await passwordMatches(password, user))) {
       attempt.count += 1;
-      emailAttempt.count += 1;
       recordLoginAttempt(loginAttempts, key, attempt);
-      recordLoginAttempt(emailLoginAttempts, email, emailAttempt);
       return sendError(response, 401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
     }
     if (!user.emailVerified) {
       return sendError(response, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before signing in. Check your inbox or request a new verification link.");
     }
     loginAttempts.delete(key);
-    emailLoginAttempts.delete(email);
     await startSession(user, response);
     response.json({ user: publicUser(user) });
   });
