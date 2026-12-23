@@ -49,7 +49,7 @@ const mobileNavigation = [
   { name: "Transactions", label: "Transactions", icon: ArrowLeftRight },
   { name: "People", label: "People", icon: Users },
   { name: "Calendar", label: "Calendar", icon: CalendarDays },
-  { name: "All accounts", label: "Wallets", icon: Wallet },
+  { name: "Analytics", label: "Analytics", icon: BarChart3 },
 ];
 
 const money = (value: number) => formatBirr(value);
@@ -1110,6 +1110,20 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
     && (!dateTo || (item.date || "") <= dateTo)
     && exactAmountMatches(item.amount, exactAmount)
   )), sort), [items, period, bounds.start, bounds.end, provider, dateFrom, dateTo, exactAmount, sort]);
+  if (showFilters) return <section className="figma-filter-screen" aria-label={t("Filter transactions")}>
+    <header className="figma-screen-top"><button className="figma-back" onClick={() => setShowFilters(false)}><ChevronLeft size={18}/>{t("Transactions")}</button><button className="figma-reset" onClick={() => { setFilter("All"); setProvider("All providers"); setSort("date-desc"); setExactAmount(""); setDateFrom(""); setDateTo(""); setPeriod("All"); }}>{t("Reset filters")}</button></header>
+    <p className="figma-eyebrow">{t("MONEY HISTORY")}</p><h2>{t("Filters")}</h2><p className="figma-screen-subtitle">{t("Choose a provider, period, or amount to narrow your transactions.")}</p>
+    <div className="figma-filter-card"><div className="figma-filter-fields">
+      <label>{t("Transaction type")}<select value={filter} onChange={e => setFilter(e.target.value)}><option value="All">{t("All")}</option><option value="Money in">{t("Money in")}</option><option value="Money out">{t("Money out")}</option></select></label>
+      <label>{t("Provider")}<select value={provider} onChange={e => setProvider(e.target.value)}><option value="All providers">{t("All providers")}</option>{PROVIDERS.map(name => <option key={name} value={name}>{t(name)}</option>)}</select></label>
+      <label>{t("Period")}<select value={period} onChange={e => setPeriod(e.target.value as ViewPeriod)}>{(["All","Week","Month","Quarter","Year"] as ViewPeriod[]).map(p => <option key={p} value={p}>{t(p)}</option>)}</select></label>
+      <label>{t("Sort by")}<select value={sort} onChange={e => setSort(e.target.value as TransactionSort)}><option value="date-desc">{t("Newest first")}</option><option value="date-asc">{t("Oldest first")}</option><option value="amount-desc">{t("Highest amount")}</option><option value="amount-asc">{t("Lowest amount")}</option></select></label>
+      <label>{t("Exact amount")}<input inputMode="decimal" value={exactAmount} onChange={e => setExactAmount(e.target.value)} placeholder="ETB 0.00"/></label>
+      <label>{t("From date")}<input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}/></label>
+      <label>{t("To date")}<input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}/></label>
+    </div>{period !== "All" && <div className="filter-period"><button onClick={() => movePeriod(-1)} aria-label={t("Previous period")}><ChevronLeft size={17}/></button><span>{prettyDate(bounds.start, language)} – {prettyDate(bounds.end, language)}</span><button onClick={() => movePeriod(1)} aria-label={t("Next period")}><ChevronRight size={17}/></button></div>}</div>
+    <button className="button button-primary figma-filter-done" onClick={() => setShowFilters(false)}>{t("Show")} {results.length} {t("transactions")}</button>
+  </section>;
   return <section className="panel full-panel transaction-page">
     <div className="transaction-tools">
       <div className="transaction-tool-row"><div className="search-field"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("Search name, amount or reason")} aria-label={t("Search transactions")}/>{search && <button onClick={() => setSearch("")} aria-label={t("Clear search")}><X size={16}/></button>}</div>
@@ -1160,6 +1174,13 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedPerson, setPerson]);
+  if (selectedPerson && !isDesktop) return <section className="figma-person-screen" aria-label={selectedPerson.name}>
+    <header className="figma-screen-top"><button className="figma-back" onClick={() => setPerson(null)}><ChevronLeft size={18}/>{t("People")}</button><span className="figma-eyebrow">{t("PERSON HISTORY")}</span></header>
+    <div className="figma-person-heading"><div className="figma-person-avatar">{selectedPerson.name.split(" ").map(part => part[0]).slice(0, 2).join("")}</div><div><h2>{selectedPerson.name}</h2><p>{selectedPerson.phone || t("Across your wallets")} · {selectedPerson.items.length} {t("transactions")}</p></div></div>
+    {readableAliases(selectedPerson).length > 0 && <p className="figma-person-alias">{t("Also known as")}: {readableAliases(selectedPerson).join(", ")}</p>}
+    <div className="figma-person-totals"><article><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></article><article><span>{t("Money sent")}</span><strong className="negative-text">{money(selectedPerson.sent)}</strong></article></div>
+    <section className="figma-person-activity"><div className="figma-section-head"><h3>{t("Transactions")}</h3><span>{selectedPerson.items.length}</span></div><TransactionRows items={selectedPerson.items} onSelect={onSelect} pageKey={`person-${selectedPerson.key}`}/></section>
+  </section>;
   const threadContent = selectedPerson && (
     <>
       <header className="receipt-header">
@@ -1442,18 +1463,22 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
       setReportBusy(false);
     }
   };
-  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title">
-    <div className="modal-heading"><div><span className="modal-icon"><CloudUpload size={19} /></span><div><h2 id="import-title">{t("Import transactions")}</h2><p>{t("Private by design. Your messages stay on this device.")}</p></div></div><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></div>
-    <div className="import-tabs"><button className="import-tab active"><FileText size={15} /> {t("Paste SMS")}</button><button className="import-tab" onClick={() => fileRef.current?.click()}><Download size={15} /> {t("Upload file")}</button></div>
+  return <div className="modal-backdrop figma-import-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}><section className="modal import-modal figma-import-screen" role="dialog" aria-modal="true" aria-labelledby="import-title">
+    <header className="figma-screen-top"><button className="figma-back" onClick={onClose}><ChevronLeft size={18}/>{t("Home")}</button><button className="icon-button" onClick={onClose} aria-label={t("Close")}><X size={18} /></button></header>
+    <p className="figma-eyebrow">{t("ADD TRANSACTIONS")}</p><h2 id="import-title">{t("Import SMS")}</h2><p className="figma-screen-subtitle">{t("Turn bank and mobile-money alerts into transactions.")}</p>
+    <div className="figma-privacy-card"><LockKeyhole size={17}/><span><strong>{t("Nothing leaves this device")}</strong>{t("Mine processes SMS and stores your history here. Your messages are never uploaded.")}</span></div>
+    <h3 className="figma-import-section-title">{t("Choose how to import")}</h3>
+    <div className="figma-import-methods"><button onClick={() => document.getElementById("sms-message")?.focus()}><FileText size={18}/><span><strong>{t("Paste messages")}</strong><small>{t("Copy one or more alerts from your SMS app.")}</small></span><ChevronRight size={17}/></button><button onClick={() => fileRef.current?.click()}><Download size={18}/><span><strong>{t("Upload a file")}</strong><small>{t("Import a .txt or .csv file.")}</small></span><ChevronRight size={17}/></button>{Capacitor.isNativePlatform() && <button disabled={scanBusy} onClick={scanInbox}><CloudUpload size={18}/><span><strong>{scanBusy ? t("Scanning messages…") : t("Scan SMS inbox")}</strong><small>{t("Android only. Requires your permission.")}</small></span><ChevronRight size={17}/></button>}</div>
+    <div className="figma-import-paste-heading"><h3>{t("Paste messages")}</h3><span>{t("Supported providers")}: {PROVIDERS.map(t).join(" · ")}</span></div>
     <label className="field-label" htmlFor="sms-message">{t("Bank or mobile money message")}</label><textarea id="sms-message" rows={5} value={smsText} onChange={(e) => setSmsText(e.target.value)} placeholder={t("Paste a transaction SMS here, for example:")} />
     {smsText.trim() && (preview?.amount
       ? <><div className="parse-preview parsed"><Check size={16} /><div><strong>{previews.length > 1 ? `${previews.length} ${t("transactions detected")}` : `${t(preview.provider)} · ${t(preview.type === "in" ? "Money in" : "Money out")}`}</strong><span>{previews.length > 1 ? t("Messages are separated and checked before import.") : `${money(preview.amount)}${preview.person ? ` · ${preview.person}` : ""}${preview.reference ? ` · ${t("Ref")} ${preview.reference}` : ""}`}</span></div><strong>{previews.length > 1 ? money(previews.reduce((sum, item) => sum + item.amount, 0)) : money(preview.amount)}</strong></div>{previews.length > 1 && <div className="import-detected-list" aria-label={t("Detected transactions")}>{previews.slice(0, 8).map((item, index) => <div className="import-detected-row" key={`${item.reference || item.messageId || item.date}-${index}`}><span><strong>{item.person || t(item.description || "")}</strong><small>{t(item.provider)} · {item.type === "in" ? t("Money in") : t("Money out")}{item.reference ? ` · ${item.reference}` : ""}</small></span><b className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(item.amount)}</b>{item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")} />}</div>)}{previews.length > 8 && <p>{previews.length - 8} {t("more transactions")}</p>}</div>}</>
       : <div className="parse-preview"><CircleHelp size={16} /><div><strong>{t("Message not recognized yet")}</strong><span>{t("We couldn’t confidently identify a transaction amount and direction.")}</span></div></div>)}
     {smsText.trim() && preview?.amount && unrecognized > 0 && <p className="parser-unrecognized" role="status">{unrecognized} {t("message(s) could not be recognized as a supported bank or wallet transaction and will not be saved.")}</p>}
     {smsText.trim() && !preview?.amount && <div className="parser-feedback"><button className="auth-mode-toggle" onClick={() => setReportOpen(!reportOpen)}>{t(reportOpen ? "Close parser feedback" : "Report a parsing problem")}</button>{reportOpen && (authUser ? <div className="report-form"><p>{t("Describe what failed without including the SMS text, account number, or PIN.")}</p><textarea value={reportText} onChange={(event) => setReportText(event.target.value)} maxLength={1000} placeholder={t("For example: Telebirr transfer-out messages are not detected.")} /><button className="button button-secondary" disabled={reportBusy || reportText.trim().length < 8} onClick={sendReport}>{reportBusy ? t("Sending…") : t("Send redacted feedback")}</button>{reportError && <p className="form-error" role="alert">{reportError}</p>}</div> : <p className="report-login-note">{t("Sign in to send parser feedback. The original SMS is never sent with a report.")}</p>)}</div>}
-    <div className="import-hint"><LockKeyhole size={14} /><span>{Capacitor.isNativePlatform() ? t("Mine requests SMS access only after you tap scan. Matching bank messages are filtered and parsed on this device; SMS content is not uploaded.") : t("SMS permission isn’t available in a web browser. This import is processed locally and never uploaded.")}</span></div>
-    {Capacitor.isNativePlatform() && <div className="android-scan"><button className="button button-secondary" disabled={scanBusy} onClick={scanInbox}>{scanBusy ? t("Scanning messages…") : t("Scan inbox on this Android device")}</button>{scanError && <p className="form-error" role="alert">{scanError}</p>}</div>}
-    <div className="modal-actions"><button className="button button-secondary" onClick={() => fileRef.current?.click()}><CloudUpload size={16} /> {t("Choose .txt or .csv file")}</button><button className="button button-primary" disabled={!preview?.amount} onClick={() => onImport(splitSmsText(smsText))}>{t(previews.length > 1 ? "Import transactions" : "Import message")} <ArrowRight size={15} /></button></div>
+    {!Capacitor.isNativePlatform() && <div className="import-hint"><LockKeyhole size={14} /><span>{t("SMS permission isn’t available in a web browser. This import is processed locally and never uploaded.")}</span></div>}
+    {scanError && <p className="form-error" role="alert">{scanError}</p>}
+    <div className="modal-actions"><button className="button button-primary" disabled={!preview?.amount} onClick={() => onImport(splitSmsText(smsText))}>{t(previews.length > 1 ? "Review and import" : "Review message")} <ArrowRight size={15} /></button></div>
   </section></div>;
 }
 
