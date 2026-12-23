@@ -203,6 +203,29 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
   .page-content { padding-inline:11px; }
   .mobile-tab { font-size:10px; }
 }
+
+/* Figma mobile flows: focused full-height filter, person, and import surfaces. */
+@media(max-width:760px) {
+  .transaction-page:has(.transaction-filter-panel) { position:relative; }
+  .transaction-filter-panel {
+    position:fixed; z-index:45; inset:env(safe-area-inset-top) 0 0;
+    overflow-y:auto; overscroll-behavior:contain; margin:0; padding:22px 18px calc(92px + env(safe-area-inset-bottom));
+    border:0; border-radius:0; background:var(--canvas);
+  }
+  .filter-panel-heading { position:sticky; top:-22px; z-index:1; margin:-22px -18px 14px; padding:18px;
+    background:var(--panel); border-bottom:1px solid var(--line); }
+  .filter-fields { grid-template-columns:1fr; gap:12px; }
+  .filter-period { position:sticky; bottom:0; padding:12px 0; background:var(--canvas); }
+  .modal-backdrop:has(.person-detail) { padding:0; align-items:stretch; }
+  .person-detail { width:100%; max-width:none; max-height:100dvh; height:100dvh; border:0; border-radius:0;
+    padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+  .modal-backdrop:has(.import-hint) { padding:0; align-items:flex-end; }
+  .modal-backdrop:has(.import-hint)>.modal { width:100%; max-width:none; max-height:94dvh; overflow:auto;
+    border-radius:20px 20px 0 0; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .modal-backdrop:has(.import-hint) .modal-actions { position:sticky; bottom:calc(-18px - env(safe-area-inset-bottom));
+    margin:16px -16px calc(-18px - env(safe-area-inset-bottom)); padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    background:var(--panel); border-top:1px solid var(--line); }
+}
 .dark .nav-link:hover { background:#25282a; }
 .dark .nav-link.active { color:#a0e3bb; background:#25382e; }
 .dark .nav-count { color:#c0d8c8; background:#303733; }
