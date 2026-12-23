@@ -81,8 +81,10 @@ function clearLocalAccountData(userId: string | undefined, keepLastUser = false)
   try {
     keys.forEach((key) => window.localStorage.removeItem(key));
     if (!keepLastUser && userId && readLocalPreference("mine.lastUserId") === userId) window.localStorage.removeItem("mine.lastUserId");
+    return true;
   } catch {
     // Storage can be unavailable in private browsing; in-memory state is still cleared.
+    return false;
   }
 }
 
@@ -287,22 +289,24 @@ function MineApp() {
 
   const [authUser, setAuthUser] = useState<MineUser | null>(null);
   const scopeKey = getScopeKey(authUser?.id);
+  const [readyScope, setReadyScope] = useState("");
+  const [failedScope, setFailedScope] = useState("");
 
   // Hydrate transactions and scoped settings from IndexedDB via Dexie useLiveQuery.
   const liveMessages = useLiveQuery(
-    () => mineDb.messages.where("scope").equals(scopeKey).toArray(),
+    async () => ({ scope: scopeKey, rows: await mineDb.messages.where("scope").equals(scopeKey).toArray() }),
     [scopeKey],
   );
   const liveAccountDetails = useLiveQuery(
-    () => mineDb.kv.get(`${scopeKey}:accountDetails`).then((row) => (row?.value as AccountDetails[] | undefined)),
+    async () => ({ scope: scopeKey, value: (await mineDb.kv.get(`${scopeKey}:accountDetails`))?.value as AccountDetails[] | undefined }),
     [scopeKey],
   );
   const liveWalletDecisions = useLiveQuery(
-    () => mineDb.kv.get(`${scopeKey}:walletDecisions`).then((row) => (row?.value as WalletDecisions | undefined)),
+    async () => ({ scope: scopeKey, value: (await mineDb.kv.get(`${scopeKey}:walletDecisions`))?.value as WalletDecisions | undefined }),
     [scopeKey],
   );
   const liveBalanceOverrides = useLiveQuery(
-    () => mineDb.kv.get(`${scopeKey}:balanceOverrides`).then((row) => (row?.value as BalanceOverrides | undefined)),
+    async () => ({ scope: scopeKey, value: (await mineDb.kv.get(`${scopeKey}:balanceOverrides`))?.value as BalanceOverrides | undefined }),
     [scopeKey],
   );
 
@@ -313,24 +317,31 @@ function MineApp() {
 
   useEffect(() => {
     let active = true;
-    void migrateScopeFromLocalStorage(authUser?.id).catch((error) => {
-      if (active) console.warn("Mine could not migrate legacy data to IndexedDB.", error);
+    setReadyScope("");
+    setFailedScope("");
+    void migrateScopeFromLocalStorage(authUser?.id).then(() => {
+      if (active) setReadyScope(scopeKey);
+    }).catch((error) => {
+      if (active) {
+        console.warn("Mine could not migrate legacy data to IndexedDB.", error);
+        setFailedScope(scopeKey);
+      }
     });
     return () => { active = false; };
-  }, [authUser?.id]);
+  }, [authUser?.id, scopeKey]);
 
   useEffect(() => {
-    if (liveMessages) setTransactions(liveMessages.map((row) => row.data));
-  }, [liveMessages]);
+    if (readyScope === scopeKey && liveMessages?.scope === scopeKey) setTransactions(liveMessages.rows.map((row) => row.data));
+  }, [liveMessages, readyScope, scopeKey]);
   useEffect(() => {
-    if (liveAccountDetails) setAccountDetails(liveAccountDetails);
-  }, [liveAccountDetails]);
+    if (readyScope === scopeKey && liveAccountDetails?.scope === scopeKey && liveAccountDetails.value) setAccountDetails(liveAccountDetails.value);
+  }, [liveAccountDetails, readyScope, scopeKey]);
   useEffect(() => {
-    if (liveWalletDecisions) setWalletDecisions(liveWalletDecisions);
-  }, [liveWalletDecisions]);
+    if (readyScope === scopeKey && liveWalletDecisions?.scope === scopeKey && liveWalletDecisions.value) setWalletDecisions(liveWalletDecisions.value);
+  }, [liveWalletDecisions, readyScope, scopeKey]);
   useEffect(() => {
-    if (liveBalanceOverrides) setBalanceOverrides(liveBalanceOverrides);
-  }, [liveBalanceOverrides]);
+    if (readyScope === scopeKey && liveBalanceOverrides?.scope === scopeKey && liveBalanceOverrides.value) setBalanceOverrides(liveBalanceOverrides.value);
+  }, [liveBalanceOverrides, readyScope, scopeKey]);
   const [verificationToken] = useState(() => new URLSearchParams(window.location.search).get("verify") || "");
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("reset") || "");
   const [authDialog, setAuthDialog] = useState(() => Boolean(resetToken));
@@ -694,6 +705,7 @@ function MineApp() {
   const signOut = async () => {
     const userId = authUser?.id;
     let serverSignedOut = authUser?.offline !== true;
+    let localDataCleared = true;
     try {
       if (authUser?.offline !== true) await financeApi("/api/auth/logout", { method: "POST" });
     } catch (error) {
@@ -702,14 +714,28 @@ function MineApp() {
     } finally {
       if (serverSignedOut) clearLocalPreference("mine.pendingLogout");
       else saveLocalPreference("mine.pendingLogout", "true");
-      clearLocalAccountData(userId);
+      localDataCleared = clearLocalAccountData(userId);
+      if (userId) {
+        try {
+          await clearScopeDatabase(userId);
+        } catch (error) {
+          localDataCleared = false;
+          console.warn("Mine could not clear the signed-out account from IndexedDB.", error);
+        }
+      }
+      await syncDebtReminders([], false, getTodayAddis(), userId || "guest").catch((error) => {
+        console.warn("Mine could not cancel scheduled reminders during sign-out.", error);
+      });
       setAuthUser(null);
       setTransactions(readStoredTransactions());
       setAccountDetails(readAccountDetails());
       setWalletDecisions(readWalletDecisions());
       setBalanceOverrides(readBalanceOverrides());
       setActivePage("Dashboard");
-      notify(serverSignedOut ? "You are signed out." : "Signed out on this device. Connect to the internet to end the server session.");
+      const message = serverSignedOut
+        ? "You are signed out."
+        : "Signed out on this device. Connect to the internet to end the server session.";
+      notify(localDataCleared ? message : `${message} Some local account data could not be cleared.`);
     }
   };
 
@@ -764,7 +790,7 @@ function MineApp() {
     return matchesSearch && matchesFilter;
   }), [displayTransactions, search, filter, t]);
 
-  if (authLoading) {
+  if (authLoading || (readyScope !== scopeKey && failedScope !== scopeKey)) {
     return <div className="auth-loading-screen"><img src="/icons/mine-logo.png" alt="" /><strong>Mine</strong><span>{t("Loading your workspace…")}</span></div>;
   }
 
