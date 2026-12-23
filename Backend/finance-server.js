@@ -234,6 +234,7 @@ function createFinanceServer(options = {}) {
 
   function findSessionUser(request) {
     const token = readCookie(request, SESSION_COOKIE);
+    if (!token) return null;
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
     const session = sessions.get(tokenHash);
     if (!session) return null;
