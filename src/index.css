@@ -48,8 +48,9 @@
 
 :root {
   font-family: var(--font-sans);
-  color: var(--color-mine-dark-ink);
-  background: var(--color-mine-dark-canvas);
+  color: var(--color-mine-ink);
+  background: var(--color-mine-canvas);
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -64,17 +65,18 @@ body {
   min-width: 320px;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--color-mine-dark-canvas);
+  background: var(--color-mine-canvas);
 }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 3px solid var(--color-mine-dark-accent);
+  outline: 3px solid #4055d8;
   outline-offset: 2px;
 }
 
 /* Map @theme tokens into shell custom properties for light & dark themes */
 .app-shell {
+  color-scheme: light;
   --canvas: var(--color-mine-canvas);
   --panel: var(--color-mine-surface);
   --ink: var(--color-mine-ink);
@@ -85,6 +87,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .app-shell.dark {
+  color-scheme: dark;
   --canvas: var(--color-mine-dark-canvas);
   --panel: var(--color-mine-dark-surface);
   --ink: var(--color-mine-dark-ink);
