@@ -327,7 +327,10 @@ function createFinanceServer(options = {}) {
   const signupLimiter = makeRateLimiter(8);
   const loginLimiter = makeRateLimiter(10);
   const googleLimiter = makeRateLimiter(10);
-  const emailActionLimiter = makeRateLimiter(5);
+  const resendVerificationLimiter = makeRateLimiter(5);
+  const verifyEmailLimiter = makeRateLimiter(5);
+  const resetRequestLimiter = makeRateLimiter(5);
+  const resetConfirmLimiter = makeRateLimiter(5);
 
   async function sendAccountEmail(user, kind, token) {
     const query = kind === "verify" ? "verify" : "reset";
@@ -511,7 +514,7 @@ function createFinanceServer(options = {}) {
     response.json({ user: publicUser(user) });
   });
 
-  app.post("/api/auth/resend-verification", emailActionLimiter, async (request, response) => {
+  app.post("/api/auth/resend-verification", resendVerificationLimiter, async (request, response) => {
     if (!emailSender) return sendError(response, 503, "EMAIL_DELIVERY_UNAVAILABLE", "Email delivery is not configured. Configure SMTP before requesting verification.");
     const email = String(request.body?.email || "").trim().toLowerCase();
     const user = state.users.find((item) => item.email === email && item.active && !item.emailVerified);
@@ -525,7 +528,7 @@ function createFinanceServer(options = {}) {
     response.status(202).json({ message: "If the account needs verification, a link will be sent to that email." });
   });
 
-  app.post("/api/auth/verify-email", emailActionLimiter, async (request, response) => {
+  app.post("/api/auth/verify-email", verifyEmailLimiter, async (request, response) => {
     const token = String(request.body?.token || "");
     const hashedToken = hashToken(token);
     const user = state.users.find((item) => item.emailVerificationTokenHash === hashedToken
@@ -539,7 +542,7 @@ function createFinanceServer(options = {}) {
     response.json({ user: publicUser(user) });
   });
 
-  app.post("/api/auth/password-reset/request", emailActionLimiter, async (request, response) => {
+  app.post("/api/auth/password-reset/request", resetRequestLimiter, async (request, response) => {
     if (!emailSender) return sendError(response, 503, "EMAIL_DELIVERY_UNAVAILABLE", "Email delivery is not configured. Configure SMTP before requesting password resets.");
     const email = String(request.body?.email || "").trim().toLowerCase();
     const user = state.users.find((item) => item.email === email && item.active && item.emailVerified);
@@ -553,7 +556,7 @@ function createFinanceServer(options = {}) {
     response.status(202).json({ message: "If an active account exists for that email, a password-reset link will be sent." });
   });
 
-  app.post("/api/auth/password-reset/confirm", emailActionLimiter, async (request, response) => {
+  app.post("/api/auth/password-reset/confirm", resetConfirmLimiter, async (request, response) => {
     const token = String(request.body?.token || "");
     const password = String(request.body?.password || "");
     if (password.length < 12 || password.length > 256) {
