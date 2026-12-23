@@ -146,6 +146,12 @@ test("email accounts, owner controls, and private error reports", async () => {
     body: { event: "page_view", page: "Transactions" },
   });
   assert.equal(pageView.response.status, 204);
+  const planningPageView = await request("/api/usage", {
+    method: "POST",
+    cookie: signup.cookie,
+    body: { event: "page_view", page: "Debts & limits" },
+  });
+  assert.equal(planningPageView.response.status, 204);
   const usageImport = await request("/api/usage", {
     method: "POST",
     cookie: signup.cookie,
@@ -181,7 +187,7 @@ test("email accounts, owner controls, and private error reports", async () => {
   assert.equal(overview.response.status, 200);
   assert.equal(overview.payload.users, 1);
   assert.equal(overview.payload.totalImports, 2);
-  assert.equal(overview.payload.totalPageViews, 1);
+  assert.equal(overview.payload.totalPageViews, 2);
   assert.equal(overview.payload.accountSummarySharingUsers, 1);
   assert.equal(overview.payload.financialDataStored, true);
   assert.deepEqual(overview.payload.recentUsers[0].accountSummaries, [{

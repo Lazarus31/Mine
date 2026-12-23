@@ -656,7 +656,7 @@ function createFinanceServer(options = {}) {
     const { event } = request.body || {};
     request.user.usage ||= { imports: 0, pageViews: {} };
     if (event === "page_view") {
-      const allowedPages = new Set(["Dashboard", "Transactions", "People", "Calendar", "Analytics", "All accounts", "Settings"]);
+      const allowedPages = new Set(["Dashboard", "Transactions", "People", "Calendar", "Analytics", "Debts & limits", "All accounts", "Settings"]);
       if (!allowedPages.has(request.body.page)) return sendError(response, 400, "USAGE_PAGE_INVALID", "Usage page is invalid.");
       request.user.usage.pageViews[request.body.page] = (request.user.usage.pageViews[request.body.page] || 0) + 1;
     } else if (event === "sms_import") {
