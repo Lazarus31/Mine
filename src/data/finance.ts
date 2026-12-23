@@ -247,14 +247,25 @@ export function splitSmsText(value: string) {
 }
 
 function findDate(message: string) {
+  const isValidDate = (year: number, month: number, day: number) => {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+    const candidate = new Date(Date.UTC(year, month - 1, day));
+    return candidate.getUTCFullYear() === year && candidate.getUTCMonth() === month - 1 && candidate.getUTCDate() === day;
+  };
   const iso = message.match(/\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
-  if (iso) return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  if (iso && isValidDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))) {
+    return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  }
   const numeric = message.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2})\b/);
-  if (numeric) return `${numeric[3]}-${numeric[2].padStart(2, "0")}-${numeric[1].padStart(2, "0")}`;
+  if (numeric && isValidDate(Number(numeric[3]), Number(numeric[2]), Number(numeric[1]))) {
+    return `${numeric[3]}-${numeric[2].padStart(2, "0")}-${numeric[1].padStart(2, "0")}`;
+  }
   const monthDate = message.match(/\b(\d{1,2})\s+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(20\d{2})\b/i);
   if (!monthDate) return "";
   const month = new Date(`${monthDate[2]} 1, ${monthDate[3]}`).getMonth() + 1;
-  return `${monthDate[3]}-${String(month).padStart(2, "0")}-${monthDate[1].padStart(2, "0")}`;
+  return isValidDate(Number(monthDate[3]), month, Number(monthDate[1]))
+    ? `${monthDate[3]}-${String(month).padStart(2, "0")}-${monthDate[1].padStart(2, "0")}`
+    : "";
 }
 
 function dateFromTimestamp(timestamp: number | string | undefined) {

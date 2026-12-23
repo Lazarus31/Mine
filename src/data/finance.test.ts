@@ -236,3 +236,8 @@ test("uses the latest time when an account has multiple balances on the same day
     total: 2500,
   });
 });
+
+test("ignores invalid numeric dates in SMS messages", () => {
+  const parsed = parseSms({ body: "Telebirr: You have received ETB 300.00 from Mekdes Tadesse on 32/13/2026. Ref: TB-DATE-1.", senderId: "127" });
+  assert.equal(parsed.date, "");
+});
