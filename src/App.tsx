@@ -1144,7 +1144,7 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
       </div>}
     </div>
     <div className="table-summary"><span><strong>{results.length}</strong> {t("transactions")}</span></div>
-    {results.length ? mobile ? <TransactionRows items={results} onSelect={onSelect} search={search} pageKey="transactions"/> : <TransactionTable items={results} onSelect={onSelect} search={search} pageKey="transactions"/> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
+    {results.length ? mobile ? <TransactionRows items={results} onSelect={onSelect} search={search} pageKey="transactions" groupByDate/> : <TransactionTable items={results} onSelect={onSelect} search={search} pageKey="transactions"/> : <EmptyState title="No transactions found" detail={search ? "Try a different search or filter." : "Import a bank SMS to start organizing your money."} action={onImport} />}
   </section>;
 }
 
@@ -1179,6 +1179,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
     <div className="figma-person-heading"><div className="figma-person-avatar">{selectedPerson.name.split(" ").map(part => part[0]).slice(0, 2).join("")}</div><div><h2>{selectedPerson.name}</h2><p>{selectedPerson.phone || t("Across your wallets")} · {selectedPerson.items.length} {t("transactions")}</p></div></div>
     {readableAliases(selectedPerson).length > 0 && <p className="figma-person-alias">{t("Also known as")}: {readableAliases(selectedPerson).join(", ")}</p>}
     <div className="figma-person-totals"><article><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></article><article><span>{t("Money sent")}</span><strong className="negative-text">{money(selectedPerson.sent)}</strong></article></div>
+    <section className="figma-person-identities"><div><strong>{t("Matched identities")}</strong><span>{t("Transactions with this name across providers")}</span></div><div className="figma-provider-matches">{[...new Set(selectedPerson.items.map(item => item.provider))].map(provider => <span className="figma-provider-match" key={provider}><ProviderLogo name={provider}/><span>{t(provider)}</span><small>{selectedPerson.items.filter(item => item.provider === provider).length}</small></span>)}</div></section>
     <section className="figma-person-activity"><div className="figma-section-head"><h3>{t("Transactions")}</h3><span>{selectedPerson.items.length}</span></div><TransactionRows items={selectedPerson.items} onSelect={onSelect} pageKey={`person-${selectedPerson.key}`}/></section>
   </section>;
   const threadContent = selectedPerson && (
@@ -1482,12 +1483,20 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
   </section></div>;
 }
 
-function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-rows" }: TransactionListProps & { search?: string; pageKey?: string }) {
+function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-rows", groupByDate = false }: TransactionListProps & { search?: string; pageKey?: string; groupByDate?: boolean }) {
   const { language } = useContext(LanguageContext);
   const t = useTranslate();
   const paging = useListPaging(items.length, search, pageKey, 50);
   const visible = items.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
-  return <div className="transaction-rows">{visible.map(item => {
+  const groups = visible.reduce<Array<{ date: string; items: Transaction[] }>>((result, item) => {
+    const date = item.date || "";
+    const current = result[result.length - 1];
+    if (current && current.date === date) current.items.push(item);
+    else result.push({ date, items: [item] });
+    return result;
+  }, []);
+  const groupLabel = (date: string) => date ? new Intl.DateTimeFormat(language === "am" ? "am-ET-u-ca-gregory" : "en-ET", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${date.slice(0, 10)}T12:00:00Z`)) : t("Date not provided");
+  return <div className={`transaction-rows${groupByDate ? " grouped-transaction-rows" : ""}`}>{groups.map(group => <section className="transaction-date-group" key={group.date || group.items[0]?.id}>{groupByDate && <div className="transaction-date-heading"><strong>{groupLabel(group.date)}</strong><span>{group.items.length} {t("transactions")}</span></div>}{group.items.map(item => {
     const reason = t(transactionReason(item));
     const party = item.person || (item.type === "in" ? item.sender : item.receiver) || reason;
     const wallet = [providerInitials(item.provider), item.account].filter(Boolean).join(" · ");
@@ -1510,7 +1519,7 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
         {item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")}/>}
       </span>
     </button>;
-  })}{(pageKey === "transactions" || items.length > paging.pageSize) && <RecordPagination total={items.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(items.length / size) - 1))); }}/>}</div>;
+  })}</section>)}{(pageKey === "transactions" || items.length > paging.pageSize) && <RecordPagination total={items.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(items.length / size) - 1))); }}/>}</div>;
 }
 
 function TransactionTable({ items, onSelect, search = "", pageKey = "transactions" }: TransactionListProps & { search?: string; pageKey?: string }) {
