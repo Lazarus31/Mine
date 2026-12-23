@@ -221,6 +221,7 @@ function App() {
       console.error("Mine could not save the language preference.", error);
     }
   }, [language]);
+
   return <LanguageContext.Provider value={{ language, setLanguage }}><MineApp /></LanguageContext.Provider>;
 }
 
@@ -242,6 +243,10 @@ function MineApp() {
   const toggleHideAmounts = useUiStore((s) => s.toggleHideAmounts);
   const darkMode = useUiStore((s) => s.darkMode);
   const setDarkMode = useUiStore((s) => s.setDarkMode);
+  useEffect(() => {
+    document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", darkMode ? "#0b0f14" : "#f5f7f8");
+  }, [darkMode]);
   const menuOpen = useUiStore((s) => s.menuOpen);
   const setMenuOpen = useUiStore((s) => s.setMenuOpen);
   const toggleMenuOpen = useUiStore((s) => s.toggleMenuOpen);
@@ -832,7 +837,7 @@ function MineApp() {
       <main className="main-area">
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={toggleMenuOpen} aria-label={t(menuOpen ? "Close navigation menu" : "Open menu")} aria-expanded={menuOpen}><Menu size={20} /></button>
-          <div className="mobile-brand-row"><div className="avatar avatar-user">{authUser ? authUser.email.slice(0, 1).toUpperCase() : "M"}</div><span><strong>{authUser?.email?.split("@")[0] || "Mine"}</strong><small>{authUser?.offline ? t("Offline account") : authUser ? t("Personal account") : t("Local demo")}</small></span></div>
+          <div className="mobile-brand-row"><div className="mobile-brand-mark"><img src="/icons/mine-logo.png" alt="" /></div><span><strong>Mine</strong><small>{authUser?.offline ? t("Offline account") : authUser ? t("Personal account") : t("Local demo")}</small></span></div>
             <div className="breadcrumbs"><span>Mine</span><span className="crumb-slash">/</span><strong>{t(activePage)}</strong></div>
           <div className="top-actions">
             <button className="icon-button mobile-settings" onClick={() => setActivePage("Settings")} aria-label={t("Settings")}><Settings size={20}/></button>
