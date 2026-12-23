@@ -19,7 +19,7 @@ import { attachLinkedWallets, selectWallets, walletKey, type WalletDecisions } f
 import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
 import { useLiveQuery } from "dexie-react-hooks";
-import { counterpartyAccount, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
+import { counterpartyAccount, normalizeContactName, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
 import { clearScopeDatabase, getScopeKey, migrateScopeFromLocalStorage, mineDb, putScopeKv, replaceScopeTransactions } from "./db/mineDb.ts";
 import { useUiStore } from "./store/uiStore.ts";
 import { transitionListPage } from "./data/list-pagination.ts";
@@ -1153,6 +1153,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
   const paging = useListPaging(people.length, query, "people", 40);
   const pagePeople = people.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
   const selectedPerson = person ? people.find(entry => entry.key === person.key) || person : null;
+  const readableAliases = (entry: PersonGroup) => [...new Set((entry.aliasNames || []).filter((alias) => normalizeContactName(alias) !== entry.key))];
   useEffect(() => {
     if (!selectedPerson) return undefined;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setPerson(null); };
@@ -1164,9 +1165,12 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
       <header className="receipt-header">
         <div>
           <h2>{selectedPerson.name}</h2>
-          {selectedPerson.aliasNames && selectedPerson.aliasNames.length > 0 && (
-            <div className="thread-aliases" aria-label={t("Also seen as")}>
-              {selectedPerson.aliasNames.map((alias) => <span className="thread-alias-badge" key={alias}>{alias}</span>)}
+          {readableAliases(selectedPerson).length > 0 && (
+            <div className="person-name-variants">
+              <span>{t("Other name spellings")}</span>
+              <div className="thread-aliases" aria-label={t("Other name spellings")}>
+                {readableAliases(selectedPerson).map((alias) => <span className="thread-alias-badge" key={alias}>{alias}</span>)}
+              </div>
             </div>
           )}
         </div>
@@ -1178,19 +1182,19 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
     </>
   );
   return <>
-    <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} />{query && <button type="button" onClick={() => setQuery("")} aria-label={t("Clear search")}><X size={15}/></button>}</div><span className="muted-copy">{people.length} {t("people found")}</span></div>
+    <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} />{query && <button type="button" onClick={() => setQuery("")} aria-label={t("Clear search")}><X size={15}/></button>}</div><span className="muted-copy">{people.length} {t("people found")}</span><p className="people-grouping-note">{t("Each person appears once. Counts include their transactions across banks and wallets.")}</p></div>
     <div className={`people-split-layout${selectedPerson && isDesktop ? " has-selection" : ""}`}>
       <div>
         {people.length ? <section className="people-grid">{pagePeople.map(entry => <button className={`panel person-card${selectedPerson?.key === entry.key ? " active-thread" : ""}`} key={entry.key} onClick={() => setPerson(entry)}>
           <div className="person-card-top">
             <div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div>
-            <span className="thread-count-badge" title={`${entry.matchCount ?? entry.items.length} matches`}>{entry.matchCount ?? entry.items.length}</span>
+          <span className="thread-count-badge" aria-label={`${entry.items.length} transactions`} title={`${entry.items.length} transactions`}>{entry.items.length}</span>
           </div>
           <h3>{entry.name}</h3>
           <p>{entry.phone || entry.items.length + " " + t("transactions")}</p>
           {entry.latestSnippet && <p className="thread-snippet">{entry.latestSnippet}</p>}
-          {entry.aliasNames && entry.aliasNames.length > 0 && (
-            <div className="thread-aliases">{entry.aliasNames.slice(0, 2).map((alias) => <span className="thread-alias-badge" key={alias}>{alias}</span>)}</div>
+          {readableAliases(entry).length > 0 && (
+            <div className="person-name-variants"><span>{t("Other spellings")}</span><div className="thread-aliases">{readableAliases(entry).slice(0, 2).map((alias) => <span className="thread-alias-badge" key={alias}>{alias}</span>)}</div></div>
           )}
           <div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div>
         </button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here."/>}
