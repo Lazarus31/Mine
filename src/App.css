@@ -913,7 +913,24 @@ button { -webkit-tap-highlight-color:transparent; }
   .person-card-stats { grid-column:1 / -1; display:flex; flex-direction:row; justify-content:space-between; gap:8px; margin-top:8px; }
   .person-card-stats span { display:flex; flex-direction:column; align-items:flex-start; gap:3px; font-size:11px; }
   .person-card-stats strong { font-size:14px; }
-  .receipt-sheet { width:100%; max-height:calc(100dvh - 12px); padding:16px 18px max(18px,env(safe-area-inset-bottom)); }
+  .modal-backdrop.receipt-backdrop { z-index:80; display:block; overflow-y:auto; padding:0; background:var(--canvas); }
+  .modal.receipt-sheet { width:100%; min-height:100dvh; max-height:none; overflow:visible; padding:calc(12px + env(safe-area-inset-top,0px)) 20px calc(28px + env(safe-area-inset-bottom,0px)); border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
+  .receipt-header { min-height:44px; }
+  .receipt-header>div { color:#3449cb; }
+  .receipt-header h2 { font-size:16px; }
+  .receipt-hero { align-items:flex-start; gap:10px; margin:22px 0 18px; padding:22px; border-radius:22px; color:#e0e5ff; background:radial-gradient(ellipse at 100% 0%,#5269df 0%,transparent 55%),linear-gradient(120deg,#283dba,#1f2d80 78%); }
+  .receipt-hero strong { color:#fff; font-size:clamp(30px,8vw,40px); letter-spacing:-1.2px; }
+  .receipt-direction.in,.receipt-direction.out { color:#eef0ff; background:#ffffff1c; }
+  .receipt-provider { display:flex; align-items:center; gap:8px; color:#e0e5ff; font-size:14px; }
+  .receipt-provider .provider-logo { width:27px; height:27px; border-radius:8px; background:#fff; }
+  .receipt-open { background:#3449cb; }
+  .receipt-unavailable { padding:14px; border:1px solid var(--line); background:var(--panel); font-size:14px; }
+  .receipt-fields { margin-top:19px; }
+  .receipt-fields>div { min-height:54px; gap:16px; }
+  .receipt-fields span { font-size:13px; }
+  .receipt-fields strong { max-width:62%; font-size:14px; }
+  .receipt-category { align-items:flex-start; flex-direction:column; margin-top:18px; }
+  .receipt-category select { width:100%; }
 }
 @media(max-width:360px) {
   .transaction-card-head { grid-template-columns:34px minmax(0,1fr) auto; gap:6px; }
