@@ -109,7 +109,7 @@ Build and run the app on a device from Android Studio. Mine asks for SMS permiss
 - Dark graphite interface inspired by the attached wallet and calendar references.
 - Calculated dashboard, transaction history, search, people profiles, calendar, and analytics.
 - Paste an SMS, import `.txt`/`.csv` exports, or scan supported sender messages on Android. CBE, Telebirr, Bank of Abyssinia, and Dashen are detected; other formats use the generic parser.
-- Account cards show provider, saved account/holder names, a masked account number, and the latest SMS-confirmed balance. When adding account details, Mine discards the full number and only saves its last four digits.
+- Account cards show provider, saved account/holder names, a masked account number, and the latest SMS-confirmed balance. If you manually add a full account number for copying, it is stored locally on this device and is never uploaded.
 - Google sign-in (when configured) and email/password sign-up and sign-in; passwords are stored as salted scrypt hashes. Use a password with at least 12 characters.
 - Owner console for reviewing up to 50 recent users, managing access, resolving redacted reports, and viewing opted-in usage metrics and account summaries.
 
@@ -126,6 +126,6 @@ The finance API listens on port `1081`; the frontend and owner console run on po
 
 The PostgreSQL deployment still serializes the app state through one JSONB record and supports one API instance. It is suitable for a small MVP, not multi-instance scaling or high write volume. A future scale-up should normalize users, sessions, reports, and shared summaries into separate tables. Sign-up, sign-in, Google sign-in, and email actions have request limits; unverified accounts expire after 24 hours. See [Backend/DEPLOYMENT.md](Backend/DEPLOYMENT.md) for production setup.
 
-Transaction records and redacted original SMS are stored in browser `localStorage` and are **not encrypted at rest**. Full account numbers found in SMS are masked before storage, and account numbers entered on the account-details form are discarded after their last four digits are saved. Names, amounts, and other message details may remain in the redacted text. Sign-out clears that account's local Mine data. Do not use shared devices for sensitive records. The Android companion requires explicit inbox permission and processes matching messages locally; iOS and browser builds use manual import. Never enter banking passwords or PINs.
+Transaction records and redacted original SMS are stored in browser `localStorage` and are **not encrypted at rest**. Full account numbers found in SMS are masked in the redacted message text before storage, while account numbers explicitly saved via the account-details form remain locally on this device (and are never uploaded). Names, amounts, and other message details may remain in the redacted text. Sign-out clears that account's local Mine data. Do not use shared devices for sensitive records. The Android companion requires explicit inbox permission and processes matching messages locally; iOS and browser builds use manual import. Never enter banking passwords or PINs.
 
 Sample transactions are clearly labeled demo data and are removed after the first successful real import.
