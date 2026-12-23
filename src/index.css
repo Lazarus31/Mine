@@ -2,10 +2,54 @@
 @import "@fontsource-variable/noto-sans-ethiopic";
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Geist Variable", "Noto Sans Ethiopic Variable", Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Core Mine palette tokens (Tailwind v4 CSS-first @theme) */
+  --color-mine-canvas: #f4f7f4;
+  --color-mine-surface: #ffffff;
+  --color-mine-surface-muted: #edf2ee;
+  --color-mine-ink: #17241c;
+  --color-mine-muted: #58695e;
+  --color-mine-border: #dce5dd;
+  --color-mine-accent: #14845a;
+  --color-mine-accent-strong: #0f6b48;
+  --color-mine-accent-soft: #e9f5ee;
+  --color-mine-warning: #d9822b;
+  --color-mine-danger: #c64b3e;
+  --color-mine-info: #3a7ab8;
+
+  /* Dark mode tokens */
+  --color-mine-dark-canvas: #101513;
+  --color-mine-dark-surface: #18201c;
+  --color-mine-dark-surface-elevated: #202a25;
+  --color-mine-dark-ink: #eef4f0;
+  --color-mine-dark-muted: #a1b0a6;
+  --color-mine-dark-border: #2e3a33;
+  --color-mine-dark-accent: #74d6a3;
+  --color-mine-dark-accent-soft: #1f3428;
+
+  /* Radii & Shadows */
+  --radius-card: 1.125rem;
+  --radius-control: 0.75rem;
+  --radius-pill: 9999px;
+  --shadow-card: 0 2px 6px rgb(20 40 28 / 0.04), 0 12px 28px rgb(20 40 28 / 0.04);
+  --shadow-modal: 0 24px 64px rgb(5 15 10 / 0.35);
+
+  /* Category chart swatches */
+  --swatch-0: #48a978;
+  --swatch-1: #e49a58;
+  --swatch-2: #6b8dd6;
+  --swatch-3: #9c74d1;
+  --swatch-4: #4fa3b8;
+  --swatch-5: #d46d7a;
+}
+
 :root {
-  font-family: "Geist Variable", "Noto Sans Ethiopic Variable", Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #edf0ef;
-  background: #111314;
+  font-family: var(--font-sans);
+  color: var(--color-mine-dark-ink);
+  background: var(--color-mine-dark-canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -15,7 +59,111 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; min-height:100dvh; background:#111314; }
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-mine-dark-canvas);
+}
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #a9dec4; outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--color-mine-dark-accent);
+  outline-offset: 2px;
+}
+
+/* Map @theme tokens into shell custom properties for light & dark themes */
+.app-shell {
+  --canvas: var(--color-mine-canvas);
+  --panel: var(--color-mine-surface);
+  --ink: var(--color-mine-ink);
+  --muted: var(--color-mine-muted);
+  --line: var(--color-mine-border);
+  --green: var(--color-mine-accent);
+  --shadow: var(--shadow-card);
+}
+
+.app-shell.dark {
+  --canvas: var(--color-mine-dark-canvas);
+  --panel: var(--color-mine-dark-surface);
+  --ink: var(--color-mine-dark-ink);
+  --muted: var(--color-mine-dark-muted);
+  --line: var(--color-mine-dark-border);
+  --green: var(--color-mine-dark-accent);
+  --shadow: none;
+}
+
+/* Consolidated thread aliases & unified search preview styles */
+.thread-aliases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.thread-alias-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--green) 10%, var(--panel));
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.thread-snippet {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Responsive two-pane People thread layout on desktop */
+.people-split-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 960px) {
+  .people-split-layout.has-selection {
+    grid-template-columns: minmax(320px, 0.95fr) minmax(0, 1.25fr);
+    align-items: start;
+  }
+}
+
+.person-card.active-thread {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--green) 24%, transparent);
+}
+
+.people-thread-pane {
+  padding: 18px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  position: sticky;
+  top: 78px;
+  max-height: calc(100dvh - 104px);
+  overflow-y: auto;
+}
