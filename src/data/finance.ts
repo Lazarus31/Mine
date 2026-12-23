@@ -388,7 +388,7 @@ export function refreshTransactionMeaning(item: Transaction): Transaction {
     ...item, ...meaning,
     ...(parsed ? {
       person: parsed.person || "", sender: parsed.sender || "", receiver: parsed.receiver || "",
-      phone: parsed.phone || "", sourceAccount: parsed.sourceAccount, destinationAccount: parsed.destinationAccount,
+      phone: parsed.phone || item.phone || "", sourceAccount: parsed.sourceAccount, destinationAccount: parsed.destinationAccount,
       ownerNameHint: parsed.ownerNameHint, account: parsed.account,
     } : {
       person: isPlaceholderParty(item.person) ? "" : item.person,

@@ -8,6 +8,7 @@ import {
   getReceiptDetails,
   parseSms as parseRaw,
   redactSmsText,
+  refreshTransactionMeaning,
   transactionFingerprint,
 } from "./finance.ts";
 
@@ -240,4 +241,13 @@ test("uses the latest time when an account has multiple balances on the same day
 test("ignores invalid numeric dates in SMS messages", () => {
   const parsed = parseSms({ body: "Telebirr: You have received ETB 300.00 from Mekdes Tadesse on 32/13/2026. Ref: TB-DATE-1.", senderId: "127" });
   assert.equal(parsed.date, "");
+});
+
+test("preserves extracted phone numbers when refreshing redacted transactions", () => {
+  const original = "Telebirr: You have received ETB 300.00 from Mekdes Tadesse (+251911223344) on 17/12/2026. Ref: TB-PHONE-1.";
+  const parsed = parseSms({ body: original, senderId: "127" });
+  assert.equal(parsed.phone, "+251911223344");
+
+  const refreshed = refreshTransactionMeaning(parsed);
+  assert.equal(refreshed.phone, "+251911223344");
 });
