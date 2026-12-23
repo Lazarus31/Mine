@@ -30,6 +30,8 @@ public class SmsInboxPlugin extends Plugin {
     private static final Pattern DIRECTION = Pattern.compile(
         "(?i)\\b(received|credited|deposit(?:ed)?|refund(?:ed)?|sent|debited|deducted|charged|withdraw(?:n|al)|cash out|paid|purchase(?:d|s)?|payment|transferred|bought|recharged|airtime|data|bundle|package)\\b|ገቢ|ወጪ|ተቀበለ|ተከፈለ|ተቀነሰ"
     );
+    private static final Pattern CBE_WORD = Pattern.compile("\\bcbe\\b");
+    private static final Pattern BOA_WORD = Pattern.compile("\\bboa\\b");
 
     @PluginMethod
     public void scan(PluginCall call) {
@@ -106,9 +108,9 @@ public class SmsInboxPlugin extends Plugin {
             || searchable.contains("ethio telecom")
             || searchable.contains("ethiotelecom")
             || searchable.contains("commercial bank of ethiopia")
-            || searchable.matches("(?s).*\\bcbe\\b.*")
+            || CBE_WORD.matcher(searchable).find()
             || searchable.contains("bank of abyssinia")
-            || searchable.matches("(?s).*\\bboa\\b.*")
+            || BOA_WORD.matcher(searchable).find()
             || searchable.contains("dashen");
     }
 
