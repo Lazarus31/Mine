@@ -1063,6 +1063,12 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
   const paging = useListPaging(people.length, query, "people", 40);
   const pagePeople = people.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
   const selectedPerson = person ? allPeople.find(entry => entry.key === person.key) || person : null;
+  useEffect(() => {
+    if (!selectedPerson) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setPerson(null); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedPerson, setPerson]);
   return <>
     <div className="people-toolbar"><div className="search-field"><Search size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search people or phone numbers...")} aria-label={t("Search people or phone numbers...")} /><span className="visually-hidden">{t("Search people or phone numbers...")}</span></div><span className="muted-copy">{people.length} {t("people found")}</span></div>
     {people.length ? <section className="people-grid">{pagePeople.map(entry => <button className="panel person-card" key={entry.key} onClick={() => setPerson(entry)}>
