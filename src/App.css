@@ -78,6 +78,26 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
 .app-shell.dark { --ink:#eceeed; --muted:#9ba1a3; --line:#34383a; --canvas:#111314; --panel:#1b1e20; --green:#77c99a; --shadow:none; }
 .dark .sidebar { background:#17191b; border-color:#303437; }
 .dark .nav-link { color:#b3b8ba; }
+
+/* Figma-inspired app-wide layout and mobile visual system. */
+.app-shell { --canvas:#f5f7f8; --panel:#fff; --line:#e2e7eb; --ink:#17212b; --muted:#667482; --green:#059669; --shadow:0 2px 6px #182b3a08,0 12px 30px #182b3a0a; }
+.app-shell.dark { --canvas:#0b0f14; --panel:#121820; --line:#1e2733; --ink:#f1f5f9; --muted:#94a3b8; --green:#10b981; --shadow:none; }
+.sidebar { border-right-color:var(--line); }
+.brand-mark { border-radius:12px; }
+.nav-link { min-height:42px; border-radius:11px; font-size:13px; }
+.nav-link.active { background:color-mix(in srgb,var(--green) 11%,var(--panel)); color:var(--green); }
+.topbar { min-height:64px; }
+.page-content { max-width:1560px; margin-inline:auto; }
+.panel,.metric-card,.wallet-card,.person-card,.transaction-card { border-radius:18px; }
+.panel,.metric-card { border-color:var(--line); }
+.page-heading h1 { letter-spacing:-.045em; }
+.button,.icon-button,.filter-button { border-radius:12px; }
+@media(max-width:760px) {
+  .topbar { min-height:58px; }
+  .page-content { padding-top:18px; }
+  .bottom-nav { background:color-mix(in srgb,var(--panel) 94%,transparent); backdrop-filter:blur(16px); border-top:1px solid var(--line); }
+  .mobile-tab.active { color:var(--green); }
+}
 .dark .nav-link:hover { background:#25282a; }
 .dark .nav-link.active { color:#a0e3bb; background:#25382e; }
 .dark .nav-count { color:#c0d8c8; background:#303733; }
