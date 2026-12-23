@@ -1077,6 +1077,10 @@ input:focus-visible,select:focus-visible,button:focus-visible {
 .record-page-actions { display:flex; align-items:center; gap:8px; }
 .record-page-actions>span { min-width:78px; text-align:center; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
 .record-page-actions .button { min-height:42px; padding-inline:12px; }
+.people-grouping-note { flex-basis:100%; margin:0; color:var(--muted); font-size:13px; line-height:1.45; }
+.person-name-variants { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin-top:8px; }
+.person-name-variants>span { color:var(--muted); font-size:11px; font-weight:600; }
+.person-name-variants .thread-aliases { margin:0; }
 @media(max-width:760px) {
   .record-pagination { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px; }
   .record-pagination>label { grid-column:1; }
