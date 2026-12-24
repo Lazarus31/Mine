@@ -1,5 +1,5 @@
 import type { Transaction } from "../models.ts";
-import { isPlaceholderParty, transactionContent, transactionMeaning } from "./transaction-meaning.ts";
+import { isPlaceholderParty, isStandaloneBankFee, transactionContent, transactionMeaning } from "./transaction-meaning.ts";
 export const PROVIDERS = [
   "Dashen Bank",
   "Bank of Abyssinia",
@@ -155,7 +155,7 @@ function findTransferRecipient(message: string) {
 }
 
 function findTransactionFees(message: string) {
-  const labels = /(?:service\s+(?:charge|fee)|transaction\s+fee|\bvat(?:\s*\([^)]*\))?(?:\s+on\s+(?:the\s+)?service\s+fee)?|\bdisaster\s+recovery(?:\s*\([^)]*\))?|\bfee\b|\bcharge\b)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/gi;
+  const labels = /(?:service\s+(?:charge|fee)|transaction\s+fee|\bcommission\b|\bvat(?:\s*\([^)]*\))?(?:\s+on\s+(?:the\s+)?service\s+fee)?|\bdisaster\s+recovery(?:\s*\([^)]*\))?|\bfee\b|\bcharge\b)\s*(?:of|is|:)?\s*(?:(?:ETB|Birr|Br)\s*)?([\d,]+(?:\.\d{1,2})?)/gi;
   let total = 0;
   let match;
   while ((match = labels.exec(message))) {
@@ -324,7 +324,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const reference = findReference(message);
   const balanceMatch = message.match(/(?:balance|bal)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i)
     || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
-  const fee = findTransactionFees(message);
+  const fee = isStandaloneBankFee(message) ? 0 : findTransactionFees(message);
   const feeBreakdown = findFeeBreakdown(message, fee);
   const partyText = type === "in"
     ? content.match(/\bfrom\s+[^.\n]{1,100}/i)?.[0] || ""
@@ -410,6 +410,7 @@ export function parseSmsBatch(messages: Parameters<typeof parseSms>[0][]) {
 export function cashFlowAmount(item: Partial<Transaction>) {
   const amount = Number(item?.amount) || 0;
   if (item?.type !== "out") return amount;
+  if (item.category === "Bank fees" || isStandaloneBankFee(item.original || "")) return amount;
   if (item.totalAmount == null) return Math.round((amount + (Number(item.fee) || 0)) * 100) / 100;
   const reportedTotal = Number(item.totalAmount);
   return Number.isFinite(reportedTotal) && reportedTotal >= amount ? reportedTotal : amount;
