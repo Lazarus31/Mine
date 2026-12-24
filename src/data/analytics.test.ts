@@ -29,3 +29,12 @@ test("shows only funded categories and allocates charges once", () => {
   assert.deepEqual(result.groups.map(group => group.name).sort(), ["Bank fees", "Deposits", "Transfers"]);
   assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 7);
 });
+
+test("a transfer with a 3000 birr total shows only its actual fee under Bank fees", () => {
+  const transfer: Transaction = { id: "transfer", provider: "CBE", type: "out", amount: 2995, totalAmount: 3000, fee: 5, category: "Bank fees", description: "Bank transfer", date: "2026-12-20", original: "You transferred ETB 2995.00 to Alex (2519****0000). The transaction fee is ETB 5.00." };
+  const result = buildAnalytics([transfer], "This month", "2026-12-21");
+  assert.equal(result.totals.out, 3000);
+  assert.equal(result.fees, 5);
+  assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 2995);
+  assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 5);
+});
