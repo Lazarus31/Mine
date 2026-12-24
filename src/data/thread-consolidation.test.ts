@@ -24,7 +24,7 @@ test("groupTransactionsByPerson merges strictly by normalized name with aliasNam
   const items = [
     makeTx("tx-2", "  ABebe   Alemu ", 500, "out", "2026-12-10", "14:00", { phone: "+251911000001" }),
     makeTx("tx-1", "Abebe Alemu", 200, "in", "2026-12-08", "09:15", { phone: "+251922000002" }),
-    makeTx("tx-3", "abébe alemu", 150, "out", "2026-12-12", "18:30"),
+    makeTx("tx-3", "abebe alemu", 150, "out", "2026-12-12", "18:30"),
   ];
   const threads = groupTransactionsByPerson(items);
   assert.equal(threads.length, 1);
@@ -38,6 +38,18 @@ test("groupTransactionsByPerson merges strictly by normalized name with aliasNam
   assert.ok(thread.latestSnippet?.includes("150.00"));
   assert.ok((thread.rawNames || []).length >= 2);
   assert.ok((thread.aliasNames || []).length >= 1);
+});
+
+test("merges identical names across banks and keeps different spellings separate", () => {
+  const items = [
+    makeTx("a", "Abenezer Zerihun", 10, "in", "2026-12-01", "10:00", { provider: "Telebirr" }),
+    makeTx("b", "abenezer   zerihun", 20, "out", "2026-12-02", "11:00", { provider: "Commercial Bank of Ethiopia" }),
+    makeTx("c", "Abenezer Zerhun", 30, "out", "2026-12-03", "12:00", { provider: "Bank of Abyssinia" }),
+    makeTx("d", "Abenézer Zerihun", 40, "in", "2026-12-04", "13:00"),
+  ];
+  const groups = groupTransactionsByPerson(items);
+  assert.equal(groups.length, 3);
+  assert.equal(groups.find(group => group.key === "abenezer zerihun")?.items.length, 2);
 });
 
 test("searchConsolidatedPeople returns one consolidated thread per normalized name", () => {
