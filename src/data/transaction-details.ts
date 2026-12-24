@@ -32,13 +32,43 @@ export function normalizeContactName(value?: string): string {
 }
 
 export function contactSpellingKey(value?: string): string {
-  return String(value || "").normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+  return normalizeContactName(value);
 }
 
 // Ethiopian names commonly use a first name and father's name. A third name
-// may be present in one bank's message and absent in another's.
+// may be present in one bank's message and absent in another's. Accent and
+// case differences do not split a person across providers.
 export function contactGroupKey(value?: string): string {
-  return contactSpellingKey(value).split(" ").slice(0, 2).join(" ");
+  return normalizeContactName(value).split(" ").slice(0, 2).join(" ");
+}
+
+function nameCaseScore(value: string) {
+  const words = value.split(" ").filter(Boolean);
+  return words.reduce((score, word) => {
+    const letters = [...word].filter(char => /\p{L}/u.test(char));
+    if (letters.length < 2) return score;
+    const [first, ...rest] = letters;
+    const isTitleCase = first === first.toLocaleUpperCase() && rest.every(char => char === char.toLocaleLowerCase());
+    const isAllCaps = letters.every(char => char === char.toLocaleUpperCase());
+    return score + (isTitleCase ? 10 : isAllCaps ? -2 : 0);
+  }, 0);
+}
+
+function titleCaseName(value: string) {
+  return value.replace(/(^|\s)(\p{L})([\p{L}\p{M}'’-]*)/gu, (_match, space: string, first: string, rest: string) =>
+    space + first.toLocaleUpperCase() + rest.toLocaleLowerCase());
+}
+
+function preferredDisplayName(rawNames: string[]) {
+  const candidates = [...new Set(rawNames.map(name => name.replace(/\s+/g, " ").trim()).filter(Boolean))];
+  candidates.sort((a, b) => nameCaseScore(b) - nameCaseScore(a) || b.length - a.length || a.localeCompare(b));
+  const chosen = candidates[0] || "";
+  const words = chosen.split(" ").filter(Boolean);
+  const isUniformCase = words.every(word => {
+    const letters = [...word].filter(char => /\p{L}/u.test(char));
+    return letters.length < 2 || letters.every(char => char === char.toLocaleLowerCase()) || letters.every(char => char === char.toLocaleUpperCase());
+  });
+  return isUniformCase ? titleCaseName(chosen) : chosen;
 }
 
 function rawPartyName(item: TransactionDetails): string {
@@ -86,23 +116,11 @@ function latestSnippetFor(item: Transaction): string {
  * character in the father's name only when there is one unambiguous match.
  */
 export function groupTransactionsByPerson(items: Transaction[]): PersonGroup[] {
-  const groups = new Map<string, PersonGroup & { _rawSet: Set<string> }>();
-  const keys = new Set(items.map(item => contactGroupKey(rawPartyName(item))).filter(Boolean));
-  const resolveKey = (name: string) => {
-    const key = contactGroupKey(name);
-    const [first, father] = key.split(" ");
-    if (!father || father.length < 7) return key;
-    const candidates = new Set<string>();
-    for (let i = 0; i < father.length; i++) {
-      const shorter = `${first} ${father.slice(0, i)}${father.slice(i + 1)}`;
-      if (keys.has(shorter)) candidates.add(shorter);
-    }
-    return candidates.size === 1 ? [...candidates][0] : key;
-  };
+  const groups = new Map<string, PersonGroup & { _rawSet: Set<string>; _identifierSet: Set<string> }>();
   for (const item of items) {
     const rawName = rawPartyName(item);
     if (!rawName || /^(?:unknown|download|telecom|not identified)$/i.test(rawName)) continue;
-    const key = item.personGroupId ? `manual:${item.personGroupId}` : resolveKey(rawName);
+    const key = item.personGroupId ? `manual:${item.personGroupId}` : contactGroupKey(rawName);
     if (!key) continue;
     const account = counterpartyAccount(item);
     let group = groups.get(key);
@@ -120,23 +138,28 @@ export function groupTransactionsByPerson(items: Transaction[]): PersonGroup[] {
         latestTime: "",
         latestSnippet: "",
         _rawSet: new Set<string>(),
+        _identifierSet: new Set<string>(),
       };
       groups.set(key, group);
     }
     group._rawSet.add(rawName);
+    if (account) group._identifierSet.add(account);
     group.items.push(item);
     if (!group.phone && account) group.phone = account;
     if (item.type === "in") group.received += item.amount;
     else group.sent += item.amount;
   }
 
-  return [...groups.values()].map(({ _rawSet, ...group }) => {
+  return [...groups.values()].map(({ _rawSet, _identifierSet, ...group }) => {
     const sortedItems = [...group.items].sort(chronologicalCompare);
     const rawNames = [..._rawSet];
-    const aliasNames = rawNames.filter((n) => n !== group.name);
+    const name = preferredDisplayName(rawNames) || group.name;
+    const aliasNames = rawNames.filter((n) => contactSpellingKey(n) !== contactSpellingKey(name));
     const newest = sortedItems[sortedItems.length - 1];
     return {
       ...group,
+      name,
+      identifiers: [..._identifierSet].sort((a, b) => a.localeCompare(b)),
       items: sortedItems,
       rawNames,
       aliasNames,
