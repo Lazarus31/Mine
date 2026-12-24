@@ -32,11 +32,26 @@ public class SmsInboxPlugin extends Plugin {
     );
     private static final Pattern CBE_WORD = Pattern.compile("\\bcbe\\b");
     private static final Pattern BOA_WORD = Pattern.compile("\\bboa\\b");
+    private static final Pattern FAILED = Pattern.compile(
+        "\\b(?:insufficient\\s+(?:account\\s+)?(?:balance|funds)|(?:transaction|payment|transfer|withdrawal)\\s+(?:has\\s+)?(?:failed|declined|rejected|unsuccessful)|(?:failed|declined|rejected|unsuccessful)\\s+(?:transaction|payment|transfer|withdrawal))\\b",
+        Pattern.CASE_INSENSITIVE
+    );
 
     @PluginMethod
     public void scan(PluginCall call) {
         if (getPermissionState("sms") != PermissionState.GRANTED) {
             requestPermissionForAlias("sms", call, "smsPermissionCallback");
+            return;
+        }
+        scanInbox(call);
+    }
+
+    @PluginMethod
+    public void scanGranted(PluginCall call) {
+        if (getPermissionState("sms") != PermissionState.GRANTED) {
+            JSObject result = new JSObject();
+            result.put("messages", new JSArray());
+            call.resolve(result);
             return;
         }
         scanInbox(call);
@@ -115,6 +130,8 @@ public class SmsInboxPlugin extends Plugin {
     }
 
     private boolean isTransactionMessage(String body) {
-        return body != null && AMOUNT.matcher(body).find() && DIRECTION.matcher(body).find();
+        return body != null
+            && !FAILED.matcher(body).find()
+            && AMOUNT.matcher(body).find() && DIRECTION.matcher(body).find();
     }
 }
