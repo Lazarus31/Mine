@@ -15,7 +15,7 @@ export interface MineUser {
 }
 export interface PersonGroup {
   key: string; name: string; phone: string; items: Transaction[]; received: number; sent: number;
-  aliasNames?: string[]; rawNames?: string[]; latestDate?: string; latestTime?: string; latestSnippet?: string;
+  identifiers?: string[]; aliasNames?: string[]; rawNames?: string[]; latestDate?: string; latestTime?: string; latestSnippet?: string;
   matchCount?: number;
 }
 
