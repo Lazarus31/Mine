@@ -410,7 +410,7 @@ export function parseSmsBatch(messages: Parameters<typeof parseSms>[0][]) {
 export function cashFlowAmount(item: Partial<Transaction>) {
   const amount = Number(item?.amount) || 0;
   if (item?.type !== "out") return amount;
-  if (item.category === "Bank fees" || isStandaloneBankFee(item.original || "")) return amount;
+  if (isStandaloneBankFee(item.original || "") || (item.category === "Bank fees" && !item.original)) return amount;
   if (item.totalAmount == null) return Math.round((amount + (Number(item.fee) || 0)) * 100) / 100;
   const reportedTotal = Number(item.totalAmount);
   return Number.isFinite(reportedTotal) && reportedTotal >= amount ? reportedTotal : amount;
