@@ -30,6 +30,11 @@ export function normalizeContactName(value?: string): string {
     .toLocaleLowerCase();
 }
 
+// Group only identical spellings across providers. Search may be more forgiving.
+export function contactGroupKey(value?: string): string {
+  return String(value || "").normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
 function rawPartyName(item: TransactionDetails): string {
   return String(item.personOverride || item.person || (item.type === "in" ? item.sender : item.receiver) || "")
     .replace(/\s+/g, " ")
@@ -81,7 +86,7 @@ export function groupTransactionsByPerson(items: Transaction[]): PersonGroup[] {
   for (const item of items) {
     const rawName = rawPartyName(item);
     if (!rawName || /^(?:unknown|download|telecom|not identified)$/i.test(rawName)) continue;
-    const key = normalizeContactName(rawName);
+    const key = contactGroupKey(rawName);
     if (!key) continue;
     const account = counterpartyAccount(item);
     let group = groups.get(key);
