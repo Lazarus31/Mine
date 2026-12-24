@@ -106,6 +106,7 @@ const amharic: Record<string, string> = {
   "Dashboard": "ዳሽቦርድ",
   "Transactions": "ግብይቶች",
   "People": "ሰዎች",
+  "Numbers found in messages": "በመልእክቶች ውስጥ የታዩ ቁጥሮች",
   "Calendar": "የገንዘብ ቀን መቁጠሪያ",
   "Analytics": "ትንታኔ",
   "All accounts": "ሁሉም ሂሳቦች",
