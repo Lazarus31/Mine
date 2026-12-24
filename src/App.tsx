@@ -245,7 +245,7 @@ function MineApp() {
   const setDarkMode = useUiStore((s) => s.setDarkMode);
   useEffect(() => {
     document.documentElement.style.colorScheme = darkMode ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", darkMode ? "#0b0f14" : "#f5f7f8");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", darkMode ? "#111715" : "#f4f7f3");
   }, [darkMode]);
   const menuOpen = useUiStore((s) => s.menuOpen);
   const setMenuOpen = useUiStore((s) => s.setMenuOpen);
@@ -1215,14 +1215,12 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
         {people.length ? <section className="people-grid">{pagePeople.map(entry => <button className={`panel person-card${selectedPerson?.key === entry.key ? " active-thread" : ""}`} key={entry.key} onClick={() => setPerson(entry)}>
           <div className="person-card-top">
             <div className="avatar person-avatar">{entry.name.split(" ").map((part: string) => part[0]).slice(0, 2).join("")}</div>
-          <span className="thread-count-badge" aria-label={`${entry.items.length} transactions`} title={`${entry.items.length} transactions`}>{entry.items.length}</span>
+            <div className="person-card-identity">
+              <h3>{entry.name}</h3>
+              {entry.phone && <p>{entry.phone}</p>}
+            </div>
+            <span className="thread-count-badge">{entry.items.length} {t("transactions")}</span>
           </div>
-          <h3>{entry.name}</h3>
-          <p>{entry.phone || entry.items.length + " " + t("transactions")}</p>
-          {entry.latestSnippet && <p className="thread-snippet">{entry.latestSnippet}</p>}
-          {readableAliases(entry).length > 0 && (
-            <div className="person-name-variants"><span>{t("Other spellings")}</span><div className="thread-aliases">{readableAliases(entry).slice(0, 2).map((alias) => <span className="thread-alias-badge" key={alias}>{alias}</span>)}</div></div>
-          )}
           <div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div>
         </button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here."/>}
         {people.length > 0 && <RecordPagination total={people.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(people.length / size) - 1))); }}/ >}
