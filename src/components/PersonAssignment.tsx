@@ -5,7 +5,7 @@ import { useTranslate } from "../i18n.ts";
 
 export default function PersonAssignment({ group, onAssign }: {
   group: PersonGroup;
-  onAssign: (ids: string[], name: string) => void;
+  onAssign: (ids: string[], name: string, separate?: boolean) => void;
 }) {
   const t = useTranslate();
   const [name, setName] = useState(group.name);
@@ -28,6 +28,7 @@ export default function PersonAssignment({ group, onAssign }: {
     </label>)}</div>
     <div className="person-assignment-actions">
       <button type="button" className="button button-primary" disabled={!selected.size || !name.trim()} onClick={() => onAssign([...selected], name.trim())}>{t("Apply name")}</button>
+      <button type="button" className="button button-secondary" disabled={!selected.size || !name.trim()} onClick={() => onAssign([...selected], name.trim(), true)}>{t("Keep selected separate")}</button>
       <button type="button" className="button button-secondary" disabled={!selected.size} onClick={() => onAssign([...selected], "")}>{t("Restore original names")}</button>
     </div>
   </details>;
