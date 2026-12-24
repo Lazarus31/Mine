@@ -1,6 +1,6 @@
 import type { Transaction } from "../models.ts";
 import { cashFlowAmount, filterTransactionsByPeriod } from "./finance.ts";
-import { isStandaloneBankFee } from "./transaction-meaning.ts";
+import { isStandaloneBankFee, transactionMeaning } from "./transaction-meaning.ts";
 
 export interface CategoryEntry { item: Transaction; amount: number }
 export interface CategoryGroup { name: string; incoming: number; outgoing: number; entries: CategoryEntry[] }
@@ -19,12 +19,14 @@ export function buildAnalytics(items: Transaction[], period: string, today: stri
   };
   for (const item of filtered) {
     if (item.isOwnTransfer) continue;
-    const standaloneFee = item.type === "out" && (item.category === "Bank fees" || isStandaloneBankFee(item.original || ""));
+    const standaloneFee = item.type === "out" && (isStandaloneBankFee(item.original || "") || (!item.original && item.category === "Bank fees"));
     const total = standaloneFee ? item.amount : cashFlowAmount(item);
     totals[item.type] += total;
     if (standaloneFee) { fees += total; add("Bank fees", item, total); continue; }
-    const charge = item.type === "out" ? Math.max(0, Number((total - item.amount).toFixed(2))) : 0;
-    add(item.category || "Uncategorized", item, total - charge);
+    const inferred = transactionMeaning(item.original || item.description || "", item.type, item.isOwnTransfer, item.provider).category;
+    const category = item.category === "Bank fees" ? inferred : item.category || inferred || "Uncategorized";
+    const charge = item.type === "out" ? Math.max(0, Number(item.fee || 0)) : 0;
+    add(category, item, item.amount);
     if (charge) { fees += charge; add("Bank fees", item, charge); }
   }
   const days = Array.from({ length: 7 }, (_, index) => {
