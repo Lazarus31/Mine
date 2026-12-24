@@ -12,6 +12,13 @@ export function isPlaceholderParty(value?: string) {
   return !value?.trim() || /^(?:unknown|download|download your.*|your payment information.*|telecom|not identified)$/i.test(value.trim());
 }
 
+export function isStandaloneBankFee(message: string) {
+  const content = transactionContent(message).split(/[.!?](?:\s|$)/, 1)[0];
+  return /\b(?:bank\s+(?:fees?|charges?|commission)|account\s+(?:maintenance|service)\s+(?:fee|charge)|(?:transaction|service|withdrawal|transfer)\s+(?:fee|charge)|commission)\b/i.test(content) &&
+    /\b(?:debited|deducted|charged|paid|fee\s+of|charge\s+of|commission\s+of|fee\s+charged)\b/i.test(content) &&
+    !/\b(?:you\s+(?:have\s+)?(?:transferred|sent|paid|withdrawn|recharged|received)|successfully\s+(?:transferred|paid|withdrawn))\b/i.test(content);
+}
+
 export function transactionMeaning(message: string, type: TransactionDirection, own = false, provider = "") {
   const content = transactionContent(message);
   const deposit = /\b(?:cash deposit|bank deposit|deposit(?:ed)?|deposit of)\b/i.test(content);
@@ -22,6 +29,7 @@ export function transactionMeaning(message: string, type: TransactionDirection, 
   // Names and account details are not evidence of a spending purpose.
   const text = transfer ? (purpose || "") : content;
   if (own) return { category: "Transfers between own accounts", description: "Own-account transfer" };
+  if (isStandaloneBankFee(content)) return { category: "Bank fees", description: "Bank fee" };
   if (/\b(?:data\s+(?:bundle|package|plan|purchase|subscription)|internet\s+(?:bundle|package|plan)|mobile\s+data|bought\s+data|activated\s+data)\b/i.test(text))
     return { category: "Data packages", description: "Data package purchase" };
   if (/\b(?:data\s+(?:package|bundle|plan|purchase)|internet\s+(?:package|bundle|plan)|mobile data|(?:\d+(?:\.\d+)?)\s*(?:gb|mb))\b/i.test(text) ||
