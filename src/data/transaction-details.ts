@@ -13,6 +13,7 @@ export interface TransactionDetails {
   isOwnTransfer?: boolean;
   category?: string;
   description?: string;
+  personOverride?: string;
 }
 
 /**
@@ -30,7 +31,7 @@ export function normalizeContactName(value?: string): string {
 }
 
 function rawPartyName(item: TransactionDetails): string {
-  return String(item.person || (item.type === "in" ? item.sender : item.receiver) || "")
+  return String(item.personOverride || item.person || (item.type === "in" ? item.sender : item.receiver) || "")
     .replace(/\s+/g, " ")
     .trim();
 }
