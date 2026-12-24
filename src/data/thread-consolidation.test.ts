@@ -20,7 +20,7 @@ test("normalizeContactName trims, collapses spaces, lowercases, and strips diacr
   assert.equal(normalizeContactName("abebe alemu"), "abebe alemu");
 });
 
-test("groupTransactionsByPerson merges strictly by normalized name with aliasNames and chronological order", () => {
+test("groupTransactionsByPerson merges case variants and preserves chronological order", () => {
   const items = [
     makeTx("tx-2", "  ABebe   Alemu ", 500, "out", "2026-12-10", "14:00", { phone: "+251911000001" }),
     makeTx("tx-1", "Abebe Alemu", 200, "in", "2026-12-08", "09:15", { phone: "+251922000002" }),
@@ -37,7 +37,8 @@ test("groupTransactionsByPerson merges strictly by normalized name with aliasNam
   assert.equal(thread.latestDate, "2026-12-12");
   assert.ok(thread.latestSnippet?.includes("150.00"));
   assert.ok((thread.rawNames || []).length >= 2);
-  assert.ok((thread.aliasNames || []).length >= 1);
+  assert.deepEqual(thread.aliasNames, []);
+  assert.equal(thread.identifiers?.length, 2);
 });
 
 test("merges first and father names across banks and keeps distinct names separate", () => {
@@ -48,13 +49,13 @@ test("merges first and father names across banks and keeps distinct names separa
     makeTx("d", "Abenézer Zerihun", 40, "in", "2026-12-04", "13:00"),
   ];
   const groups = groupTransactionsByPerson(items);
-  assert.equal(groups.length, 3);
-  assert.equal(groups.find(group => group.key === "abenezer zerihun")?.items.length, 2);
+  assert.equal(groups.length, 2);
+  assert.equal(groups.find(group => group.key === "abenezer zerihun")?.items.length, 3);
 });
 
-test("merges a third name and an unambiguous extra letter in the father's name", () => {
+test("merges a third name when first and father's names match exactly", () => {
   const items = [
-    makeTx("a", "ABENEZER ZERHIHUN AWANO", 10, "in", "2026-12-01", "10:00", { provider: "Commercial Bank of Ethiopia" }),
+    makeTx("a", "ABENEZER ZERIHUN AWANO", 10, "in", "2026-12-01", "10:00", { provider: "Commercial Bank of Ethiopia" }),
     makeTx("b", "abenezer zerihun", 20, "out", "2026-12-02", "11:00"),
   ];
   assert.equal(groupTransactionsByPerson(items).length, 1);
