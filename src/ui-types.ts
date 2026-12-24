@@ -26,7 +26,9 @@ export interface CalendarProps {
   items: Transaction[]; month: Date; setMonth: (month: Date) => void;
   selectedDay: string; setSelectedDay: SetString; onSelect: SelectTransaction;
 }
-export interface AnalyticsProps { items: Transaction[]; dateRange: string; setDateRange: SetString }
+export interface AnalyticsProps { items: Transaction[]; dateRange: string; setDateRange: SetString;
+  refreshSeconds: number; setRefreshSeconds: (seconds: number) => void; onRefresh?: () => void; refreshing?: boolean;
+}
 export interface WalletProps {
   balances: Balances; selection: ReturnType<typeof import("./data/wallet-selection.ts").selectWallets>; savedAccounts: AccountDetails[];
   onDecision: (provider: string, account: string, accepted: boolean) => void; hidden: boolean; onToggleHidden: () => void;
