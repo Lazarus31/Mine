@@ -1371,7 +1371,7 @@ function AnalyticsPage({ items, dateRange, setDateRange, onRefresh, refreshing }
   const { language } = useContext(LanguageContext);
   const today = getTodayAddis();
   const analytics = useMemo(() => buildAnalytics(items, dateRange, today), [items, dateRange, today]);
-  const { totals, fees, days, groups, filteredCount } = analytics;
+  const { totals, fees, feeTransactionCount, days, groups } = analytics;
   const max = Math.max(...days.flatMap(day => [day.income, day.expense]), 1);
   let ringPosition = 0;
   const ringStops = groups.filter(group => group.outgoing > 0).map((group, index) => {
@@ -1387,9 +1387,9 @@ function AnalyticsPage({ items, dateRange, setDateRange, onRefresh, refreshing }
       <div className="analytics-period" role="group" aria-label={t("Reporting period")}>
         {["This week", "This month", "This year"].map(period => <button key={period} aria-pressed={dateRange === period} onClick={() => setDateRange(period)}>{t(period)}</button>)}
       </div>
-      <button className="transaction-refresh analytics-refresh-button" disabled={refreshing} onClick={refresh}><RefreshCw size={15}/>{refreshing ? t("Refreshing…") : t("Refresh")}</button>
+      {onRefresh && <button className="transaction-refresh analytics-refresh-button" disabled={refreshing} onClick={refresh}><RefreshCw size={15}/>{refreshing ? t("Refreshing…") : t("Refresh")}</button>}
     </section>
-    <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={filteredCount + " transactions"} icon={CreditCard} tone="blue" /></section>
+    <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={feeTransactionCount + " transactions"} icon={CreditCard} tone="blue" /></section>
     <div className="analytics-grid">
       <section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div>
         <div className="column-chart">{days.map(day => <div className="chart-column-group" key={day.date}><div className="chart-columns"><div className="chart-column income-column" style={{ height: (day.income ? Math.max(day.income / max * 100, 8) : 0) + "%" }} title={t("Income") + " " + money(day.income)} /><div className="chart-column expense-column" style={{ height: (day.expense ? Math.max(day.expense / max * 100, 8) : 0) + "%" }} title={t("Expenses") + " " + money(day.expense)} /></div><span>{dayLabel(day.date)}</span></div>)}</div>
