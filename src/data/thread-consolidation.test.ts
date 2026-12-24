@@ -40,16 +40,33 @@ test("groupTransactionsByPerson merges strictly by normalized name with aliasNam
   assert.ok((thread.aliasNames || []).length >= 1);
 });
 
-test("merges identical names across banks and keeps different spellings separate", () => {
+test("merges first and father names across banks and keeps distinct names separate", () => {
   const items = [
     makeTx("a", "Abenezer Zerihun", 10, "in", "2026-12-01", "10:00", { provider: "Telebirr" }),
     makeTx("b", "abenezer   zerihun", 20, "out", "2026-12-02", "11:00", { provider: "Commercial Bank of Ethiopia" }),
-    makeTx("c", "Abenezer Zerhun", 30, "out", "2026-12-03", "12:00", { provider: "Bank of Abyssinia" }),
+    makeTx("c", "Abenezer Getachew", 30, "out", "2026-12-03", "12:00", { provider: "Bank of Abyssinia" }),
     makeTx("d", "Abenézer Zerihun", 40, "in", "2026-12-04", "13:00"),
   ];
   const groups = groupTransactionsByPerson(items);
   assert.equal(groups.length, 3);
   assert.equal(groups.find(group => group.key === "abenezer zerihun")?.items.length, 2);
+});
+
+test("merges a third name and an unambiguous extra letter in the father's name", () => {
+  const items = [
+    makeTx("a", "ABENEZER ZERHIHUN AWANO", 10, "in", "2026-12-01", "10:00", { provider: "Commercial Bank of Ethiopia" }),
+    makeTx("b", "abenezer zerihun", 20, "out", "2026-12-02", "11:00"),
+  ];
+  assert.equal(groupTransactionsByPerson(items).length, 1);
+  assert.equal(groupTransactionsByPerson(items)[0].items.length, 2);
+});
+
+test("keeps manually separated people distinct even when first and father names match", () => {
+  const items = [
+    makeTx("a", "Alex Smith", 10, "in", "2026-12-01", "10:00"),
+    makeTx("b", "Alex Smith Jr", 20, "out", "2026-12-02", "11:00", { personGroupId: "separate" }),
+  ];
+  assert.equal(groupTransactionsByPerson(items).length, 2);
 });
 
 test("searchConsolidatedPeople returns one consolidated thread per normalized name", () => {
