@@ -1253,6 +1253,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, onAss
   const pagePeople = people;
   const selectedPerson = person ? people.find(entry => entry.key === person.key) || person : null;
   const readableAliases = (entry: PersonGroup) => [...new Set((entry.aliasNames || []).filter((alias) => contactSpellingKey(alias) !== contactSpellingKey(entry.name)))];
+  const readableIdentifiers = (entry: PersonGroup) => [...new Set((entry.identifiers?.length ? entry.identifiers : entry.phone ? [entry.phone] : []).filter(Boolean))];
   useEffect(() => {
     if (!selectedPerson) return undefined;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setPerson(null); };
@@ -1261,7 +1262,8 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, onAss
   }, [selectedPerson, setPerson]);
   if (selectedPerson && !isDesktop) return <section className="figma-person-screen" aria-label={selectedPerson.name}>
     <header className="figma-screen-top"><button className="figma-back" onClick={() => setPerson(null)}><ChevronLeft size={18}/>{t("People")}</button><span className="figma-eyebrow">{t("PERSON HISTORY")}</span></header>
-    <div className="figma-person-heading"><div className="figma-person-avatar">{selectedPerson.name.split(" ").map(part => part[0]).slice(0, 2).join("")}</div><div><h2>{selectedPerson.name}</h2><p>{selectedPerson.phone || t("Across your wallets")} · {selectedPerson.items.length} {t("transactions")}</p></div></div>
+    <div className="figma-person-heading"><div className="figma-person-avatar">{selectedPerson.name.split(" ").map(part => part[0]).slice(0, 2).join("")}</div><div><h2>{selectedPerson.name}</h2><p>{selectedPerson.items.length} {t("transactions")} · {t("Across your wallets")}</p></div></div>
+    {readableIdentifiers(selectedPerson).length > 0 && <p className="person-identifiers"><strong>{t("Numbers found in messages")}</strong><span>{readableIdentifiers(selectedPerson).join(" · ")}</span></p>}
     {readableAliases(selectedPerson).length > 0 && <p className="figma-person-alias">{t("Also known as")}: {readableAliases(selectedPerson).join(", ")}</p>}
     <PersonAssignment key={selectedPerson.key} group={selectedPerson} onAssign={onAssignPerson}/>
     <div className="figma-person-totals"><article><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></article><article><span>{t("Money sent")}</span><strong className="negative-text">{money(selectedPerson.sent)}</strong></article></div>
@@ -1284,7 +1286,8 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, onAss
         </div>
         <button className="icon-button" onClick={() => setPerson(null)} aria-label={t("Close")}><X size={20}/></button>
       </header>
-      <p className="muted-copy">{selectedPerson.phone || t("No phone number in messages")} · {selectedPerson.items.length} {t("transactions")}</p>
+      <p className="muted-copy">{selectedPerson.items.length} {t("transactions")} · {t("Across your wallets")}</p>
+      {readableIdentifiers(selectedPerson).length > 0 && <p className="person-identifiers"><strong>{t("Numbers found in messages")}</strong><span>{readableIdentifiers(selectedPerson).join(" · ")}</span></p>}
       <PersonAssignment key={selectedPerson.key} group={selectedPerson} onAssign={onAssignPerson}/>
       <div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(selectedPerson.sent)}</strong></div></div>
       <TransactionRows items={selectedPerson.items} onSelect={onSelect}/>
