@@ -27,7 +27,7 @@ export interface CalendarProps {
   selectedDay: string; setSelectedDay: SetString; onSelect: SelectTransaction;
 }
 export interface AnalyticsProps { items: Transaction[]; dateRange: string; setDateRange: SetString;
-  refreshSeconds: number; setRefreshSeconds: (seconds: number) => void; onRefresh?: () => void; refreshing?: boolean;
+  onRefresh?: () => void; refreshing?: boolean;
 }
 export interface WalletProps {
   balances: Balances; selection: ReturnType<typeof import("./data/wallet-selection.ts").selectWallets>; savedAccounts: AccountDetails[];
