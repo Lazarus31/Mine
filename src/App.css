@@ -1250,6 +1250,12 @@ input:focus-visible,select:focus-visible,button:focus-visible {
 }
 
 .record-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+.transaction-page { scroll-margin-top:80px; }
+.transaction-summary-actions,.transaction-load-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.transaction-page .table-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.transaction-refresh,.transaction-latest { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:0 10px; border:1px solid var(--line); border-radius:10px; color:var(--green); background:var(--panel); font-size:13px; font-weight:650; }
+.transaction-load-controls { justify-content:center; padding:16px 8px; color:var(--muted); font-size:13px; }
+.transaction-load-controls .button { min-height:42px; }
 .record-pagination>label { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px; font-weight:600; }
 .record-pagination input { width:84px; min-width:0; min-height:42px; padding:0 9px; border:1px solid var(--line); border-radius:9px; background:var(--canvas); color:var(--ink); font:inherit; font-size:16px; }
 .record-range { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
