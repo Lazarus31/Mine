@@ -20,12 +20,13 @@ import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
 import { useLiveQuery } from "dexie-react-hooks";
 import { counterpartyAccount, normalizeContactName, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
-import { clearScopeDatabase, getScopeKey, migrateScopeFromLocalStorage, mineDb, putScopeKv, replaceScopeTransactions } from "./db/mineDb.ts";
+import { appendScopeTransactions, clearScopeDatabase, getScopeKey, migrateScopeFromLocalStorage, mineDb, putScopeKv, repairScopeTransactions, replaceScopeTransactions } from "./db/mineDb.ts";
 import { useUiStore } from "./store/uiStore.ts";
 import { transitionListPage } from "./data/list-pagination.ts";
 import { financeApi } from "./lib/api.ts";
 import { syncDebtReminders } from "./lib/planning-notifications.ts";
 import TransactionDialog from "./components/TransactionReceipt.tsx";
+import PersonAssignment from "./components/PersonAssignment.tsx";
 import FinancialPlanning from "./components/FinancialPlanning.tsx";
 import WalletSetupDialog from "./components/WalletSetupDialog.tsx";
 import CopyAccountButton from "./components/CopyAccountButton.tsx";
@@ -37,7 +38,7 @@ import "./App.css";
 import "./mobile-polish.css";
 import "./planning.css";
 
-const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }> }>("SmsInbox");
+const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }>; scanGranted: () => Promise<{ messages: SmsMessage[] }> }>("SmsInbox");
 
 const navigation = [
   { label: "Overview", items: [{ name: "Dashboard", icon: LayoutDashboard }, { name: "Transactions", icon: ArrowLeftRight }] },
@@ -324,7 +325,7 @@ function MineApp() {
     let active = true;
     setReadyScope("");
     setFailedScope("");
-    void migrateScopeFromLocalStorage(authUser?.id).then(() => {
+    void migrateScopeFromLocalStorage(authUser?.id).then(() => repairScopeTransactions(authUser?.id)).then(() => {
       if (active) setReadyScope(scopeKey);
     }).catch((error) => {
       if (active) {
@@ -334,6 +335,45 @@ function MineApp() {
     });
     return () => { active = false; };
   }, [authUser?.id, scopeKey]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || readyScope !== scopeKey) return;
+    let active = true;
+    let busy = false;
+    let lastScan = 0;
+    const syncInbox = async () => {
+      if (!active || busy || Date.now() - lastScan < 15000 || readLocalPreference("mine.autoSmsPaused") === "yes") return;
+      busy = true;
+      lastScan = Date.now();
+      try {
+        const { messages } = await SmsInbox.scanGranted();
+        if (!active || readLocalPreference("mine.autoSmsPaused") === "yes") return;
+        const rows = await mineDb.messages.where("scope").equals(scopeKey).toArray();
+        if (!active || readLocalPreference("mine.autoSmsPaused") === "yes") return;
+        const knownIds = new Map(rows.filter(row => row.data.messageId).map(row => [row.data.messageId, row.data.timestamp]));
+        const unseen = messages.filter(message => typeof message === "string" || !message.messageId || !knownIds.has(message.messageId) ||
+          (Number(message.timestamp) > 0 && knownIds.get(message.messageId) !== Number(message.timestamp)));
+        const rules = readCategoryRules(authUser?.id);
+        const incoming = parseSmsBatch(unseen).map(item => ({ ...item, category: rules[categoryRuleKey(item)] || item.category }));
+        if (incoming.length) {
+          const count = await appendScopeTransactions(authUser?.id, incoming);
+          if (active && count) {
+            const message = `${count} new transaction${count === 1 ? "" : "s"} imported from SMS.`;
+            setNotice(message);
+            window.setTimeout(() => { if (useUiStore.getState().notice === message) setNotice(""); }, 5000);
+          }
+        }
+      } catch (error) {
+        console.warn("Automatic SMS sync could not finish.", error);
+      } finally { busy = false; }
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") void syncInbox(); };
+    void syncInbox();
+    const interval = window.setInterval(onVisible, 60000);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => { active = false; window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", onVisible); };
+  }, [readyScope, scopeKey, authUser?.id, setNotice]);
 
   useEffect(() => {
     if (readyScope === scopeKey && liveMessages?.scope === scopeKey) setTransactions(liveMessages.rows.map((row) => row.data));
@@ -620,6 +660,7 @@ function MineApp() {
     setSmsOnboardingError("");
     try {
       const result = await SmsInbox.scan();
+      saveLocalPreference("mine.autoSmsPaused", "no");
       const messages = result.messages || [];
       if (messages.length) importMessages(messages);
       else notify("No supported bank or mobile-money messages were found.");
@@ -866,14 +907,19 @@ function MineApp() {
           {activePage === "Dashboard" && (missingProviders.length > 0 || walletSelection.discovered.some(item => !item.displayNumber) || (realTransactions.length > 0 && walletSelection.confirmed.some(item => !item.displayNumber))) &&
             <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Add missing account numbers")}</span><ChevronRight size={17}/></button>}
           {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} />}
-          {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={setPersonDetail} />}
+          {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={setPersonDetail} onAssignPerson={(ids, name) => {
+            const selectedIds = new Set(ids);
+            persist(transactions.map(item => selectedIds.has(item.id) ? { ...item, personOverride: name || undefined } : item));
+            setPersonDetail(null);
+            notify("People grouping updated.");
+          }} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
           {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} />}
           <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
           {activePage === "Owner console" && authUser?.role !== "owner" && <EmptyPanel title="Owner sign-in required" detail="Sign in with the configured owner email to open the management console." />}
-          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { clearLocalAccountData(authUser?.id, Boolean(authUser?.id)); void clearScopeDatabase(authUser?.id).catch(() => {}); setTransactions([]); setAccountDetails([]); setWalletDecisions({}); setBalanceOverrides({}); bumpPlanningResetKey(); void syncDebtReminders([], false, getTodayAddis(), authUser?.id || "guest").catch(() => {}); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; persist(DEMO_TRANSACTIONS); setBalanceOverrides({}); persistAccountDetails([]); notify("Demo data restored."); }} />}
+          {activePage === "Settings" && <SettingsPage darkMode={darkMode} setDarkMode={setDarkMode} authUser={authUser} privacyBusy={privacyBusy} onPrivacyChange={updatePrivacySettings} onClear={() => { saveLocalPreference("mine.autoSmsPaused", "yes"); clearLocalAccountData(authUser?.id, Boolean(authUser?.id)); void clearScopeDatabase(authUser?.id).catch(() => {}); setTransactions([]); setAccountDetails([]); setWalletDecisions({}); setBalanceOverrides({}); bumpPlanningResetKey(); void syncDebtReminders([], false, getTodayAddis(), authUser?.id || "guest").catch(() => {}); notify("Transaction history, account details, and category rules deleted from this browser."); }} onReset={() => { if (!window.confirm(t("Replace current history with sample demo transactions?"))) return; saveLocalPreference("mine.autoSmsPaused", "yes"); persist(DEMO_TRANSACTIONS); setBalanceOverrides({}); persistAccountDetails([]); notify("Demo data restored."); }} />}
         </div>
       </main>
 
@@ -1153,7 +1199,7 @@ function TransactionsPage({ items, search, setSearch, filter, setFilter, onSelec
   </section>;
 }
 
-function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: PeopleProps) {
+function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, onAssignPerson }: PeopleProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia("(min-width:960px)").matches);
@@ -1167,10 +1213,9 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
   const people = useMemo(() => {
     const collator = new Intl.Collator(language === "am" ? "am-ET" : "en-ET", { sensitivity: "base", numeric: true });
     return searchConsolidatedPeople(items, query, (item) => [t(item.category || "Other"), t(transactionReason(item)), t(item.provider)])
-      .sort((a, b) => (b.latestDate || "").localeCompare(a.latestDate || "") || collator.compare(a.name, b.name));
+      .sort((a, b) => collator.compare(a.name, b.name));
   }, [items, query, language, t]);
-  const paging = useListPaging(people.length, query, "people", 40);
-  const pagePeople = people.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
+  const pagePeople = people;
   const selectedPerson = person ? people.find(entry => entry.key === person.key) || person : null;
   const readableAliases = (entry: PersonGroup) => [...new Set((entry.aliasNames || []).filter((alias) => normalizeContactName(alias) !== entry.key))];
   useEffect(() => {
@@ -1183,6 +1228,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
     <header className="figma-screen-top"><button className="figma-back" onClick={() => setPerson(null)}><ChevronLeft size={18}/>{t("People")}</button><span className="figma-eyebrow">{t("PERSON HISTORY")}</span></header>
     <div className="figma-person-heading"><div className="figma-person-avatar">{selectedPerson.name.split(" ").map(part => part[0]).slice(0, 2).join("")}</div><div><h2>{selectedPerson.name}</h2><p>{selectedPerson.phone || t("Across your wallets")} · {selectedPerson.items.length} {t("transactions")}</p></div></div>
     {readableAliases(selectedPerson).length > 0 && <p className="figma-person-alias">{t("Also known as")}: {readableAliases(selectedPerson).join(", ")}</p>}
+    <PersonAssignment key={selectedPerson.key} group={selectedPerson} onAssign={onAssignPerson}/>
     <div className="figma-person-totals"><article><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></article><article><span>{t("Money sent")}</span><strong className="negative-text">{money(selectedPerson.sent)}</strong></article></div>
     <section className="figma-person-identities"><div><strong>{t("Matched identities")}</strong><span>{t("Transactions with this name across providers")}</span></div><div className="figma-provider-matches">{[...new Set(selectedPerson.items.map(item => item.provider))].map(provider => <span className="figma-provider-match" key={provider}><ProviderLogo name={provider}/><span>{t(provider)}</span><small>{selectedPerson.items.filter(item => item.provider === provider).length}</small></span>)}</div></section>
     <section className="figma-person-activity"><div className="figma-section-head"><h3>{t("Transactions")}</h3><span>{selectedPerson.items.length}</span></div><TransactionRows items={selectedPerson.items} onSelect={onSelect} pageKey={`person-${selectedPerson.key}`}/></section>
@@ -1204,6 +1250,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
         <button className="icon-button" onClick={() => setPerson(null)} aria-label={t("Close")}><X size={20}/></button>
       </header>
       <p className="muted-copy">{selectedPerson.phone || t("No phone number in messages")} · {selectedPerson.items.length} {t("transactions")}</p>
+      <PersonAssignment key={selectedPerson.key} group={selectedPerson} onAssign={onAssignPerson}/>
       <div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(selectedPerson.sent)}</strong></div></div>
       <TransactionRows items={selectedPerson.items} onSelect={onSelect}/>
     </>
@@ -1218,12 +1265,11 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson }: Peo
             <div className="person-card-identity">
               <h3>{entry.name}</h3>
               {entry.phone && <p>{entry.phone}</p>}
+              <span className="thread-count-badge">{entry.items.length} {t("transactions")}</span>
             </div>
-            <span className="thread-count-badge">{entry.items.length} {t("transactions")}</span>
           </div>
           <div className="person-card-stats"><span>{t("Received")} <strong>{money(entry.received)}</strong></span><span>{t("Sent")} <strong>{money(entry.sent)}</strong></span></div>
         </button>)}</section> : <EmptyPanel title="No people found" detail="People identified in imported messages will appear here."/>}
-        {people.length > 0 && <RecordPagination total={people.length} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(people.length / size) - 1))); }}/ >}
       </div>
       {selectedPerson && isDesktop && <aside className="people-thread-pane" aria-label={selectedPerson.name}>{threadContent}</aside>}
     </div>
@@ -1441,6 +1487,7 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
     try {
       const result = await SmsInbox.scan();
       const messages = result.messages || [];
+      saveLocalPreference("mine.autoSmsPaused", "no");
       if (!messages.length) {
         setScanError(t("No supported bank or mobile-money messages were found."));
         return;
