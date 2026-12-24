@@ -153,11 +153,7 @@ export async function migrateScopeFromLocalStorage(userId?: string, db: MineData
   const scope = scopePrefix(userId);
   const markerKey = `${scope}:migrated:v1`;
   const existingMarker = await db.kv.get(markerKey);
-  if (existingMarker) {
-    // Still ensure threads remain consolidated across upgrades.
-    await rebuildScopeThreads(scope, db);
-    return;
-  }
+  if (existingMarker) return;
 
   const rules = safeReadJson<Record<string, string>>(legacyKey("categoryRules", userId), {});
   const rawAccounts = safeReadJson<unknown>(legacyKey("accountDetails", userId), []);
@@ -248,7 +244,11 @@ export async function repairScopeTransactions(userId?: string, db: MineDatabase 
     }
     await db.kv.put({ key, scope, name: "parserRepair:v2", value: true });
   });
-  await rebuildScopeThreads(scope, db);
+  const threadVersion = `${scope}:threadsSchema:v3`;
+  if (!(await db.kv.get(threadVersion))) {
+    await rebuildScopeThreads(scope, db);
+    await db.kv.put({ key: threadVersion, scope, name: "threadsSchema:v3", value: true });
+  }
 }
 
 // Add inbox results without overwriting edits made while the scan was running.
