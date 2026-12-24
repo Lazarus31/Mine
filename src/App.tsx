@@ -38,6 +38,7 @@ import { LanguageContext, useTranslate } from "./i18n.ts";
 import "./App.css";
 import "./mobile-polish.css";
 import "./planning.css";
+import "./design-system.css";
 
 const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }>; scanGranted: (options?: { since: number }) => Promise<{ messages: SmsMessage[]; permissionGranted: boolean }> }>("SmsInbox");
 
