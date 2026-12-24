@@ -71,7 +71,7 @@ const providerParsers = [
 function providerFrom(message: string, senderId = "") {
   const sender = String(senderId).trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (sender === "CBE" || sender === "COMMERCIALBANK" || sender === "COMMERCIALBANKOFETHIOPIA") return "Commercial Bank of Ethiopia";
-  if (sender.replace(/\D/g, "") === "127") return "Telebirr";
+  if (sender === "TELEBIRR" || sender.replace(/\D/g, "") === "127") return "Telebirr";
   if (sender === "BOA" || sender === "BANKOFABYSSINIA") return "Bank of Abyssinia";
   if (sender === "DASHEN" || sender === "DASHENBANK") return "Dashen Bank";
   return providerParsers.find((parser) => parser.matches.test(message))?.name || "Other provider";
@@ -292,10 +292,14 @@ function timeFromTimestamp(timestamp: number | string | undefined) {
   }).format(date);
 }
 
+export function isFailedTransactionMessage(message: string) {
+  return /\b(?:insufficient\s+(?:account\s+)?(?:balance|funds)|(?:transaction|payment|transfer|withdrawal)\s+(?:has\s+)?(?:failed|declined|rejected|unsuccessful)|(?:failed|declined|rejected|unsuccessful)\s+(?:transaction|payment|transfer|withdrawal))\b/i.test(message);
+}
+
 export function parseSms(input: string | { body?: string; text?: string; senderId?: string; address?: string; messageId?: string; id?: string; timestamp?: number | string; date?: number | string }) {
   const sms = typeof input === "string" ? { body: input } : input || {};
   const message = String(sms.body || sms.text || "").replace(/\\\*/g, "*").trim();
-  if (!message) return null;
+  if (!message || isFailedTransactionMessage(message)) return null;
   const amount = findAmounts(message);
   const inboundIndex = firstKeywordIndex(message, /\b(?:received|credited|deposit(?:ed)?|refund(?:ed)?)\b|ገቢ|ተቀበለ/i);
   const outboundIndex = firstKeywordIndex(message, /\b(?:sent|debited|deducted|charged|withdraw(?:n|al)|cash out|paid|purchase(?:d|s)?|payment|transferred|bought|recharged|airtime|data bundle|package)\b|ወጪ|ተከፈለ|ተቀነሰ/i);
@@ -382,11 +386,12 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
 
 export function refreshTransactionMeaning(item: Transaction): Transaction {
   if (item.demo || !item.original) return item;
-  const parsed = parseSms({ body: item.original, senderId: item.provider });
+  const parsed = parseSms({ body: item.original, senderId: item.provider, timestamp: item.timestamp });
   const meaning = transactionMeaning(item.original, item.type, item.isOwnTransfer, item.provider);
   return {
     ...item, ...meaning,
     ...(parsed ? {
+      date: parsed.date || item.date, time: parsed.time || item.time,
       person: parsed.person || "", sender: parsed.sender || "", receiver: parsed.receiver || "",
       phone: parsed.phone || item.phone || "", sourceAccount: parsed.sourceAccount, destinationAccount: parsed.destinationAccount,
       ownerNameHint: parsed.ownerNameHint, account: parsed.account,
