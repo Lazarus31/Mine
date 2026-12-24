@@ -19,7 +19,7 @@ import { attachLinkedWallets, selectWallets, walletKey, type WalletDecisions } f
 import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
 import { useLiveQuery } from "dexie-react-hooks";
-import { counterpartyAccount, normalizeContactName, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
+import { contactGroupKey, counterpartyAccount, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
 import { appendScopeTransactions, clearScopeDatabase, getScopeKey, migrateScopeFromLocalStorage, mineDb, putScopeKv, repairScopeTransactions, replaceScopeTransactions } from "./db/mineDb.ts";
 import { useUiStore } from "./store/uiStore.ts";
 import { transitionListPage } from "./data/list-pagination.ts";
@@ -1217,7 +1217,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, onAss
   }, [items, query, language, t]);
   const pagePeople = people;
   const selectedPerson = person ? people.find(entry => entry.key === person.key) || person : null;
-  const readableAliases = (entry: PersonGroup) => [...new Set((entry.aliasNames || []).filter((alias) => normalizeContactName(alias) !== entry.key))];
+  const readableAliases = (entry: PersonGroup) => [...new Set((entry.aliasNames || []).filter((alias) => contactGroupKey(alias) !== entry.key))];
   useEffect(() => {
     if (!selectedPerson) return undefined;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setPerson(null); };
