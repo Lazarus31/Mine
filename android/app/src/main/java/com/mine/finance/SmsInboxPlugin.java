@@ -43,7 +43,7 @@ public class SmsInboxPlugin extends Plugin {
             requestPermissionForAlias("sms", call, "smsPermissionCallback");
             return;
         }
-        scanInbox(call);
+        scanInbox(call, 0L);
     }
 
     @PluginMethod
@@ -51,10 +51,11 @@ public class SmsInboxPlugin extends Plugin {
         if (getPermissionState("sms") != PermissionState.GRANTED) {
             JSObject result = new JSObject();
             result.put("messages", new JSArray());
+            result.put("permissionGranted", false);
             call.resolve(result);
             return;
         }
-        scanInbox(call);
+        scanInbox(call, Math.max(0L, call.getLong("since", 0L)));
     }
 
     @PermissionCallback
@@ -63,17 +64,17 @@ public class SmsInboxPlugin extends Plugin {
             call.reject("SMS permission was denied. You can still paste or import a file.");
             return;
         }
-        scanInbox(call);
+        scanInbox(call, 0L);
     }
 
-    private void scanInbox(PluginCall call) {
+    private void scanInbox(PluginCall call, long since) {
         JSArray messages = new JSArray();
         Uri inbox = Uri.parse("content://sms/inbox");
         try (Cursor cursor = getContext().getContentResolver().query(
             inbox,
             SMS_COLUMNS,
-            null,
-            null,
+            since > 0 ? "date >= ?" : null,
+            since > 0 ? new String[] { Long.toString(since) } : null,
             "date DESC"
         )) {
             if (cursor == null) {
@@ -97,6 +98,7 @@ public class SmsInboxPlugin extends Plugin {
             }
             JSObject result = new JSObject();
             result.put("messages", messages);
+            result.put("permissionGranted", true);
             call.resolve(result);
         } catch (Exception exception) {
             Log.e("MineSmsInbox", "Unable to scan SMS inbox", exception);
