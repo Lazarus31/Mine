@@ -23,6 +23,7 @@ import { contactSpellingKey, counterpartyAccount, searchConsolidatedPeople, tran
 import { appendScopeTransactions, clearScopeDatabase, getScopeKey, migrateScopeFromLocalStorage, mineDb, putScopeKv, repairScopeTransactions, replaceScopeTransactions } from "./db/mineDb.ts";
 import { useUiStore } from "./store/uiStore.ts";
 import { transitionListPage } from "./data/list-pagination.ts";
+import { buildAnalytics, type CategoryGroup } from "./data/analytics.ts";
 import { financeApi } from "./lib/api.ts";
 import { syncDebtReminders } from "./lib/planning-notifications.ts";
 import TransactionDialog from "./components/TransactionReceipt.tsx";
@@ -38,7 +39,7 @@ import "./App.css";
 import "./mobile-polish.css";
 import "./planning.css";
 
-const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }>; scanGranted: () => Promise<{ messages: SmsMessage[] }> }>("SmsInbox");
+const SmsInbox = registerPlugin<{ scan: () => Promise<{ messages: SmsMessage[] }>; scanGranted: (options?: { since: number }) => Promise<{ messages: SmsMessage[]; permissionGranted: boolean }> }>("SmsInbox");
 
 const navigation = [
   { label: "Overview", items: [{ name: "Dashboard", icon: LayoutDashboard }, { name: "Transactions", icon: ArrowLeftRight }] },
@@ -73,6 +74,13 @@ function storageScope(userId: string | undefined) {
 
 function scopedStorageKey(base: string, userId: string | undefined) {
   return userId ? `mine:${storageScope(userId)}:${base}` : base;
+}
+
+async function unseenSmsMessages(messages: SmsMessage[], scope: string) {
+  const rows = await mineDb.messages.where("scope").equals(scope).toArray();
+  const knownIds = new Map(rows.filter(row => row.data.messageId).map(row => [row.data.messageId, row.data.timestamp]));
+  return messages.filter(message => typeof message === "string" || !message.messageId || !knownIds.has(message.messageId) ||
+    (Number(message.timestamp) > 0 && knownIds.get(message.messageId) !== Number(message.timestamp)));
 }
 
 function clearLocalAccountData(userId: string | undefined, keepLastUser = false) {
@@ -286,6 +294,11 @@ function MineApp() {
   const [smsOnboardingError, setSmsOnboardingError] = useState("");
   const [smsOnboardingBusy, setSmsOnboardingBusy] = useState(false);
   const [refreshingSms, setRefreshingSms] = useState(false);
+  const [refreshSeconds, setRefreshSeconds] = useState(() => {
+    const saved = Number(readLocalPreference("mine.refreshSeconds") || 60);
+    return [0, 30, 60, 300].includes(saved) ? saved : 60;
+  });
+  useEffect(() => { saveLocalPreference("mine.refreshSeconds", String(refreshSeconds)); }, [refreshSeconds]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -317,7 +330,7 @@ function MineApp() {
     [scopeKey],
   );
 
-  const [transactions, setTransactions] = useState<Transaction[]>(() => readStoredTransactions());
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accountDetails, setAccountDetails] = useState<AccountDetails[]>(() => readAccountDetails());
   const [walletDecisions, setWalletDecisions] = useState<WalletDecisions>(() => readWalletDecisions());
   const [balanceOverrides, setBalanceOverrides] = useState<BalanceOverrides>(() => readBalanceOverrides());
@@ -331,6 +344,7 @@ function MineApp() {
     }).catch((error) => {
       if (active) {
         console.warn("Mine could not migrate legacy data to IndexedDB.", error);
+        setTransactions(readStoredTransactions(authUser?.id));
         setFailedScope(scopeKey);
       }
     });
@@ -339,7 +353,7 @@ function MineApp() {
 
   const transactionPageOpen = activePage === "Transactions";
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() || readyScope !== scopeKey) return;
+    if (!Capacitor.isNativePlatform() || readyScope !== scopeKey || !refreshSeconds) return;
     let active = true;
     let busy = false;
     let lastScan = 0;
@@ -348,13 +362,13 @@ function MineApp() {
       busy = true;
       lastScan = Date.now();
       try {
-        const { messages } = await SmsInbox.scanGranted();
+        const scanStarted = Date.now();
+        const scanKey = `mine.smsScanSince.${scopeKey}`;
+        const lastScanTime = Number(readLocalPreference(scanKey)) || 0;
+        const { messages, permissionGranted } = await SmsInbox.scanGranted({ since: Math.max(0, lastScanTime - 86400000) });
         if (!active || readLocalPreference("mine.autoSmsPaused") === "yes") return;
-        const rows = await mineDb.messages.where("scope").equals(scopeKey).toArray();
+        const unseen = await unseenSmsMessages(messages, scopeKey);
         if (!active || readLocalPreference("mine.autoSmsPaused") === "yes") return;
-        const knownIds = new Map(rows.filter(row => row.data.messageId).map(row => [row.data.messageId, row.data.timestamp]));
-        const unseen = messages.filter(message => typeof message === "string" || !message.messageId || !knownIds.has(message.messageId) ||
-          (Number(message.timestamp) > 0 && knownIds.get(message.messageId) !== Number(message.timestamp)));
         const rules = readCategoryRules(authUser?.id);
         const incoming = parseSmsBatch(unseen).map(item => ({ ...item, category: rules[categoryRuleKey(item)] || item.category }));
         if (incoming.length) {
@@ -365,17 +379,18 @@ function MineApp() {
             window.setTimeout(() => { if (useUiStore.getState().notice === message) setNotice(""); }, 5000);
           }
         }
+        if (permissionGranted) saveLocalPreference(scanKey, String(scanStarted));
       } catch (error) {
         console.warn("Automatic SMS sync could not finish.", error);
       } finally { busy = false; }
     };
     const onVisible = () => { if (document.visibilityState === "visible") void syncInbox(); };
-    if (transactionPageOpen || document.visibilityState === "visible") void syncInbox();
-    const interval = window.setInterval(onVisible, 60000);
+    const startup = window.setTimeout(() => { if (transactionPageOpen || document.visibilityState === "visible") void syncInbox(); }, 800);
+    const interval = window.setInterval(onVisible, refreshSeconds * 1000);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
-    return () => { active = false; window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", onVisible); };
-  }, [readyScope, scopeKey, authUser?.id, setNotice, transactionPageOpen]);
+    return () => { active = false; window.clearTimeout(startup); window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", onVisible); };
+  }, [readyScope, scopeKey, authUser?.id, setNotice, transactionPageOpen, refreshSeconds]);
 
   useEffect(() => {
     if (readyScope === scopeKey && liveMessages?.scope === scopeKey) setTransactions(liveMessages.rows.map((row) => row.data));
@@ -681,7 +696,8 @@ function MineApp() {
       const { messages } = await SmsInbox.scan();
       saveLocalPreference("mine.autoSmsPaused", "no");
       const rules = readCategoryRules(authUser?.id);
-      const incoming = parseSmsBatch(messages).map(item => ({ ...item, category: rules[categoryRuleKey(item)] || item.category }));
+      const unseen = await unseenSmsMessages(messages, scopeKey);
+      const incoming = parseSmsBatch(unseen).map(item => ({ ...item, category: rules[categoryRuleKey(item)] || item.category }));
       const count = await appendScopeTransactions(authUser?.id, incoming);
       notify(count ? `${count} new transaction${count === 1 ? "" : "s"} imported from SMS.` : "SMS history is up to date.");
     } catch (error) {
@@ -932,7 +948,7 @@ function MineApp() {
             notify("People grouping updated.");
           }} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
-          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} />}
+          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} refreshSeconds={refreshSeconds} setRefreshSeconds={setRefreshSeconds} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
           <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
@@ -1339,54 +1355,63 @@ function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onS
   </section><aside className="panel day-detail"><p className="eyebrow">{t("DAILY ACTIVITY")}</p><h2>{new Date(`${selectedDay}T12:00:00Z`).toLocaleDateString(dateLocale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</h2>{dayStats[selectedDay] ? <><div className="day-summary"><div><span>{t("Money in")}</span><strong className="positive-text">{money(dayStats[selectedDay].income)}</strong></div><div><span>{t("Money out")}</span><strong>{money(dayStats[selectedDay].expense)}</strong></div><div><span>{t("Net flow")}</span><strong>{money(dayStats[selectedDay].income - dayStats[selectedDay].expense)}</strong></div></div><p className="day-count">{dayStats[selectedDay].count} {t("transactions")}</p><TransactionRows items={selectedItems} onSelect={onSelect} /></> : <EmptyState title="A quiet day" detail="No activity recorded for this date." />}</aside></div>;
 }
 
-function AnalyticsPage({ items, dateRange, setDateRange }: AnalyticsProps) {
+function AnalyticsCategory({ group, index, totalOut }: { group: CategoryGroup; index: number; totalOut: number }) {
+  const t = useTranslate();
+  const [open, setOpen] = useState(false);
+  return <details className="analytic-category category-breakdown-row" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(group.name)}</span><strong>{group.incoming > 0 && <span className="positive-text">+{money(group.incoming)}</span>}{group.incoming > 0 && group.outgoing > 0 && " · "}{group.outgoing > 0 && "−" + money(group.outgoing)}</strong></div>
+      {group.outgoing > 0 && <div className="progress-track"><span style={{ width: group.outgoing / Math.max(totalOut, 1) * 100 + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div>}
+      <small>{group.entries.length} {t("transactions")}</small>
+    </summary>
+    {open && group.entries.map(({ item, amount }) => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}{group.name === "Bank fees" && item.category !== "Bank fees" ? " · " + t("Fee") : ""}</small></span><strong className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(amount)}</strong></div>)}
+  </details>;
+}
+
+function AnalyticsPage({ items, dateRange, setDateRange, refreshSeconds, setRefreshSeconds, onRefresh, refreshing }: AnalyticsProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
-  const now = new Date(`${getTodayAddis()}T12:00:00+03:00`);
-  const filtered = filterTransactionsByPeriod(items, dateRange);
-  const totals = filtered.filter((item) => !item.isOwnTransfer).reduce((sum, item) => {
-    sum[item.type] += cashFlowAmount(item);
-    return sum;
-  }, { in: 0, out: 0 });
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index, 12);
-    const label = date.toLocaleDateString(language === "am" ? "am-ET-u-ca-gregory" : "en-ET", { weekday: "short" });
-    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    const dayItems = items.filter((item) => item.date?.slice(0, 10) === dateKey && !item.isOwnTransfer);
-    return { label, income: dayItems.filter((item) => item.type === "in").reduce((sum, item) => sum + cashFlowAmount(item), 0), expense: dayItems.filter((item) => item.type === "out").reduce((sum, item) => sum + cashFlowAmount(item), 0) };
-  });
-  const max = Math.max(...days.flatMap((day) => [day.income, day.expense]), 1);
-  const fees = filtered.reduce((sum, item) => sum + (item.fee || 0), 0);
-  const categoryItems = filtered.filter(item => !item.isOwnTransfer);
-  const categoryName = (item: Transaction) => item.category && CATEGORIES.includes(item.category) ? item.category : "Uncategorized";
-  const outgoingCategoryAmounts = categoryItems.filter(item => item.type === "out").reduce((sum, item) => {
-    const category = categoryName(item);
-    sum[category] = (sum[category] || 0) + cashFlowAmount(item);
-    return sum;
-  }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
-  const incomingCategoryAmounts = categoryItems.filter(item => item.type === "in").reduce((sum, item) => {
-    const category = categoryName(item);
-    sum[category] = (sum[category] || 0) + cashFlowAmount(item);
-    return sum;
-  }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
+  const [today, setToday] = useState(getTodayAddis);
+  useEffect(() => {
+    if (!refreshSeconds) return;
+    const timer = window.setInterval(() => setToday(getTodayAddis()), refreshSeconds * 1000);
+    return () => window.clearInterval(timer);
+  }, [refreshSeconds]);
+  const analytics = useMemo(() => buildAnalytics(items, dateRange, today), [items, dateRange, today]);
+  const { totals, fees, days, groups, filteredCount } = analytics;
+  const max = Math.max(...days.flatMap(day => [day.income, day.expense]), 1);
   let ringPosition = 0;
-  const ringStops = numericEntries(outgoingCategoryAmounts).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]).map(([, value], index) => {
+  const ringStops = groups.filter(group => group.outgoing > 0).map((group, index) => {
     const start = ringPosition;
-    ringPosition += value / Math.max(totals.out, 1) * 100;
+    ringPosition += group.outgoing / Math.max(totals.out, 1) * 100;
     return "var(--swatch-" + index % 6 + ") " + start + "% " + ringPosition + "%";
   });
-  const categoryRing = "conic-gradient(" + ringStops.join(",") + ")";
-  const categoryCounts = categoryItems.reduce((counts, item) => {
-    const category = categoryName(item);
-    counts[category] = (counts[category] || 0) + 1;
-    return counts;
-  }, Object.fromEntries(CATEGORIES.map(category => [category, 0])) as Record<string, number>);
+  const refresh = () => { setToday(getTodayAddis()); onRefresh?.(); };
+  const dayLabel = (date: string) => new Intl.DateTimeFormat(language === "am" ? "am-ET-u-ca-gregory" : "en-ET", { weekday: "short", timeZone: "UTC" }).format(new Date(date + "T12:00:00Z"));
   return <>
-    <section className="analytics-toolbar"><div><strong>{t("Reporting period")}</strong><span>{t("All figures calculated from transaction records")}</span></div><select value={dateRange} onChange={(e) => setDateRange(e.target.value)}><option>This week</option><option>This month</option><option>This year</option></select></section>
-    <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={`${filtered.length} transactions`} icon={CreditCard} tone="blue" /></section>
-    <div className="analytics-grid"><section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div><div className="column-chart">{days.map((day) => <div className="chart-column-group" key={day.label}><div className="chart-columns"><div className="chart-column income-column" style={{ height: `${Math.max(day.income / max * 100, day.income ? 8 : 2)}%` }} title={`${t("Income")} ${money(day.income)}`} /><div className="chart-column expense-column" style={{ height: `${Math.max(day.expense / max * 100, day.expense ? 8 : 2)}%` }} title={`${t("Expenses")} ${money(day.expense)}`} /></div><span>{day.label}</span></div>)}</div></section>
-      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Transactions by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>{totals.out > 0 && <div className="category-ring" style={{ background: categoryRing }} aria-hidden="true"><div><small>{t("Money out")}</small><strong>{money(totals.out)}</strong></div></div>}{numericEntries(outgoingCategoryAmounts).sort((a, b) => (b[1] + incomingCategoryAmounts[b[0]]) - (a[1] + incomingCategoryAmounts[a[0]]) || a[0].localeCompare(b[0])).map(([name, spent], index) => <details className="analytic-category category-breakdown-row" key={name}><summary><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(name)}</span><strong><span className="positive-text">+{money(incomingCategoryAmounts[name])}</span> · −{money(spent)}</strong></div><div className="progress-track"><span style={{ width: String(spent / Math.max(totals.out, 1) * 100) + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div><small>{categoryCounts[name]} {t("transactions")} · {t("Money in")} {money(incomingCategoryAmounts[name])} · {t("Money out")} {money(spent)}</small></summary>{categoryItems.filter(item => categoryName(item) === name).map(item => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}</small></span><strong className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(cashFlowAmount(item))}</strong></div>)}</details>)}</section></div>
-    <div className="insight-card"><span className="insight-icon"><CircleHelp size={18} /></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Moving money between your own accounts won’t be counted as income or spending.")} {t("Categories come from SMS details; unclear transactions stay in Other. Cash flow uses a total only when the bank message states one.")}</p></div></div>
+    <section className="analytics-toolbar analytics-controls">
+      <div className="analytics-control-heading"><strong>{t("Reporting period")}</strong><span>{t("Figures from your transactions")}</span></div>
+      <div className="analytics-period" role="group" aria-label={t("Reporting period")}>
+        {["This week", "This month", "This year"].map(period => <button key={period} aria-pressed={dateRange === period} onClick={() => setDateRange(period)}>{t(period)}</button>)}
+      </div>
+      <div className="analytics-refresh-controls">
+        <label>{t("Refresh rate")}<select value={refreshSeconds} onChange={event => setRefreshSeconds(Number(event.target.value))}>
+          <option value={0}>{t("Manual")}</option><option value={30}>{t("30 seconds")}</option><option value={60}>{t("1 minute")}</option><option value={300}>{t("5 minutes")}</option>
+        </select></label>
+        <button className="transaction-refresh" disabled={refreshing} onClick={refresh}><RefreshCw size={15}/>{refreshing ? t("Refreshing…") : t("Refresh")}</button>
+      </div>
+    </section>
+    <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={filteredCount + " transactions"} icon={CreditCard} tone="blue" /></section>
+    <div className="analytics-grid">
+      <section className="panel weekly-chart"><div className="panel-heading"><div><h2>{t("Daily activity")}</h2><p>{t("Last 7 days · ETB")}</p></div><div className="chart-legend"><span><i className="income-dot" />{t("Money in")}</span><span><i className="expense-dot" />{t("Money out")}</span></div></div>
+        <div className="column-chart">{days.map(day => <div className="chart-column-group" key={day.date}><div className="chart-columns"><div className="chart-column income-column" style={{ height: (day.income ? Math.max(day.income / max * 100, 8) : 0) + "%" }} title={t("Income") + " " + money(day.income)} /><div className="chart-column expense-column" style={{ height: (day.expense ? Math.max(day.expense / max * 100, 8) : 0) + "%" }} title={t("Expenses") + " " + money(day.expense)} /></div><span>{dayLabel(day.date)}</span></div>)}</div>
+      </section>
+      <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Transactions by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>
+        {totals.out > 0 && <div className="category-ring" style={{ background: "conic-gradient(" + ringStops.join(",") + ")" }} aria-hidden="true"><div><small>{t("Money out")}</small><strong>{money(totals.out)}</strong></div></div>}
+        {!groups.length && <p className="analytics-empty">{t("No category activity for this period.")}</p>}
+        {groups.map((group, index) => <AnalyticsCategory key={group.name} group={group} index={index} totalOut={totals.out}/>)}
+      </section>
+    </div>
+    <div className="insight-card"><span className="insight-icon"><CircleHelp size={18}/></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Recorded charges appear under Bank fees. Unclear transactions stay in Uncategorized.")}</p></div></div>
   </>;
 }
 
