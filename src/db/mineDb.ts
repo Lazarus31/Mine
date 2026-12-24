@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import type { AccountDetails, Transaction } from "../models.ts";
-import { DEMO_TRANSACTIONS, getOwnedAccountNumber, getReceiptDetails, maskAccountNumber, redactSmsText, refreshTransactionMeaning, transactionFingerprint } from "../data/finance.ts";
+import { DEMO_TRANSACTIONS, getOwnedAccountNumber, getReceiptDetails, isFailedTransactionMessage, maskAccountNumber, redactSmsText, refreshTransactionMeaning, transactionFingerprint } from "../data/finance.ts";
 import { groupTransactionsByPerson, normalizeContactName } from "../data/transaction-details.ts";
 import { isPlaceholderParty } from "../data/transaction-meaning.ts";
 import { normalizeWalletNumber } from "../data/wallet-setup.ts";
@@ -228,6 +228,64 @@ export async function replaceScopeTransactions(userId: string | undefined, next:
     if (rows.length) await db.messages.bulkPut(rows);
   });
   await rebuildScopeThreads(scope, db);
+}
+
+// Repair records written by older parsers once per scope. Keep user categories
+// and identifiers while correcting dates from the original message.
+export async function repairScopeTransactions(userId?: string, db: MineDatabase = mineDb) {
+  const scope = scopePrefix(userId);
+  const key = `${scope}:parserRepair:v2`;
+  await db.transaction("rw", db.messages, db.kv, async () => {
+    if (await db.kv.get(key)) return;
+    const rows = await db.messages.where("scope").equals(scope).toArray();
+    for (const row of rows) {
+      if (!row.data.demo && isFailedTransactionMessage(row.data.original || "")) {
+        await db.messages.delete(row.id);
+        continue;
+      }
+      const repaired = refreshTransactionMeaning(row.data);
+      await db.messages.put(toMessageRow(scope, { ...repaired, category: row.data.category }));
+    }
+    await db.kv.put({ key, scope, name: "parserRepair:v2", value: true });
+  });
+  await rebuildScopeThreads(scope, db);
+}
+
+// Add inbox results without overwriting edits made while the scan was running.
+export async function appendScopeTransactions(userId: string | undefined, incoming: Transaction[], db: MineDatabase = mineDb) {
+  const scope = scopePrefix(userId);
+  let added = 0;
+  let updated = false;
+  await db.transaction("rw", db.messages, async () => {
+    const existing = await db.messages.where("scope").equals(scope).toArray();
+    const fingerprints = new Set(existing.filter(row => !row.data.demo).map(row => row.fingerprint));
+    const ids = new Set(existing.map(row => row.data.messageId).filter(Boolean));
+    const bodyKey = (item: Transaction) => `${item.provider}|${(item.original || "").toLowerCase().replace(/\s+/g, " ").trim()}|${item.date || ""}`;
+    const legacyBodies = new Set(existing.filter(row => !row.data.demo && !row.data.messageId && row.data.original).map(row => bodyKey(row.data)));
+    for (const item of incoming) {
+      const row = toMessageRow(scope, item);
+      if (fingerprints.has(row.fingerprint) || (item.messageId && ids.has(item.messageId)) ||
+          (item.original && legacyBodies.has(bodyKey(item)))) {
+        const match = existing.find(old => !old.data.demo && (old.fingerprint === row.fingerprint ||
+          (item.messageId && old.data.messageId === item.messageId) ||
+          (!old.data.messageId && item.original && bodyKey(old.data) === bodyKey(item))));
+        if (match && item.timestamp && (match.data.timestamp !== item.timestamp || match.data.date !== item.date)) {
+          const repaired = { ...match.data, date: item.date || match.data.date, time: item.time || match.data.time,
+            timestamp: item.timestamp, messageId: match.data.messageId || item.messageId };
+          await db.messages.put(toMessageRow(scope, repaired));
+          updated = true;
+        }
+        continue;
+      }
+      fingerprints.add(row.fingerprint);
+      if (item.messageId) ids.add(item.messageId);
+      await db.messages.put(row);
+      added += 1;
+    }
+    if (added) await db.messages.bulkDelete(existing.filter(row => row.data.demo).map(row => row.id));
+  });
+  if (added || updated) await rebuildScopeThreads(scope, db);
+  return added;
 }
 
 /**
