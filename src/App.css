@@ -902,28 +902,27 @@ button { -webkit-tap-highlight-color:transparent; }
   .transaction-card-category { font-size:12px; }
   .people-grid { grid-template-columns:1fr; gap:9px; }
   .person-card {
-    display:grid; grid-template-columns:42px minmax(0,1fr) 18px; gap:3px 10px;
-    min-height:104px; padding:13px; text-align:left;
+    display:flex; flex-direction:column; gap:0;
+    min-height:0; padding:16px; text-align:left;
   }
-  .person-card-top { display:contents; }
-  .person-card-top .avatar { grid-column:1; grid-row:1 / 3; width:40px; height:40px; }
-  .person-card-top>svg { grid-column:3; grid-row:1 / 3; align-self:center; }
-  .person-card h3 { grid-column:2; grid-row:1; margin:0; font-size:16px; }
-  .person-card>p { grid-column:2; grid-row:2; margin:0; font-size:12px; }
-  .person-card-stats { grid-column:1 / -1; display:flex; flex-direction:row; justify-content:space-between; gap:8px; margin-top:8px; }
+  .person-card-top { display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:10px; }
+  .person-card-top .avatar { width:40px; height:40px; }
+  .person-card h3 { margin:0; font-size:16px; line-height:1.3; }
+  .person-card-identity p { margin:3px 0 0; font-size:12px; overflow-wrap:anywhere; }
+  .person-card-stats { display:flex; flex-direction:row; justify-content:space-between; gap:8px; margin-top:14px; }
   .person-card-stats span { display:flex; flex-direction:column; align-items:flex-start; gap:3px; font-size:11px; }
   .person-card-stats strong { font-size:14px; }
   .modal-backdrop.receipt-backdrop { z-index:80; display:block; overflow-y:auto; padding:0; background:var(--canvas); }
   .modal.receipt-sheet { width:100%; min-height:100dvh; max-height:none; overflow:visible; padding:calc(12px + env(safe-area-inset-top,0px)) 20px calc(28px + env(safe-area-inset-bottom,0px)); border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
   .receipt-header { min-height:44px; }
-  .receipt-header>div { color:#3449cb; }
+  .receipt-header>div { color:var(--green); }
   .receipt-header h2 { font-size:16px; }
-  .receipt-hero { align-items:flex-start; gap:10px; margin:22px 0 18px; padding:22px; border-radius:22px; color:#e0e5ff; background:radial-gradient(ellipse at 100% 0%,#5269df 0%,transparent 55%),linear-gradient(120deg,#283dba,#1f2d80 78%); }
+  .receipt-hero { align-items:flex-start; gap:10px; margin:22px 0 18px; padding:22px; border-radius:22px; color:#d6f0df; background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 55%),linear-gradient(120deg,#214e36,#173824 78%); }
   .receipt-hero strong { color:#fff; font-size:clamp(30px,8vw,40px); letter-spacing:-1.2px; }
-  .receipt-direction.in,.receipt-direction.out { color:#eef0ff; background:#ffffff1c; }
-  .receipt-provider { display:flex; align-items:center; gap:8px; color:#e0e5ff; font-size:14px; }
+  .receipt-direction.in,.receipt-direction.out { color:#effff3; background:#ffffff1c; }
+  .receipt-provider { display:flex; align-items:center; gap:8px; color:#d6f0df; font-size:14px; }
   .receipt-provider .provider-logo { width:27px; height:27px; border-radius:8px; background:#fff; }
-  .receipt-open { background:#3449cb; }
+  .receipt-open { background:#14845a; }
   .receipt-unavailable { padding:14px; border:1px solid var(--line); background:var(--panel); font-size:14px; }
   .receipt-fields { margin-top:19px; }
   .receipt-fields>div { min-height:54px; gap:16px; }
@@ -1185,6 +1184,11 @@ button { -webkit-tap-highlight-color:transparent; }
 .person-detail .transaction-card { width:100%; }
 .people-grid .person-card { text-align:left; cursor:pointer; color:var(--ink); }
 .people-grid .person-card h3 { overflow-wrap:anywhere; }
+.person-card-top { display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:10px; }
+.person-card-identity { min-width:0; }
+.person-card-identity h3 { margin:0; }
+.person-card-identity p { margin:3px 0 0; font-size:12px; overflow-wrap:anywhere; }
+.person-card-top .thread-count-badge { height:auto; min-height:24px; padding:4px 8px; text-align:center; line-height:1.25; }
 .category-ring { width:142px; height:142px; border-radius:50%; margin:12px auto 20px; display:grid; place-items:center; }
 .category-ring>div { width:106px; height:106px; border-radius:50%; background:var(--panel); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
 .category-ring small { color:var(--muted); font-size:12px; }
