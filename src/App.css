@@ -905,7 +905,7 @@ button { -webkit-tap-highlight-color:transparent; }
     display:flex; flex-direction:column; gap:0;
     min-height:0; padding:16px; text-align:left;
   }
-  .person-card-top { display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:10px; }
+  .person-card-top { display:grid; grid-template-columns:40px minmax(0,1fr); align-items:start; gap:10px; }
   .person-card-top .avatar { width:40px; height:40px; }
   .person-card h3 { margin:0; font-size:16px; line-height:1.3; }
   .person-card-identity p { margin:3px 0 0; font-size:12px; overflow-wrap:anywhere; }
@@ -1184,11 +1184,21 @@ button { -webkit-tap-highlight-color:transparent; }
 .person-detail .transaction-card { width:100%; }
 .people-grid .person-card { text-align:left; cursor:pointer; color:var(--ink); }
 .people-grid .person-card h3 { overflow-wrap:anywhere; }
-.person-card-top { display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:10px; }
+.person-card-top { display:grid; grid-template-columns:40px minmax(0,1fr); align-items:start; gap:10px; }
 .person-card-identity { min-width:0; }
 .person-card-identity h3 { margin:0; }
 .person-card-identity p { margin:3px 0 0; font-size:12px; overflow-wrap:anywhere; }
-.person-card-top .thread-count-badge { height:auto; min-height:24px; padding:4px 8px; text-align:center; line-height:1.25; }
+.person-card-top .thread-count-badge { height:auto; min-height:24px; margin-top:6px; padding:4px 8px; text-align:center; line-height:1.25; }
+.person-assignment { margin:14px 0; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--panel); }
+.person-assignment summary { cursor:pointer; color:var(--green); font-weight:650; }
+.person-assignment p,.person-assignment label { color:var(--muted); font-size:13px; }
+.person-assignment>label { display:grid; gap:6px; }
+.person-assignment>label input { width:100%; min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:10px; color:var(--ink); background:var(--canvas); }
+.person-assignment-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.person-assignment-actions button { min-height:40px; }
+.person-assignment-list { max-height:240px; overflow:auto; margin-top:10px; }
+.person-assignment-list label { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+.person-assignment-list strong { color:var(--ink); }
 .category-ring { width:142px; height:142px; border-radius:50%; margin:12px auto 20px; display:grid; place-items:center; }
 .category-ring>div { width:106px; height:106px; border-radius:50%; background:var(--panel); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
 .category-ring small { color:var(--muted); font-size:12px; }
