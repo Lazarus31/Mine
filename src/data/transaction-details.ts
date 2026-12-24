@@ -14,6 +14,7 @@ export interface TransactionDetails {
   category?: string;
   description?: string;
   personOverride?: string;
+  personGroupId?: string;
 }
 
 /**
@@ -30,9 +31,14 @@ export function normalizeContactName(value?: string): string {
     .toLocaleLowerCase();
 }
 
-// Group only identical spellings across providers. Search may be more forgiving.
-export function contactGroupKey(value?: string): string {
+export function contactSpellingKey(value?: string): string {
   return String(value || "").normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// Ethiopian names commonly use a first name and father's name. A third name
+// may be present in one bank's message and absent in another's.
+export function contactGroupKey(value?: string): string {
+  return contactSpellingKey(value).split(" ").slice(0, 2).join(" ");
 }
 
 function rawPartyName(item: TransactionDetails): string {
@@ -76,17 +82,27 @@ function latestSnippetFor(item: Transaction): string {
 }
 
 /**
- * Group all transactions/messages strictly by normalized contact name so every
- * matching name (regardless of case, spacing, diacritics, phone, or account)
- * merges into one single consolidated thread. Preserves aliasNames/rawNames and
- * chronological ordering within each thread.
+ * Group by first and father's name across providers. Resolve a single extra
+ * character in the father's name only when there is one unambiguous match.
  */
 export function groupTransactionsByPerson(items: Transaction[]): PersonGroup[] {
   const groups = new Map<string, PersonGroup & { _rawSet: Set<string> }>();
+  const keys = new Set(items.map(item => contactGroupKey(rawPartyName(item))).filter(Boolean));
+  const resolveKey = (name: string) => {
+    const key = contactGroupKey(name);
+    const [first, father] = key.split(" ");
+    if (!father || father.length < 7) return key;
+    const candidates = new Set<string>();
+    for (let i = 0; i < father.length; i++) {
+      const shorter = `${first} ${father.slice(0, i)}${father.slice(i + 1)}`;
+      if (keys.has(shorter)) candidates.add(shorter);
+    }
+    return candidates.size === 1 ? [...candidates][0] : key;
+  };
   for (const item of items) {
     const rawName = rawPartyName(item);
     if (!rawName || /^(?:unknown|download|telecom|not identified)$/i.test(rawName)) continue;
-    const key = contactGroupKey(rawName);
+    const key = item.personGroupId ? `manual:${item.personGroupId}` : resolveKey(rawName);
     if (!key) continue;
     const account = counterpartyAccount(item);
     let group = groups.get(key);
