@@ -14,7 +14,7 @@ import {
   CATEGORIES, DEMO_TRANSACTIONS, PROVIDERS, formatBirr, formatDate, maskAccountNumber,
   cashFlowAmount, filterTransactionsByPeriod, getOwnedAccountNumber, getReceiptDetails, getTodayAddis, hasWalletEvidence, parseSmsBatch, redactSmsText, refreshTransactionMeaning, splitSmsText, transactionFingerprint,
 } from "./data/finance.ts";
-import { exactAmountMatches, isPlaceholderParty, matchesTransactionSearch, sortTransactions, type TransactionSort } from "./data/transaction-meaning.ts";
+import { exactAmountMatches, isPlaceholderParty, isStandaloneBankFee, matchesTransactionSearch, sortTransactions, type TransactionSort } from "./data/transaction-meaning.ts";
 import { attachLinkedWallets, selectWallets, walletKey, type WalletDecisions } from "./data/wallet-selection.ts";
 import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
@@ -294,11 +294,6 @@ function MineApp() {
   const [smsOnboardingError, setSmsOnboardingError] = useState("");
   const [smsOnboardingBusy, setSmsOnboardingBusy] = useState(false);
   const [refreshingSms, setRefreshingSms] = useState(false);
-  const [refreshSeconds, setRefreshSeconds] = useState(() => {
-    const saved = Number(readLocalPreference("mine.refreshSeconds") || 60);
-    return [0, 30, 60, 300].includes(saved) ? saved : 60;
-  });
-  useEffect(() => { saveLocalPreference("mine.refreshSeconds", String(refreshSeconds)); }, [refreshSeconds]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -353,7 +348,7 @@ function MineApp() {
 
   const transactionPageOpen = activePage === "Transactions";
   useEffect(() => {
-    if (!Capacitor.isNativePlatform() || readyScope !== scopeKey || !refreshSeconds) return;
+    if (!Capacitor.isNativePlatform() || readyScope !== scopeKey) return;
     let active = true;
     let busy = false;
     let lastScan = 0;
@@ -386,11 +381,11 @@ function MineApp() {
     };
     const onVisible = () => { if (document.visibilityState === "visible") void syncInbox(); };
     const startup = window.setTimeout(() => { if (transactionPageOpen || document.visibilityState === "visible") void syncInbox(); }, 800);
-    const interval = window.setInterval(onVisible, refreshSeconds * 1000);
+    const interval = window.setInterval(onVisible, 60000);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     return () => { active = false; window.clearTimeout(startup); window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", onVisible); };
-  }, [readyScope, scopeKey, authUser?.id, setNotice, transactionPageOpen, refreshSeconds]);
+  }, [readyScope, scopeKey, authUser?.id, setNotice, transactionPageOpen]);
 
   useEffect(() => {
     if (readyScope === scopeKey && liveMessages?.scope === scopeKey) setTransactions(liveMessages.rows.map((row) => row.data));
@@ -948,7 +943,7 @@ function MineApp() {
             notify("People grouping updated.");
           }} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
-          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} refreshSeconds={refreshSeconds} setRefreshSeconds={setRefreshSeconds} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
+          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
           <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
@@ -1363,19 +1358,14 @@ function AnalyticsCategory({ group, index, totalOut }: { group: CategoryGroup; i
       {group.outgoing > 0 && <div className="progress-track"><span style={{ width: group.outgoing / Math.max(totalOut, 1) * 100 + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div>}
       <small>{group.entries.length} {t("transactions")}</small>
     </summary>
-    {open && group.entries.map(({ item, amount }) => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}{group.name === "Bank fees" && item.category !== "Bank fees" ? " · " + t("Fee") : ""}</small></span><strong className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(amount)}</strong></div>)}
+    {open && group.entries.map(({ item, amount }) => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}{group.name === "Bank fees" && !isStandaloneBankFee(item.original || "") ? " · " + t("Fee") : ""}</small></span><strong className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(amount)}</strong></div>)}
   </details>;
 }
 
-function AnalyticsPage({ items, dateRange, setDateRange, refreshSeconds, setRefreshSeconds, onRefresh, refreshing }: AnalyticsProps) {
+function AnalyticsPage({ items, dateRange, setDateRange, onRefresh, refreshing }: AnalyticsProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
-  const [today, setToday] = useState(getTodayAddis);
-  useEffect(() => {
-    if (!refreshSeconds) return;
-    const timer = window.setInterval(() => setToday(getTodayAddis()), refreshSeconds * 1000);
-    return () => window.clearInterval(timer);
-  }, [refreshSeconds]);
+  const today = getTodayAddis();
   const analytics = useMemo(() => buildAnalytics(items, dateRange, today), [items, dateRange, today]);
   const { totals, fees, days, groups, filteredCount } = analytics;
   const max = Math.max(...days.flatMap(day => [day.income, day.expense]), 1);
@@ -1385,7 +1375,7 @@ function AnalyticsPage({ items, dateRange, setDateRange, refreshSeconds, setRefr
     ringPosition += group.outgoing / Math.max(totals.out, 1) * 100;
     return "var(--swatch-" + index % 6 + ") " + start + "% " + ringPosition + "%";
   });
-  const refresh = () => { setToday(getTodayAddis()); onRefresh?.(); };
+  const refresh = () => { onRefresh?.(); };
   const dayLabel = (date: string) => new Intl.DateTimeFormat(language === "am" ? "am-ET-u-ca-gregory" : "en-ET", { weekday: "short", timeZone: "UTC" }).format(new Date(date + "T12:00:00Z"));
   return <>
     <section className="analytics-toolbar analytics-controls">
@@ -1393,12 +1383,7 @@ function AnalyticsPage({ items, dateRange, setDateRange, refreshSeconds, setRefr
       <div className="analytics-period" role="group" aria-label={t("Reporting period")}>
         {["This week", "This month", "This year"].map(period => <button key={period} aria-pressed={dateRange === period} onClick={() => setDateRange(period)}>{t(period)}</button>)}
       </div>
-      <div className="analytics-refresh-controls">
-        <label>{t("Refresh rate")}<select value={refreshSeconds} onChange={event => setRefreshSeconds(Number(event.target.value))}>
-          <option value={0}>{t("Manual")}</option><option value={30}>{t("30 seconds")}</option><option value={60}>{t("1 minute")}</option><option value={300}>{t("5 minutes")}</option>
-        </select></label>
-        <button className="transaction-refresh" disabled={refreshing} onClick={refresh}><RefreshCw size={15}/>{refreshing ? t("Refreshing…") : t("Refresh")}</button>
-      </div>
+      <button className="transaction-refresh analytics-refresh-button" disabled={refreshing} onClick={refresh}><RefreshCw size={15}/>{refreshing ? t("Refreshing…") : t("Refresh")}</button>
     </section>
     <section className="analytics-metrics"><MetricCard label="Total income" value={money(totals.in)} trend={dateRange} icon={ArrowDownLeft} tone="green" /><MetricCard label="Total expenses" value={money(totals.out)} trend={dateRange} icon={ArrowUpRight} tone="orange" /><MetricCard label="Net cash flow" value={money(totals.in - totals.out)} trend="Income minus expenses" icon={BarChart3} tone="purple" /><MetricCard label="Transaction fees" value={money(fees)} trend={filteredCount + " transactions"} icon={CreditCard} tone="blue" /></section>
     <div className="analytics-grid">
