@@ -16,10 +16,11 @@ export interface MetricProps { label: string; value: string; trend: string; icon
 export interface TransactionsProps {
   items: Transaction[]; search: string; setSearch: SetString; filter: string;
   setFilter: SetString; onSelect: SelectTransaction; onImport: () => void;
+  onRefresh?: () => void; refreshing?: boolean;
 }
 export interface PeopleProps { items: Transaction[]; query: string; setQuery: SetString; onSelect: SelectTransaction;
   person: PersonGroup | null; setPerson: (person: PersonGroup | null) => void;
-  onAssignPerson: (ids: string[], name: string) => void;
+  onAssignPerson: (ids: string[], name: string, separate?: boolean) => void;
 }
 export interface CalendarProps {
   items: Transaction[]; month: Date; setMonth: (month: Date) => void;
