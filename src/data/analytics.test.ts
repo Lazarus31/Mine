@@ -26,6 +26,7 @@ test("shows only funded categories and allocates charges once", () => {
   const result = buildAnalytics(items, "This month", "2026-12-21");
   assert.deepEqual(result.totals, { in: 50, out: 107 });
   assert.equal(result.fees, 7);
+  assert.equal(result.feeTransactionCount, 2);
   assert.deepEqual(result.groups.map(group => group.name).sort(), ["Bank fees", "Deposits", "Transfers"]);
   assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 7);
 });
@@ -35,6 +36,7 @@ test("a transfer with a 3000 birr total shows only its actual fee under Bank fee
   const result = buildAnalytics([transfer], "This month", "2026-12-21");
   assert.equal(result.totals.out, 3000);
   assert.equal(result.fees, 5);
+  assert.equal(result.feeTransactionCount, 1);
   assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 2995);
   assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 5);
 });
