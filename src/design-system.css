@@ -180,6 +180,9 @@
 .person-totals { gap: 16px; margin-block: 18px; }
 .person-totals span { font-size: 12px; }
 .person-totals strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.person-identifiers { display: grid; gap: 4px; margin: 10px 0 14px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); }
+.person-identifiers strong { color: var(--muted); font-size: 11px; font-weight: 650; }
+.person-identifiers span { overflow-wrap: anywhere; color: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
 .people-thread-pane { top: 84px; padding: 20px; border-radius: 18px; }
 .person-detail { width: min(620px, calc(100vw - 32px)); }
 
@@ -535,7 +538,7 @@
   .day-activity { gap: 1px; font-size: 8px; }
   .transaction-summary-actions { width: 100%; justify-content: flex-start; }
   .transaction-card-money { grid-column: 2; }
-  .people-card-stats { gap: 8px; }
+  .person-card-stats { gap: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
