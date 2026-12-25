@@ -1,9 +1,4 @@
-/* The mobile layout uses a single reading column and a persistent tab bar. */
-.app-shell.dark {
-  --canvas:#111715; --panel:#1b2420; --ink:#f0f5f1; --muted:#aab8af;
-  --line:#34423a; --green:#75d9a5; --shadow:none;
-}
-.app-shell:not(.dark) { --canvas:#f4f7f3; --panel:#fff; --ink:#17251d; --muted:#58695e; --line:#dce5dd; --green:#247b50; }
+/* Mobile content layout; theme tokens are defined in index.css. */
 .panel { border-radius:18px; }
 .topbar { border-bottom-color:var(--line); }
 .mobile-overview { display:none; }
@@ -20,7 +15,7 @@
   .mobile-brand-row small { font-size:12px; }
   .top-actions { gap:4px; }
   .top-actions .mobile-settings { width:44px; height:44px; border:1px solid var(--line); border-radius:13px; }
-  .page-content { padding:20px 16px calc(90px + env(safe-area-inset-bottom,0px)); }
+  .page-content { padding:20px 16px 0; }
   .page-heading { margin-bottom:16px; align-items:center; }
   .page-heading h1 { font-size:28px; font-weight:720; letter-spacing:-1px; }
   .page-heading .button { margin:0; min-height:44px; font-size:14px; }
@@ -166,13 +161,13 @@
 .figma-import-screen .import-hint { padding:11px 0 0; border:0; background:transparent; font-size:11px; }
 .figma-import-screen .parse-preview { border-radius:13px; }
 .figma-import-screen .figma-privacy-card { color:#38644b; }
-.button-primary,.mobile-quick-actions button:first-child { border-color:#14845a; color:#fff; background:#14845a; }
+.button-primary,.mobile-quick-actions button:first-child { border-color:var(--green); color:var(--primary-foreground); background:var(--green); }
 .mobile-wallet-summary { border-color:#46795e; background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 55%),linear-gradient(120deg,#214e36,#173824 78%); box-shadow:0 10px 28px #17382426; }
 .mobile-wallet-summary::after { border-color:#a6e9b440; box-shadow:0 0 0 18px #a6e9b414,0 0 0 38px #a6e9b40d; }
 .mobile-card-brand,.mobile-hero-footer span { color:#d6f0df; }
 .mobile-hero-footer button { color:#173824; background:#d5f0dd; }
 .mobile-quick-actions svg { color:var(--green); }
-.dark .button-primary,.dark .mobile-quick-actions button:first-child { color:#10251a; background:#75d9a5; }
+.dark .button-primary,.dark .mobile-quick-actions button:first-child { color:var(--primary-foreground); background:var(--green); }
 .dark .figma-reset { color:var(--muted); }
 .dark .figma-privacy-card { border-color:#294c38; color:#b5e2c5; background:#17281e; }
 @media(max-width:620px) {
