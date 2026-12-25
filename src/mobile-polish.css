@@ -64,12 +64,6 @@
   .mobile-recent .mobile-section-heading { margin-bottom:10px; }
   .transaction-rows { display:grid; gap:8px; }
   .transaction-card { width:100%; min-width:0; padding:14px; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
-  .transaction-card-head { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:9px; }
-  .transaction-card-title { min-width:0; overflow:visible; }
-  .transaction-card-title strong { font-size:16px; font-weight:670; overflow-wrap:anywhere; }
-  .transaction-card-title small,.transaction-card-money small { color:var(--muted); font-size:12px; line-height:1.4; }
-  .transaction-card-money { max-width:unset; align-items:flex-end; min-width:0; }
-  .transaction-card-money strong { font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .transaction-card-flow { padding-top:9px; border-top:1px solid var(--line); flex-wrap:wrap; }
   .transaction-card-flow>span { font-size:12px; }
   .mobile-tab-bar {
@@ -186,8 +180,6 @@
 }
 @media (max-width:360px) {
   .page-content { padding-left:10px; padding-right:10px; }
-  .transaction-card-head { grid-template-columns:38px minmax(0,1fr); }
-  .transaction-card-money { grid-column:2; align-items:flex-start; }
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }

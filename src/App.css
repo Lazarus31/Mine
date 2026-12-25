@@ -755,9 +755,6 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
   .transaction-page { padding:0; border:0; background:transparent; box-shadow:none; }
   .transaction-period-controls { padding:6px 0; border:0; }
   .transaction-page .table-toolbar { padding:10px 0; }
-  .transaction-card-head { gap:8px; }
-  .transaction-card { padding:12px; }
-  .transaction-card-title strong,.transaction-card-money strong { font-size:13px; }
   .wallet-review-actions { width:100%; justify-content:flex-end; }
 }
 .parser-unrecognized { margin:9px 0 0; padding:10px 12px; border:1px solid var(--line); border-radius:9px; color:var(--muted); background:var(--canvas); font-size:13px; line-height:1.45; }
@@ -795,7 +792,7 @@ h1,h2,h3,p { margin-top:0; }.page-heading h1 { margin:0; font-size:25px; font-we
 
 .wallet-review-link{display:flex;align-items:center;gap:9px;width:100%;padding:12px 15px;margin:0 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--green);font-weight:600;text-align:left}.wallet-review-link span{flex:1}.wallet-private .mobile-wallet-chart{visibility:hidden}
 
-@media(max-width:760px){.page-heading .eyebrow,.page-heading .page-subtitle{display:none}.page-heading{align-items:center;margin-bottom:14px}.page-heading h1{margin:0;font-size:23px}.mobile-wallet-heading>div>strong{white-space:nowrap;font-size:clamp(21px,6vw,30px)}.topbar{padding-top:env(safe-area-inset-top,0px)}.transaction-card-head{flex-wrap:nowrap}.transaction-card-title{overflow:hidden}.transaction-card-money{max-width:47%}.transaction-card-money strong{white-space:nowrap}.transaction-page .table-summary{padding:8px 0}}
+@media(max-width:760px){.page-heading .eyebrow,.page-heading .page-subtitle{display:none}.page-heading{align-items:center;margin-bottom:14px}.page-heading h1{margin:0;font-size:23px}.mobile-wallet-heading>div>strong{white-space:nowrap;font-size:clamp(21px,6vw,30px)}.topbar{padding-top:env(safe-area-inset-top,0px)}.transaction-page .table-summary{padding:8px 0}}
 
 .transaction-period-label{margin:0;padding:0 18px 8px;color:var(--muted);font-size:12px}.transaction-period-controls{min-width:0}.period-tabs{min-width:0}.period-move{flex-shrink:0}
 @media(max-width:760px){.transaction-page .toolbar-filters .button:last-child{display:none}.transaction-period-label{padding:0 0 8px}}
@@ -856,11 +853,6 @@ button { -webkit-tap-highlight-color:transparent; }
     color:var(--green); background:color-mix(in srgb,var(--green) 13%,var(--panel));
   }
   .transaction-card { width:100%; min-height:92px; padding:13px; border:1px solid var(--line); background:var(--panel); box-shadow:none; }
-  .transaction-card-head { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:10px; width:100%; }
-  .transaction-card-title strong { font-size:15px; overflow-wrap:anywhere; }
-  .transaction-card-title small,.transaction-card-money small { font-size:11px; }
-  .transaction-card-money { max-width:none; }
-  .transaction-card-money strong { font-size:15px; white-space:nowrap; }
   .transaction-card-flow { width:100%; }
   .transaction-card-flow>span { min-width:0; }
   .transaction-card-category { font-size:12px; }
@@ -896,9 +888,7 @@ button { -webkit-tap-highlight-color:transparent; }
   .receipt-category select { width:100%; }
 }
 @media(max-width:360px) {
-  .transaction-card-head { grid-template-columns:34px minmax(0,1fr) auto; gap:6px; }
   .transaction-provider-mark .provider-logo { width:32px; height:32px; }
-  .transaction-card-title strong,.transaction-card-money strong { font-size:13px; }
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
@@ -1000,16 +990,6 @@ button { -webkit-tap-highlight-color:transparent; }
   .day-detail h2 { font-size:20px; font-weight:700; }
   .day-summary { gap:10px; margin-top:12px; }
   .day-summary span,.day-summary strong,.day-count { font-size:13px; }
-  .transaction-card-head {
-    display:grid; grid-template-columns:40px minmax(0,1fr);
-    gap:5px 10px; align-items:start; width:100%;
-  }
-  .transaction-provider-mark { grid-column:1; grid-row:1 / 3; }
-  .transaction-card-title { grid-column:2; grid-row:1; min-width:0; overflow:visible; }
-  .transaction-card-title strong { font-size:16px; line-height:1.3; overflow-wrap:break-word; word-break:normal; }
-  .transaction-card-title small,.transaction-card-money small { font-size:12px; line-height:1.4; }
-  .transaction-card-money { grid-column:2; grid-row:2; max-width:none; align-items:flex-start; }
-  .transaction-card-money strong { font-size:16px; white-space:normal; }
   .day-detail .transaction-card { width:100%; min-width:0; }
   .wallet-number-suggestion { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; font-size:13px; }
   .wallet-number-suggestion button { min-height:44px; }
@@ -1018,7 +998,6 @@ button { -webkit-tap-highlight-color:transparent; }
   .calendar-panel { padding:12px 6px; }
   .calendar-grid { gap:2px; }
   .calendar-cell { min-height:61px; padding:4px 1px; }
-  .transaction-card-head { grid-template-columns:34px minmax(0,1fr); gap:5px 8px; }
 }
 
 @media(max-width:760px){
