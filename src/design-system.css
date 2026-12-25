@@ -546,3 +546,54 @@
   .app-shell *::before,
   .app-shell *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Refined surfaces and controls: keep Mine's palette, improve depth and hierarchy. */
+.app-shell :where(.panel, .metric-card, .wallet-card, .person-card, .transaction-card, .figma-filter-card, .figma-person-activity, .figma-person-identities, .figma-person-totals article) {
+  border-color: var(--line);
+  box-shadow: var(--shadow);
+}
+
+.app-shell :where(.panel-heading, .calendar-heading) {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell :where(.button, .filter-button, .select-button, .transaction-refresh, .transaction-latest, .icon-button, .analytics-period button, .wallet-card-bottom button, .figma-import-methods button, .figma-filter-done) {
+  border-width: 1px;
+  border-style: solid;
+  font-weight: 640;
+  letter-spacing: -.012em;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease, background-color .16s ease;
+}
+
+.app-shell :where(.button-secondary, .filter-button, .select-button, .transaction-refresh, .transaction-latest, .icon-button, .analytics-period button, .wallet-card-bottom button, .figma-import-methods button) {
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgb(23 37 29 / 5%), inset 0 1px 0 rgb(255 255 255 / 60%);
+}
+
+.app-shell :where(.button-primary, .mobile-quick-actions button:first-child, .figma-filter-done) {
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--green) 18%, transparent), inset 0 1px 0 color-mix(in srgb, white 18%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-shell :where(.button, .filter-button, .select-button, .transaction-refresh, .transaction-latest, .icon-button, .analytics-period button, .wallet-card-bottom button, .figma-import-methods button):not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--green) 38%, var(--line));
+    box-shadow: 0 4px 10px rgb(23 37 29 / 8%);
+    transform: translateY(-1px);
+  }
+}
+
+.app-shell :where(.button, .filter-button, .select-button, .transaction-refresh, .transaction-latest, .icon-button, .analytics-period button, .wallet-card-bottom button, .figma-import-methods button):not(:disabled):active {
+  box-shadow: inset 0 1px 2px rgb(23 37 29 / 10%);
+  transform: translateY(0) scale(.985);
+}
+
+.app-shell :where(.search-field, .figma-filter-fields input, .figma-filter-fields select, .figma-import-screen textarea) {
+  box-shadow: inset 0 1px 2px rgb(23 37 29 / 3%);
+}
+
+.app-shell :where(.table-summary, .transaction-tools) { border-color: var(--line); }
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell :where(.button, .filter-button, .select-button, .transaction-refresh, .transaction-latest, .icon-button, .analytics-period button, .wallet-card-bottom button, .figma-import-methods button) { transition: none; }
+}
