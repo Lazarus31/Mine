@@ -368,9 +368,14 @@ function MineApp() {
         const rules = readCategoryRules(authUser?.id);
         const incoming = parseSmsBatch(unseen).map(item => ({ ...item, category: rules[categoryRuleKey(item)] || item.category }));
         if (incoming.length) {
-          const count = await appendScopeTransactions(authUser?.id, incoming);
+          const result = await appendScopeTransactions(authUser?.id, incoming);
+          const count = result.added + result.updated;
           if (active && count) {
-            const message = `${count} new transaction${count === 1 ? "" : "s"} imported from SMS.`;
+            const parts = [
+              result.added && `${result.added} new transaction${result.added === 1 ? "" : "s"} imported`,
+              result.updated && `${result.updated} existing transaction${result.updated === 1 ? "" : "s"} updated`,
+            ].filter(Boolean);
+            const message = `${parts.join(" · ")} from SMS.`;
             setNotice(message);
             window.setTimeout(() => { if (useUiStore.getState().notice === message) setNotice(""); }, 5000);
           }
@@ -694,8 +699,12 @@ function MineApp() {
       const rules = readCategoryRules(authUser?.id);
       const unseen = await unseenSmsMessages(messages, scopeKey);
       const incoming = parseSmsBatch(unseen).map(item => ({ ...item, category: rules[categoryRuleKey(item)] || item.category }));
-      const count = await appendScopeTransactions(authUser?.id, incoming);
-      notify(count ? `${count} new transaction${count === 1 ? "" : "s"} imported from SMS.` : "SMS history is up to date.");
+      const result = await appendScopeTransactions(authUser?.id, incoming);
+      const parts = [
+        result.added && `${result.added} new transaction${result.added === 1 ? "" : "s"} imported`,
+        result.updated && `${result.updated} existing transaction${result.updated === 1 ? "" : "s"} updated`,
+      ].filter(Boolean);
+      notify(parts.length ? `${parts.join(" · ")} from SMS.` : "SMS history is up to date.");
     } catch (error) {
       notify(errorMessage(error) || "Could not refresh the SMS inbox.");
     } finally { setRefreshingSms(false); }

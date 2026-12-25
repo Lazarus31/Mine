@@ -255,7 +255,7 @@ export async function repairScopeTransactions(userId?: string, db: MineDatabase 
 export async function appendScopeTransactions(userId: string | undefined, incoming: Transaction[], db: MineDatabase = mineDb) {
   const scope = scopePrefix(userId);
   let added = 0;
-  let updated = false;
+  let updated = 0;
   await db.transaction("rw", db.messages, async () => {
     const existing = await db.messages.where("scope").equals(scope).toArray();
     const fingerprints = new Set(existing.filter(row => !row.data.demo).map(row => row.fingerprint));
@@ -273,7 +273,7 @@ export async function appendScopeTransactions(userId: string | undefined, incomi
           const repaired = { ...match.data, date: item.date || match.data.date, time: item.time || match.data.time,
             timestamp: item.timestamp, messageId: match.data.messageId || item.messageId };
           await db.messages.put(toMessageRow(scope, repaired));
-          updated = true;
+          updated += 1;
         }
         continue;
       }
@@ -285,7 +285,7 @@ export async function appendScopeTransactions(userId: string | undefined, incomi
     if (added) await db.messages.bulkDelete(existing.filter(row => row.data.demo).map(row => row.id));
   });
   if (added || updated) await rebuildScopeThreads(scope, db);
-  return added;
+  return { added, updated };
 }
 
 /**
