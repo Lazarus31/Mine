@@ -30,6 +30,8 @@ const amharic: Record<string, string> = {
   "Save balance": "ቀሪ ሂሳብ አስቀምጥ",
   "Use SMS balance": "የመልእክት ቀሪ ሂሳብ ተጠቀም",
   "Search name, amount or reason": "በስም፣ መጠን ወይም ምክንያት ፈልግ",
+  "Transactions to show": "የሚታዩ ግብይቶች",
+  "Show": "አሳይ",
   "Filter and sort": "ማጣሪያ እና ቅደም ተከተል",
   "Reset filters": "ማጣሪያዎችን አጽዳ",
   "Period": "ጊዜ ክፍል",

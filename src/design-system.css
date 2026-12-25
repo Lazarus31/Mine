@@ -16,6 +16,13 @@
   text-rendering: optimizeLegibility;
 }
 
+.transaction-window-size { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
+.transaction-window-size input {
+  width:76px; min-height:40px; padding:0 8px; border:1px solid var(--line);
+  border-radius:var(--radius-control); color:var(--ink); background:var(--panel);
+  font-variant-numeric:tabular-nums;
+}
+
 .app-shell *,
 .app-shell *::before,
 .app-shell *::after { box-sizing: border-box; }

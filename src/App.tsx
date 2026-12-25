@@ -1582,8 +1582,11 @@ function ImportDialog({ smsText, setSmsText, onClose, onImport, fileRef, authUse
 function useTransactionWindow(items: Transaction[], search: string, pageKey: string) {
   const continuous = pageKey === "transactions";
   const paging = useListPaging(items.length, search, pageKey, 50, !continuous);
-  const [limit, setLimit] = useState(50);
-  useEffect(() => { setLimit(50); }, [search, pageKey]);
+  const limitKey = `mine.display.${pageKey}.window`;
+  const [limit, setLimit] = useState(() => readDisplayNumber(limitKey, 50));
+  useEffect(() => {
+    try { window.localStorage.setItem(limitKey, String(limit)); } catch { /* Display preferences are optional. */ }
+  }, [limit, limitKey]);
   const visible = continuous ? items.slice(0, limit) : items.slice(paging.page * paging.pageSize, (paging.page + 1) * paging.pageSize);
   return { continuous, paging, limit, setLimit, visible };
 }
@@ -1591,10 +1594,22 @@ function useTransactionWindow(items: Transaction[], search: string, pageKey: str
 function TransactionWindowControls({ total, windowState }: { total: number; windowState: ReturnType<typeof useTransactionWindow> }) {
   const t = useTranslate();
   const { continuous, paging, limit, setLimit } = windowState;
+  const [draft, setDraft] = useState(String(limit));
+  useEffect(() => setDraft(String(limit)), [limit]);
+  const commitLimit = () => {
+    const next = Number(draft);
+    if (Number.isSafeInteger(next) && next > 0) setLimit(next);
+    else setDraft(String(limit));
+  };
   if (continuous) return <div className="transaction-load-controls">
     <span>{t("Showing")} {Math.min(limit, total)} {t("of")} {total}</span>
+    <label className="transaction-window-size">{t("Show")}
+      <input type="number" min="1" step="1" value={draft} aria-label={t("Transactions to show")}
+        onChange={event => setDraft(event.target.value)} onBlur={commitLimit}
+        onKeyDown={event => { if (event.key === "Enter") { commitLimit(); event.currentTarget.blur(); } }}/>
+    </label>
     {limit < total && <button className="button button-secondary" onClick={() => setLimit(current => current + 50)}>{t("Load more")}</button>}
-    {limit > 50 && <button className="transaction-latest" onClick={() => { setLimit(50); document.getElementById("transaction-history-start")?.scrollIntoView({ behavior: "smooth" }); }}>{t("Back to top")}</button>}
+    {limit > 50 && <button className="transaction-latest" onClick={() => document.getElementById("transaction-history-start")?.scrollIntoView({ behavior: "smooth" })}>{t("Back to top")}</button>}
   </div>;
   return <RecordPagination total={total} page={paging.page} pageCount={paging.pageCount} pageSize={paging.pageSize} onPage={paging.setPage} onPageSize={size => { paging.setPageSize(size); paging.setPage(Math.min(paging.page, Math.max(0, Math.ceil(total / size) - 1))); }}/>;
 }
