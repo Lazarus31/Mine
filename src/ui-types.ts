@@ -16,6 +16,7 @@ export interface MetricProps { label: string; value: string; trend: string; icon
 export interface TransactionsProps {
   items: Transaction[]; search: string; setSearch: SetString; filter: string;
   setFilter: SetString; onSelect: SelectTransaction; onImport: () => void;
+  people: PersonGroup[]; onOpenPerson: (person: PersonGroup) => void;
   onRefresh?: () => void; refreshing?: boolean;
 }
 export interface PeopleProps { items: Transaction[]; query: string; setQuery: SetString; onSelect: SelectTransaction;
@@ -46,5 +47,9 @@ export interface ImportProps {
   authUser: MineUser | null; onReport: (description: string) => Promise<void>;
 }
 export interface TransactionDialogProps { item: Transaction; onClose: () => void; onCategory: (id: string, category: string) => void }
-export interface TransactionListProps { items: Transaction[]; onSelect: SelectTransaction }
+export interface TransactionListProps {
+  items: Transaction[]; onSelect: SelectTransaction;
+  personFor?: (item: Transaction) => PersonGroup | undefined;
+  onOpenPerson?: (person: PersonGroup) => void;
+}
 export interface EmptyProps { title: string; detail: string; action?: () => void }

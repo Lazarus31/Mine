@@ -32,6 +32,7 @@ const amharic: Record<string, string> = {
   "Search name, amount or reason": "በስም፣ መጠን ወይም ምክንያት ፈልግ",
   "Transactions to show": "የሚታዩ ግብይቶች",
   "Show": "አሳይ",
+  "View person history": "የሰውየውን የግብይት ታሪክ ይመልከቱ",
   "Filter and sort": "ማጣሪያ እና ቅደም ተከተል",
   "Reset filters": "ማጣሪያዎችን አጽዳ",
   "Period": "ጊዜ ክፍል",

@@ -188,11 +188,21 @@
 .table-scroll tbody tr { cursor: pointer; }
 .table-scroll tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, var(--panel)); }
 .table-person { min-width: 0; max-width: 420px; }
+.table-person { display: flex; flex-direction: column; align-items: flex-start; }
 .table-person strong { font-size: 14px; white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .table-person small,
 .table-time { font-size: 11px; }
 .table-amount { font-size: 14px; font-variant-numeric: tabular-nums; }
 .transaction-rows { gap: 10px; }
+.transaction-entry { display: grid; min-width: 0; }
+.transaction-person-link,
+.table-person-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: fit-content;
+  min-height: 36px; padding: 5px 9px; border: 0; border-radius: 9px; color: var(--green);
+  background: color-mix(in srgb, var(--green) 9%, var(--panel)); font-size: 12px; font-weight: 650;
+}
+.transaction-person-link { justify-self: end; margin: -2px 8px 0 0; }
+.table-person-link { justify-content: flex-start; min-height: 32px; padding: 2px 0; background: transparent; }
 .transaction-row { min-width: 0; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
 .transaction-info { min-width: 0; }
 .transaction-info strong { font-size: 14px; line-height: 1.35; }
