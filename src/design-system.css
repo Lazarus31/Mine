@@ -187,7 +187,8 @@
 .table-scroll td { padding: 13px 14px; border-top: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
 .table-scroll tbody tr { cursor: pointer; }
 .table-scroll tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, var(--panel)); }
-.table-person strong { font-size: 14px; }
+.table-person { min-width: 0; max-width: 420px; }
+.table-person strong { font-size: 14px; white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .table-person small,
 .table-time { font-size: 11px; }
 .table-amount { font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -199,7 +200,8 @@
 .transaction-row-end > small { font-size: 11px; }
 .transaction-amount { font-size: 15px; font-variant-numeric: tabular-nums; }
 .transaction-card { min-width: 0; padding: 15px; border-radius: 16px; }
-.transaction-card-title strong { font-size: 15px; line-height: 1.35; }
+.transaction-card-title { min-width: 0; }
+.transaction-card-title strong { font-size: 15px; line-height: 1.35; white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .transaction-card-title small,
 .transaction-card-money small,
 .transaction-card-category { font-size: 12px; line-height: 1.45; }
@@ -452,7 +454,7 @@
   .transaction-refresh { min-height: 38px; padding-inline: 9px; font-size: 11px; }
   .transaction-card { padding: 14px; }
   .transaction-card-head { grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 9px; }
-  .transaction-card-title { overflow: hidden; }
+  .transaction-card-title { overflow: visible; }
   .transaction-card-title strong { font-size: 15px; }
   .transaction-card-money { grid-column: 2; align-items: flex-start; max-width: 100%; min-width: 0; }
   .transaction-card-money strong { max-width: 100%; font-size: clamp(14px, 4.4vw, 16px); overflow-wrap: anywhere; white-space: normal; }
