@@ -49,7 +49,7 @@ const navigation = [
 
 const mobileNavigation = [
   { name: "Dashboard", label: "Home", icon: LayoutDashboard },
-  { name: "Transactions", label: "Transactions", icon: ArrowLeftRight },
+  { name: "Transactions", label: "History", icon: ArrowLeftRight },
   { name: "People", label: "People", icon: Users },
   { name: "Calendar", label: "Calendar", icon: CalendarDays },
   { name: "Analytics", label: "Analytics", icon: BarChart3 },
@@ -272,22 +272,40 @@ function MineApp() {
   const bumpPlanningResetKey = useUiStore((s) => s.bumpPlanningResetKey);
 
   const [personDetail, setPersonDetail] = useState<PersonGroup | null>(null);
+  const personReturn = useRef<{ page: string; scrollY: number } | null>(null);
   const currentPage = useRef(activePage);
   useEffect(() => { currentPage.current = activePage; }, [activePage]);
   const setActivePage = useCallback((page: string) => {
+    personReturn.current = null;
     setPersonDetail(null);
     currentPage.current = page;
     setActivePageStore(page);
   }, [setActivePageStore]);
   const [selected, setSelected] = useState<Transaction | null>(null);
-  const openPerson = useCallback((person: PersonGroup) => {
+  const openPerson = useCallback((person: PersonGroup, returnPage: string) => {
     setSelected(null);
+    personReturn.current = { page: returnPage, scrollY: window.scrollY };
     setPersonDetail(person);
     currentPage.current = "People";
     setActivePageStore("People");
   }, [setActivePageStore]);
+  const closePersonDetail = useCallback((person: PersonGroup | null) => {
+    setPersonDetail(person);
+    if (person) return;
+    const destination = personReturn.current;
+    if (destination) {
+      currentPage.current = destination.page;
+      setActivePageStore(destination.page);
+    }
+  }, [setActivePageStore]);
   const closeSelected = useCallback(() => setSelected(null), []);
-  useLayoutEffect(() => { window.scrollTo(0, 0); }, [activePage]);
+  useLayoutEffect(() => {
+    const destination = personReturn.current;
+    if (destination?.page === activePage) {
+      window.scrollTo(0, destination.scrollY);
+      personReturn.current = null;
+    } else window.scrollTo(0, 0);
+  }, [activePage]);
   const [month, setMonth] = useState(() => {
     const [year, monthNumber] = getTodayAddis().split("-").map(Number);
     return new Date(Date.UTC(year, monthNumber - 1, 15));
@@ -426,7 +444,7 @@ function MineApp() {
       if (balanceEditor) { event.preventDefault(); setBalanceEditor(null); return; }
       if (walletEditor) { event.preventDefault(); setWalletEditor(null); return; }
       if (selected) { event.preventDefault(); setSelected(null); return; }
-      if (personDetail) { event.preventDefault(); setPersonDetail(null); return; }
+      if (personDetail) { event.preventDefault(); closePersonDetail(null); return; }
       if (authDialog) {
         event.preventDefault(); setAuthDialog(false);
         if (resetToken) window.history.replaceState({}, "", window.location.pathname);
@@ -450,7 +468,7 @@ function MineApp() {
     };
     window.addEventListener("mine-back", handleBack);
     return () => window.removeEventListener("mine-back", handleBack);
-  }, [balanceEditor, walletEditor, selected, personDetail, authDialog, resetToken, importOpen, smsOnboardingOpen, smsOnboardingBusy, menuOpen, goBackPageStore, setBalanceEditor, setWalletEditor, setImportOpen, setMenuOpen]);
+  }, [balanceEditor, walletEditor, selected, personDetail, closePersonDetail, authDialog, resetToken, importOpen, smsOnboardingOpen, smsOnboardingBusy, menuOpen, goBackPageStore, setBalanceEditor, setWalletEditor, setImportOpen, setMenuOpen]);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const trackedPageView = useRef("");
 
@@ -955,16 +973,17 @@ function MineApp() {
           {activePage === "Dashboard" && walletSelection.pending.length > 0 && <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Review detected wallets")} · {walletSelection.pending.length}</span><ChevronRight size={17}/></button>}
           {activePage === "Dashboard" && (missingProviders.length > 0 || walletSelection.discovered.some(item => !item.displayNumber) || (realTransactions.length > 0 && walletSelection.confirmed.some(item => !item.displayNumber))) &&
             <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Add missing account numbers")}</span><ChevronRight size={17}/></button>}
-          {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} people={personGroups} onOpenPerson={openPerson} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
-          {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={setPersonDetail} onAssignPerson={(ids, name, separate) => {
+          {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} people={personGroups} onOpenPerson={person => openPerson(person, "Transactions")} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
+          {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={closePersonDetail} returnLabel={personReturn.current?.page || "People"} onAssignPerson={(ids, name, separate) => {
             const selectedIds = new Set(ids);
             const groupId = separate ? globalThis.crypto?.randomUUID?.() || `group-${Date.now()}-${Math.random()}` : undefined;
             persist(transactions.map(item => selectedIds.has(item.id) ? { ...item, personOverride: name || undefined, personGroupId: groupId } : item));
+            personReturn.current = null;
             setPersonDetail(null);
             notify("People grouping updated.");
           }} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
-          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} people={personGroups} onOpenPerson={openPerson} dateRange={dateRange} setDateRange={setDateRange} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
+          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} people={personGroups} onOpenPerson={person => openPerson(person, "Analytics")} dateRange={dateRange} setDateRange={setDateRange} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
           <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
@@ -1314,7 +1333,7 @@ function TransactionsPage({ items, people, onOpenPerson, search, setSearch, filt
   </section>;
 }
 
-function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, onAssignPerson }: PeopleProps) {
+function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, returnLabel = "People", onAssignPerson }: PeopleProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
   const [isDesktop, setIsDesktop] = useState(() => window.matchMedia("(min-width:960px)").matches);
@@ -1341,7 +1360,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, onAss
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedPerson, setPerson]);
   if (selectedPerson && !isDesktop) return <section className="figma-person-screen" aria-label={selectedPerson.name}>
-    <header className="figma-screen-top"><button className="figma-back" onClick={() => setPerson(null)}><ChevronLeft size={18}/>{t("People")}</button><span className="figma-eyebrow">{t("PERSON HISTORY")}</span></header>
+    <header className="figma-screen-top"><button className="figma-back" onClick={() => setPerson(null)}><ChevronLeft size={18}/>{t(returnLabel)}</button><span className="figma-eyebrow">{t("PERSON HISTORY")}</span></header>
     <div className="figma-person-heading"><div className="figma-person-avatar">{selectedPerson.name.split(" ").map(part => part[0]).slice(0, 2).join("")}</div><div><h2>{selectedPerson.name}</h2><p>{selectedPerson.items.length} {t("transactions")} · {t("Across your wallets")}</p></div></div>
     {readableIdentifiers(selectedPerson).length > 0 && <p className="person-identifiers"><strong>{t("Numbers found in messages")}</strong><span>{readableIdentifiers(selectedPerson).join(" · ")}</span></p>}
     {readableAliases(selectedPerson).length > 0 && <p className="figma-person-alias">{t("Also known as")}: {readableAliases(selectedPerson).join(", ")}</p>}
