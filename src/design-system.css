@@ -743,3 +743,197 @@
 @media (prefers-reduced-motion: reduce) {
   .transaction-row, .transaction-card, .transaction-party-link { transition: none; }
 }
+
+/* Reporting period control: a themed menu instead of browser-native select UI. */
+.reporting-period-picker {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.reporting-period-picker.is-open { z-index: 24; }
+.period-picker-trigger {
+  display: inline-flex;
+  min-width: 154px;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgb(18 32 23 / 5%);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.period-picker-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.period-picker-trigger > svg { flex: 0 0 auto; color: var(--muted); transition: transform .16s ease, color .16s ease; }
+.reporting-period-picker.is-open .period-picker-trigger { border-color: color-mix(in srgb, var(--green) 55%, var(--line)); }
+.reporting-period-picker.is-open .period-picker-trigger > svg { color: var(--green); transform: rotate(180deg); }
+.period-picker-options {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  width: max(100%, 196px);
+  max-height: min(320px, calc(100dvh - 150px));
+  gap: 3px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 12px 30px rgb(12 25 17 / 16%), 0 2px 6px rgb(12 25 17 / 8%);
+  animation: period-picker-enter .14s ease-out both;
+}
+.period-picker-options > button {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 560;
+}
+.period-picker-options > button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.period-picker-options > button > svg { flex: 0 0 auto; color: var(--green); }
+.period-picker-options > button[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--green) 18%, var(--line));
+  color: var(--green-strong);
+  background: color-mix(in srgb, var(--green) 11%, var(--panel));
+  font-weight: 700;
+}
+.period-picker-options > button:focus-visible,
+.period-picker-trigger:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.period-picker-options > button:disabled { color: var(--muted); cursor: not-allowed; opacity: .55; }
+.mobile-period-card { position: relative; overflow: visible; }
+.mobile-period-card:focus-within { z-index: 8; }
+.mobile-period-card .mobile-section-heading { min-width: 0; gap: 10px; }
+.mobile-period-card .mobile-section-heading > h2 { min-width: 0; }
+.mobile-period-picker { min-width: 0; max-width: 58%; }
+.mobile-period-picker .period-picker-trigger { width: 100%; min-width: 0; min-height: 42px; }
+.cashflow-panel { position: relative; overflow: visible; }
+.cashflow-panel .panel-heading { position: relative; z-index: 1; }
+.desktop-period-picker .period-picker-trigger { min-width: 150px; }
+.mobile-period-flow > div { min-width: 0; }
+.mobile-period-flow > div > strong { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.mobile-period-net { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 10px; }
+.mobile-period-net > strong { min-width: 0; overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }
+.analytics-controls .analytics-period { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.analytics-controls .analytics-period button { min-width: 0; padding-inline: clamp(4px, 1.2vw, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transaction-card-title { overflow-wrap: anywhere; }
+.transaction-card-title > .transaction-party-link { max-width: 100%; text-align: left; }
+.transaction-card-money { min-width: 0; }
+.transaction-card-money strong { font-variant-numeric: tabular-nums; }
+.transaction-card-flow .wallet-chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-grid { align-items: stretch; }
+.people-grid > .person-card { width: 100%; height: 100%; }
+.person-card-identity { overflow-wrap: anywhere; }
+.person-card-stats > div { min-width: 0; }
+.person-card-stats strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.analytics-category-item > span { min-width: 0; overflow-wrap: anywhere; }
+.analytics-category-item > strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.record-page-actions > .button { white-space: nowrap; }
+.record-range { font-variant-numeric: tabular-nums; }
+.search-field { min-width: 0; }
+.search-field input { width: 100%; min-width: 0; }
+.table-scroll { max-width: 100%; overscroll-behavior-inline: contain; }
+.table-scroll table { width: 100%; }
+.table-scroll .table-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.modal-backdrop { overscroll-behavior: contain; }
+.modal { max-width: min(100%, 680px); }
+.figma-filter-card,.figma-person-activity,.figma-person-identities { min-width: 0; }
+.figma-person-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.figma-import-screen textarea { min-width: 0; line-height: 1.55; }
+.button,.filter-button,.select-button,.transaction-refresh,.mobile-tab { -webkit-tap-highlight-color: transparent; }
+.app-shell :where(button, a, input, select, textarea) { scroll-margin-block: 12px; }
+.app-shell :where(input, select, textarea) { min-width: 0; }
+.app-shell :where(input[type="number"], input[inputmode="decimal"]) { font-variant-numeric: tabular-nums; }
+.app-shell :where(button, input, select, textarea):disabled { cursor: not-allowed; }
+.app-shell :where(button, input, select, textarea):focus-visible { scroll-margin-block: 18px; }
+.app-shell :where(button, input, select, textarea)::placeholder { color: var(--muted); opacity: .78; }
+.app-shell .button-primary:focus-visible { outline-color: var(--focus-ring); }
+.app-shell .transaction-party-link { min-width: 0; }
+.app-shell .transaction-party-link:active { color: var(--green-strong); }
+.app-shell .mobile-tab:focus-visible { z-index: 1; }
+.app-shell .calendar-cell:focus-visible { position: relative; z-index: 1; }
+.app-shell .analytic-category > summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.app-shell .analytics-controls { align-items: center; }
+.app-shell .analytics-controls > .analytics-control-heading { min-width: 0; }
+.app-shell .analytics-controls > .analytics-refresh-button { min-height: 42px; }
+.app-shell .dashboard-grid > * { min-width: 0; }
+.app-shell .cashflow-totals > div { min-width: 0; }
+.app-shell .bar-row { min-width: 0; }
+.app-shell .bar-row > strong { font-variant-numeric: tabular-nums; }
+.app-shell .provider-logo { object-fit: contain; }
+.app-shell .wallet-chip { font-variant-numeric: tabular-nums; }
+.app-shell .toast { z-index: 90; }
+.app-shell .modal-backdrop { z-index: 80; }
+.app-shell .sidebar-backdrop { z-index: 40; }
+
+@keyframes period-picker-enter {
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .period-picker-options > button:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--green) 16%, transparent);
+    color: var(--green-strong);
+    background: color-mix(in srgb, var(--green) 8%, var(--panel));
+  }
+}
+
+@media (max-width: 760px) {
+  .mobile-period-card:focus-within { z-index: 24; }
+  .mobile-period-picker { max-width: 60%; }
+  .mobile-period-picker .period-picker-options { width: max(100%, 188px); }
+  .desktop-period-picker { display: none; }
+  .analytics-controls .analytics-period { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .analytics-controls .analytics-period button { padding-inline: 4px; font-size: clamp(10px, 3vw, 12px); }
+  .transaction-card-head { min-width: 0; }
+  .transaction-card-title { min-width: 0; }
+  .transaction-card-money { max-width: 100%; }
+  .transaction-card-flow { min-width: 0; }
+  .table-scroll { overflow-x: auto; }
+  .person-card { min-width: 0; }
+  .analytics-category-item { min-width: 0; }
+  .record-pagination { min-width: 0; }
+  .mobile-tab-bar { isolation: isolate; }
+}
+
+@media (max-width: 380px) {
+  .mobile-period-picker { max-width: 58%; }
+  .mobile-period-picker .period-picker-trigger { min-height: 40px; padding-inline: 9px; font-size: 12px; }
+  .mobile-period-picker .period-picker-options { right: 0; width: min(190px, calc(100vw - 28px)); }
+  .mobile-period-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobile-period-flow > div { padding-inline: 8px; }
+  .mobile-period-flow span { font-size: 11px; }
+  .mobile-period-flow strong { font-size: clamp(13px, 4vw, 16px); }
+  .analytics-controls .analytics-period button { padding-inline: 2px; font-size: 10px; }
+  .mobile-tab { padding-inline: 1px; }
+  .mobile-tab span { font-size: 9px; letter-spacing: -.035em; }
+  .transaction-card { min-width: 0; }
+  .transaction-card-title > .transaction-party-link { overflow-wrap: anywhere; }
+  .page-content { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .period-picker-trigger > svg,
+  .period-picker-options { animation: none; transition: none; }
+}
