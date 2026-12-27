@@ -153,6 +153,8 @@ function createFinanceServer(options = {}) {
   const sessions = new Map();
   const loginAttempts = new Map();
   const emailTokenAttempts = new Map();
+  const dummyLoginUser = hashPassword("mine-invalid-login-placeholder", "mine-login-dummy-salt")
+    .then(({ salt, hash }) => ({ salt, passwordHash: hash }));
   let lastUnverifiedCleanup = 0;
   let writeQueue = Promise.resolve();
   let mustPersistInitialState = false;
@@ -443,7 +445,9 @@ function createFinanceServer(options = {}) {
     }
     if (attempt.count >= 10) return sendError(response, 429, "RATE_LIMITED", "Too many sign-in attempts. Try again later.");
     const user = state.users.find((item) => item.email === email);
-    if (!user || !user.active || !(await passwordMatches(password, user))) {
+    const passwordUser = user?.active ? user : await dummyLoginUser;
+    const passwordValid = await passwordMatches(password, passwordUser);
+    if (!user || !user.active || !passwordValid) {
       attempt.count += 1;
       recordLoginAttempt(loginAttempts, key, attempt);
       return sendError(response, 401, "INVALID_CREDENTIALS", "Email or password is incorrect.");
