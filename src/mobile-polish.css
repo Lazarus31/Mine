@@ -27,16 +27,16 @@
   .mobile-home-heading h1 { margin:0; color:var(--ink); font-size:30px; font-weight:730; letter-spacing:-1.3px; line-height:1.15; }
   .mobile-wallet-summary {
     position:relative; isolation:isolate; overflow:hidden; padding:20px;
-    border:1px solid #46795e; border-radius:24px; color:#f4fff7;
-    background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 53%),linear-gradient(120deg,#214e36,#173824 76%);
-    box-shadow:0 8px 24px #08180d25;
+    border:1px solid color-mix(in srgb,var(--brand) 36%,var(--line)); border-radius:24px; color:#fff;
+    background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--hero-end) 88%,white) 0%,transparent 53%),linear-gradient(120deg,var(--hero-start),var(--hero-end) 76%);
+    box-shadow:0 8px 24px color-mix(in srgb,var(--hero-start) 18%,transparent);
   }
   .mobile-wallet-summary::after { display:block; position:absolute; z-index:-1; content:""; pointer-events:none;
     width:180px; height:180px; top:-105px; right:-50px; border:1px solid #a6e9b42e;
     border-radius:50%; box-shadow:0 0 0 18px #a6e9b412,0 0 0 38px #a6e9b40c;
   }
   .mobile-card-top { display:flex; align-items:center; justify-content:space-between; }
-  .mobile-card-brand { display:flex; align-items:center; gap:8px; color:#d6f0df; font-size:14px; font-weight:600; }
+  .mobile-card-brand { display:flex; align-items:center; gap:8px; color:var(--hero-label); font-size:14px; font-weight:600; }
   .mobile-card-actions .mobile-card-eye,.mobile-card-eye {
     display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid #ffffff32;
     border-radius:50%; color:#effff3; background:#ffffff12;
@@ -45,16 +45,16 @@
   .mobile-wallet-heading>div>strong { color:#fff; font-size:clamp(27px,7.8vw,38px); font-weight:720; letter-spacing:-1.4px; line-height:1.2; }
   .wallet-private .mobile-wallet-heading strong::after { color:#fff; }
   .mobile-hero-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:19px; padding-top:12px; border-top:1px solid #ffffff30; }
-  .mobile-hero-footer span { color:#d1e8d8; font-size:13px; }
-  .mobile-hero-footer button { display:flex; align-items:center; gap:3px; min-height:44px; padding:0 10px; border:0; border-radius:10px; color:#173824; background:#d5f0dd; font-size:14px; font-weight:700; }
+  .mobile-hero-footer span { color:var(--hero-label); font-size:13px; }
+  .mobile-hero-footer button { display:flex; align-items:center; gap:3px; min-height:44px; padding:0 10px; border:0; border-radius:10px; color:var(--hero-start); background:color-mix(in srgb,var(--hero-label) 90%,white); font-size:14px; font-weight:700; }
   .mobile-quick-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .mobile-quick-actions button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:50px; padding:8px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); font-size:15px; font-weight:650; }
-  .mobile-quick-actions svg { color:var(--green); }
+  .mobile-quick-actions svg { color:var(--brand); }
   .mobile-period-card { padding:16px; border:1px solid var(--line); border-radius:20px; background:var(--panel); }
   .mobile-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .mobile-section-heading h2 { font-size:20px; font-weight:700; letter-spacing:-.65px; line-height:1.25; }
   .mobile-section-heading select,.mobile-section-heading button { min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:11px; color:var(--ink); background:var(--canvas); font-size:14px; font-weight:600; }
-  .mobile-section-heading button { display:flex; align-items:center; gap:2px; color:var(--green); }
+  .mobile-section-heading button { display:flex; align-items:center; gap:2px; color:var(--brand); }
   .mobile-period-flow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:12px; }
   .mobile-period-flow>div { min-width:0; padding:12px 10px; border-radius:13px; background:var(--canvas); gap:7px; }
   .mobile-period-flow span { font-size:13px; }
@@ -72,9 +72,9 @@
   }
   .mobile-tab { position:relative; min-height:58px; border-radius:12px; gap:3px; color:var(--muted); }
   .mobile-tab span { font-size:11px; font-weight:600; }
-  .mobile-tab.active,.dark .mobile-tab.active { color:var(--green); background:transparent; }
-  .mobile-tab.active svg { color:var(--green); }
-  .mobile-tab.active::before { content:""; position:absolute; top:0; width:26px; height:3px; border-radius:3px; background:var(--green); }
+  .mobile-tab.active,.dark .mobile-tab.active { color:var(--brand); background:transparent; }
+  .mobile-tab.active svg { color:var(--brand); }
+  .mobile-tab.active::before { content:""; position:absolute; top:0; width:26px; height:3px; border-radius:3px; background:var(--brand); }
   .modal-backdrop { padding:12px; }
   .modal { max-height:calc(100dvh - 24px); overflow:auto; border-radius:20px; }
   .panel { border-radius:18px; }
@@ -83,9 +83,9 @@
 
 /* Dedicated, content-first screens that follow the Figma mobile flow. */
 .figma-screen-top { display:flex; min-height:42px; align-items:center; justify-content:space-between; gap:14px; }
-.figma-back,.figma-reset { display:inline-flex; min-height:40px; align-items:center; gap:5px; padding:0 4px; border:0; color:var(--green); background:transparent; font-size:13px; font-weight:650; }
+.figma-back,.figma-reset { display:inline-flex; min-height:40px; align-items:center; gap:5px; padding:0 4px; border:0; color:var(--brand); background:transparent; font-size:13px; font-weight:650; }
 .figma-reset { color:#58647d; }
-.figma-eyebrow { margin:19px 0 6px; color:var(--green); font-size:10px; font-weight:750; letter-spacing:1.35px; }
+.figma-eyebrow { margin:19px 0 6px; color:var(--brand); font-size:10px; font-weight:750; letter-spacing:1.35px; }
 .figma-screen-subtitle { max-width:580px; margin:6px 0 19px; color:var(--muted); font-size:14px; line-height:1.5; }
 .figma-filter-screen,.figma-person-screen { width:min(100%,900px); margin:0 auto; }
 .figma-filter-screen h2,.figma-person-screen h2,.figma-import-screen>h2 { margin:0; font-size:clamp(25px,4vw,34px); line-height:1.15; letter-spacing:-.045em; }
@@ -95,7 +95,7 @@
 .figma-filter-fields input,.figma-filter-fields select { width:100%; min-width:0; min-height:44px; padding:0 12px; border:1px solid var(--line); border-radius:11px; color:var(--ink); background:var(--canvas); font:inherit; }
 .figma-filter-done { width:100%; min-height:48px; margin-top:16px; border-radius:12px; }
 .figma-person-heading { display:flex; align-items:center; gap:14px; margin:20px 0 7px; }
-.figma-person-avatar { display:grid; width:52px; height:52px; flex:none; place-items:center; border-radius:17px; color:var(--green); background:color-mix(in srgb,var(--green) 14%,var(--panel)); font-size:17px; font-weight:750; }
+.figma-person-avatar { display:grid; width:52px; height:52px; flex:none; place-items:center; border-radius:17px; color:var(--brand); background:color-mix(in srgb,var(--brand) 14%,var(--panel)); font-size:17px; font-weight:750; }
 .figma-person-heading h2 { font-size:clamp(22px,4vw,30px); }
 .figma-person-heading p { margin:5px 0 0; color:var(--muted); font-size:13px; }
 .figma-person-alias { margin:10px 0 0; color:var(--muted); font-size:12px; }
@@ -118,14 +118,14 @@
 .transaction-date-heading strong { color:var(--ink); font-size:15px; font-weight:720; }
 .transaction-date-heading span { color:var(--muted); font-size:10px; }
 .grouped-transaction-rows { gap:15px; }
-.app-shell .nav-link.active { color:var(--green); background:color-mix(in srgb,var(--green) 12%,var(--panel)); }
+.app-shell .nav-link.active { color:var(--brand); background:color-mix(in srgb,var(--brand) 12%,var(--panel)); }
 .app-shell .nav-link.active { box-shadow:none; }
-.app-shell .dashboard-balance-hero { border:1px solid #387a57; color:#f4fff7; background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 55%),linear-gradient(120deg,#214e36,#173824 78%); box-shadow:0 10px 28px #17382426; }
-.app-shell .dashboard-balance-hero .hero-label,.app-shell .dashboard-balance-hero p { color:#d6f0df; }
+.app-shell .dashboard-balance-hero { border:1px solid color-mix(in srgb,var(--brand) 36%,var(--line)); color:#fff; background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--hero-end) 88%,white) 0%,transparent 55%),linear-gradient(120deg,var(--hero-start),var(--hero-end) 78%); box-shadow:0 10px 28px color-mix(in srgb,var(--hero-start) 18%,transparent); }
+.app-shell .dashboard-balance-hero .hero-label,.app-shell .dashboard-balance-hero p { color:var(--hero-label); }
 .app-shell:not(.dark) .dashboard-balance-hero .hero-wallet-button,.app-shell.dark .dashboard-balance-hero .hero-wallet-button { border-color:#ffffff55; color:#fff; background:#ffffff12; }
-.app-shell .mobile-tab.active { color:var(--green); background:color-mix(in srgb,var(--green) 12%,var(--panel)); }
-.app-shell .mobile-tab.active::before { background:var(--green); }
-.app-shell .mobile-tab.active svg { color:var(--green); }
+.app-shell .mobile-tab.active { color:var(--brand); background:color-mix(in srgb,var(--brand) 12%,var(--panel)); }
+.app-shell .mobile-tab.active::before { background:var(--brand); }
+.app-shell .mobile-tab.active svg { color:var(--brand); }
 .mobile-brand-mark { display:grid; width:42px; height:42px; flex:none; place-items:center; overflow:hidden; border-radius:12px; }
 .mobile-brand-mark img { display:block; width:100%; height:100%; object-fit:cover; }
 .figma-section-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
@@ -134,14 +134,14 @@
 .figma-import-backdrop { z-index:80; align-items:stretch; justify-content:center; padding:0; background:var(--canvas); }
 .figma-import-screen { width:min(100%,760px); max-width:none; max-height:100dvh; overflow:auto; padding:18px clamp(16px,4vw,34px) calc(24px + env(safe-area-inset-bottom,0px)); border:0; border-radius:0; background:var(--canvas); box-shadow:none; }
 .figma-import-screen>.figma-eyebrow { margin-top:22px; }
-.figma-privacy-card { display:flex; align-items:flex-start; gap:11px; margin:19px 0 23px; padding:15px; border:1px solid #d8ebdf; border-radius:15px; color:#38644b; background:#edf8f0; }
+.figma-privacy-card { display:flex; align-items:flex-start; gap:11px; margin:19px 0 23px; padding:15px; border:1px solid color-mix(in srgb,var(--brand) 18%,var(--line)); border-radius:15px; color:var(--ink); background:color-mix(in srgb,var(--brand) 7%,var(--panel)); }
 .figma-privacy-card>svg { flex:none; margin-top:1px; }
 .figma-privacy-card span { display:grid; gap:4px; font-size:12px; line-height:1.45; }
 .figma-privacy-card strong { font-size:13px; }
 .figma-import-section-title,.figma-import-paste-heading h3 { margin:0; font-size:15px; letter-spacing:-.02em; }
 .figma-import-methods { display:grid; gap:8px; margin:11px 0 20px; }
 .figma-import-methods button { display:flex; min-height:65px; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:14px; color:var(--ink); background:var(--panel); text-align:left; }
-.figma-import-methods button>svg:first-child { flex:none; color:var(--green); }
+.figma-import-methods button>svg:first-child { flex:none; color:var(--brand); }
 .figma-import-methods button>svg:last-child { flex:none; margin-left:auto; color:var(--muted); }
 .figma-import-methods button span { display:grid; gap:3px; }
 .figma-import-methods button strong { font-size:13px; }
@@ -154,16 +154,16 @@
 .figma-import-screen .modal-actions .button { width:100%; min-height:48px; border-radius:12px; }
 .figma-import-screen .import-hint { padding:11px 0 0; border:0; background:transparent; font-size:11px; }
 .figma-import-screen .parse-preview { border-radius:13px; }
-.figma-import-screen .figma-privacy-card { color:#38644b; }
-.button-primary,.mobile-quick-actions button:first-child { border-color:var(--green); color:var(--primary-foreground); background:var(--green); }
-.mobile-wallet-summary { border-color:#46795e; background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 55%),linear-gradient(120deg,#214e36,#173824 78%); box-shadow:0 10px 28px #17382426; }
-.mobile-wallet-summary::after { border-color:#a6e9b440; box-shadow:0 0 0 18px #a6e9b414,0 0 0 38px #a6e9b40d; }
-.mobile-card-brand,.mobile-hero-footer span { color:#d6f0df; }
-.mobile-hero-footer button { color:#173824; background:#d5f0dd; }
-.mobile-quick-actions svg { color:var(--green); }
-.dark .button-primary,.dark .mobile-quick-actions button:first-child { color:var(--primary-foreground); background:var(--green); }
+.figma-import-screen .figma-privacy-card { color:var(--ink); }
+.button-primary,.mobile-quick-actions button:first-child { border-color:var(--brand); color:var(--primary-foreground); background:var(--brand); }
+.mobile-wallet-summary { border-color:color-mix(in srgb,var(--brand) 36%,var(--line)); background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--hero-end) 88%,white) 0%,transparent 55%),linear-gradient(120deg,var(--hero-start),var(--hero-end) 78%); box-shadow:0 10px 28px color-mix(in srgb,var(--hero-start) 18%,transparent); }
+.mobile-wallet-summary::after { border-color:color-mix(in srgb,var(--hero-label) 28%,transparent); box-shadow:0 0 0 18px color-mix(in srgb,var(--hero-label) 7%,transparent),0 0 0 38px color-mix(in srgb,var(--hero-label) 4%,transparent); }
+.mobile-card-brand,.mobile-hero-footer span { color:var(--hero-label); }
+.mobile-hero-footer button { color:var(--hero-start); background:color-mix(in srgb,var(--hero-label) 90%,white); }
+.mobile-quick-actions svg { color:var(--brand); }
+.dark .button-primary,.dark .mobile-quick-actions button:first-child { color:var(--primary-foreground); background:var(--brand); }
 .dark .figma-reset { color:var(--muted); }
-.dark .figma-privacy-card { border-color:#294c38; color:#b5e2c5; background:#17281e; }
+.dark .figma-privacy-card { border-color:color-mix(in srgb,var(--brand) 22%,var(--line)); color:var(--ink); background:color-mix(in srgb,var(--brand) 9%,var(--panel)); }
 @media(max-width:620px) {
   .figma-filter-fields { grid-template-columns:1fr; }
   .figma-filter-screen .figma-eyebrow { margin-top:13px; }
