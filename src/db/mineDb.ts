@@ -230,7 +230,7 @@ export async function replaceScopeTransactions(userId: string | undefined, next:
 // and identifiers while correcting dates from the original message.
 export async function repairScopeTransactions(userId?: string, db: MineDatabase = mineDb) {
   const scope = scopePrefix(userId);
-  const key = `${scope}:parserRepair:v3`;
+  const key = `${scope}:parserRepair:v4`;
   await db.transaction("rw", db.messages, db.kv, async () => {
     if (await db.kv.get(key)) return;
     const rows = await db.messages.where("scope").equals(scope).toArray();
@@ -240,9 +240,13 @@ export async function repairScopeTransactions(userId?: string, db: MineDatabase 
         continue;
       }
       const repaired = refreshTransactionMeaning(row.data);
-      await db.messages.put(toMessageRow(scope, { ...repaired, category: row.data.category }));
+      // Older fee parsing saved the transfer principal as a "Bank fee" row.
+      // Reclassify those stale labels from the original message while keeping
+      // all other categories the user may have edited.
+      const staleFeeLabel = row.data.category === "Bank fees" && row.data.description === "Bank fee" && repaired.category !== "Bank fees";
+      await db.messages.put(toMessageRow(scope, { ...repaired, category: staleFeeLabel ? repaired.category : row.data.category }));
     }
-    await db.kv.put({ key, scope, name: "parserRepair:v2", value: true });
+    await db.kv.put({ key, scope, name: "parserRepair:v4", value: true });
   });
   const threadVersion = `${scope}:threadsSchema:v3`;
   if (!(await db.kv.get(threadVersion))) {
