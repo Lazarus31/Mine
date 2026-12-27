@@ -1,5 +1,5 @@
 import type { Transaction } from "../models.ts";
-import { cashFlowAmount, filterTransactionsByPeriod } from "./finance.ts";
+import { cashFlowAmount, filterTransactionsByPeriod, getTransactionFee } from "./finance.ts";
 import { isStandaloneBankFeeRecord, transactionMeaning } from "./transaction-meaning.ts";
 
 export interface CategoryEntry { item: Transaction; amount: number }
@@ -26,7 +26,14 @@ export function buildAnalytics(items: Transaction[], period: string, today: stri
     if (standaloneFee) { fees += total; feeTransactionCount += 1; add("Bank fees", item, total); continue; }
     const inferred = transactionMeaning(item.original || item.description || "", item.type, item.isOwnTransfer, item.provider).category;
     const category = item.category === "Bank fees" ? inferred : item.category || inferred || "Uncategorized";
-    const charge = item.type === "out" ? Math.max(0, Number(item.fee || 0)) : 0;
+    // Prefer the source SMS. Without it, only accept a legacy fee that is
+    // smaller than the transaction principal; old releases stored the whole
+    // transfer principal as the fee on some rows.
+    const savedFee = Number(item.fee || 0);
+    const charge = item.type === "out"
+      ? item.original ? Math.max(0, getTransactionFee(item.original))
+        : savedFee > 0 && savedFee < item.amount ? savedFee : 0
+      : 0;
     add(category, item, item.amount);
     if (charge) { fees += charge; feeTransactionCount += 1; add("Bank fees", item, charge); }
   }
