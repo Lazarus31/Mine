@@ -1370,7 +1370,7 @@ function AnalyticsCategory({ group, index, totalOut }: { group: CategoryGroup; i
   const t = useTranslate();
   const [open, setOpen] = useState(false);
   return <details className="analytic-category category-breakdown-row" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary><div><span><i className={"category-swatch swatch-" + index % 6}/>{t(group.name)}</span><strong>{group.incoming > 0 && <span className="positive-text">+{money(group.incoming)}</span>}{group.incoming > 0 && group.outgoing > 0 && " · "}{group.outgoing > 0 && "−" + money(group.outgoing)}</strong></div>
+    <summary><div className="category-breakdown-values"><span className="category-breakdown-name"><i className={"category-swatch swatch-" + index % 6}/>{t(group.name)}</span><strong>{group.incoming > 0 && <span className="positive-text">+{money(group.incoming)}</span>}{group.outgoing > 0 && <span className="negative-text">−{money(group.outgoing)}</span>}</strong></div>
       {group.outgoing > 0 && <div className="progress-track"><span style={{ width: group.outgoing / Math.max(totalOut, 1) * 100 + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div>}
       <small>{group.entries.length} {t("transactions")}</small>
     </summary>

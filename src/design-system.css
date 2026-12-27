@@ -251,6 +251,17 @@
 .analytic-category summary > div:first-child { font-size: 13px; }
 .analytic-category summary strong { font-size: 13px; }
 .analytic-category summary small { font-size: 11px; }
+.category-breakdown-values {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start;
+  gap: 12px; margin-bottom: 7px; color: var(--ink); font-size: 14px;
+}
+.category-breakdown-name { display: flex; min-width: 0; align-items: flex-start; gap: 7px; line-height: 1.35; }
+.category-breakdown-name .category-swatch { flex: 0 0 10px; margin-top: 5px; }
+.category-breakdown-values > strong {
+  display: flex; min-width: 0; flex-direction: column; align-items: flex-end; gap: 3px;
+  text-align: right; font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums;
+}
+.category-breakdown-values > strong > span { white-space: nowrap; }
 .analytics-category-item { gap: 10px; padding: 11px 12px; font-size: 13px; }
 .analytics-category-item small { font-size: 11px; }
 .analytics-category-item > strong { font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -463,13 +474,17 @@
   .transaction-summary-actions { flex-wrap: wrap; justify-content: flex-end; }
   .transaction-refresh { min-height: 38px; padding-inline: 9px; font-size: 11px; }
   .transaction-card { padding: 14px; }
-  .transaction-card-head { grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 9px; }
+  .transaction-card-head { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: start; gap: 9px; }
+  .transaction-provider-mark { grid-column: 1; grid-row: 1 / span 2; }
   .transaction-card-title { overflow: visible; }
+  .transaction-card-title { grid-column: 2; grid-row: 1; }
   .transaction-card-title strong { font-size: 15px; }
-  .transaction-card-money { grid-column: 2; align-items: flex-start; max-width: 100%; min-width: 0; }
+  .transaction-card-money { grid-column: 2; grid-row: 2; align-items: flex-start; max-width: 100%; min-width: 0; }
   .transaction-card-money strong { max-width: 100%; font-size: clamp(14px, 4.4vw, 16px); overflow-wrap: anywhere; white-space: normal; }
   .transaction-card-flow { flex-wrap: wrap; gap: 7px; padding-top: 10px; }
   .transaction-card-flow > span { max-width: 100%; font-size: 11px; }
+  .category-breakdown-values { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .category-breakdown-values > strong { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; text-align: left; }
   .record-pagination { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; }
   .record-pagination > label { grid-column: 1; }
   .record-range { grid-column: 2; text-align: right; }
