@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildAnalytics } from "./analytics.ts";
-import { cashFlowAmount, parseSms } from "./finance.ts";
+import { cashFlowAmount, parseSms, refreshTransactionMeaning } from "./finance.ts";
 import { isStandaloneBankFee, transactionMeaning } from "./transaction-meaning.ts";
 import type { Transaction } from "../models.ts";
 
@@ -62,4 +62,14 @@ test("keeps a CBE transfer principal out of Bank fees when its message mentions 
   assert.equal(result.fees, 0.61);
   assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 4016.8);
   assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 0.61);
+});
+
+test("repairs saved transfer fee and total amounts from the original CBE message", () => {
+  const original = "Dear Alex You have successfully transferred ETB 4,016.80 from account 1********7988 to account 1********7218 (Yohannes). Service charge of ETB 0.61 with total of ETB 4,017.41. Your current balance is ETB 2,280.27. Thanks for Banking with CBE.";
+  const stale: Transaction = { id: "stale-cbe-transfer", provider: "CBE", type: "out", amount: 4016.8, fee: 4016.8, totalAmount: 8033.6,
+    category: "Bank fees", description: "Bank fee", person: "Yohannes", date: "2026-12-04", original };
+  const repaired = refreshTransactionMeaning(stale);
+  assert.equal(repaired.fee, 0.61);
+  assert.equal(repaired.totalAmount, 4017.41);
+  assert.equal(repaired.category, "Transfers");
 });
