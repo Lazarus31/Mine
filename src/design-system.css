@@ -54,10 +54,10 @@
 .nav-link { min-height: 44px; height: auto; border-radius: 12px; font-size: 14px; }
 .nav-link.active,
 .app-shell .nav-link.active {
-  color: var(--brand-strong);
-  background: color-mix(in srgb, var(--brand) 12%, var(--panel));
+  color: var(--green-strong);
+  background: color-mix(in srgb, var(--green) 12%, var(--panel));
 }
-.app-shell.dark .nav-link.active { color: var(--brand); }
+.app-shell.dark .nav-link.active { color: var(--green); }
 .privacy-chip { min-height: 42px; font-size: 11px; }
 
 .topbar {
@@ -92,9 +92,9 @@
 .button-primary,
 .app-shell .button-primary,
 .app-shell .mobile-quick-actions button:first-child {
-  border-color: var(--brand);
+  border-color: var(--green);
   color: var(--primary-foreground);
-  background: var(--brand);
+  background: var(--green);
 }
 .app-shell.dark .button-primary,
 .app-shell.dark .mobile-quick-actions button:first-child { color: var(--primary-foreground); }
@@ -111,14 +111,14 @@
 .dashboard-balance-hero {
   min-height: 168px;
   padding: 24px;
-  border: 1px solid color-mix(in srgb, var(--brand) 36%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--green) 36%, var(--line));
   border-radius: 24px;
-  color: #fff;
-  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--hero-end) 88%, white) 0%, transparent 55%), linear-gradient(120deg, var(--hero-start), var(--hero-end) 78%);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--hero-start) 18%, transparent);
+  color: #f4fff7;
+  background: radial-gradient(ellipse at 100% 0%, #3c7758 0%, transparent 55%), linear-gradient(120deg, #214e36, #173824 78%);
+  box-shadow: 0 10px 28px rgb(23 56 36 / 13%);
 }
 .dashboard-balance-hero .hero-label,
-.dashboard-balance-hero p { color: var(--hero-label); }
+.dashboard-balance-hero p { color: #d6f0df; }
 .dashboard-balance-hero .hero-balance { font-size: clamp(30px, 4vw, 48px); font-variant-numeric: tabular-nums; }
 .dashboard-balance-hero .hero-wallet-button { min-height: 44px; border-radius: 12px; }
 .dashboard-grid,
@@ -186,7 +186,7 @@
 .table-scroll th { padding: 12px 14px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-align: left; }
 .table-scroll td { padding: 13px 14px; border-top: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
 .table-scroll tbody tr { cursor: pointer; }
-.table-scroll tbody tr:hover { background: color-mix(in srgb, var(--brand) 5%, var(--panel)); }
+.table-scroll tbody tr:hover { background: color-mix(in srgb, var(--green) 5%, var(--panel)); }
 .table-person { min-width: 0; max-width: 420px; }
 .table-person { display: flex; flex-direction: column; align-items: flex-start; }
 .table-person strong { font-size: 14px; white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; }
@@ -198,8 +198,8 @@
 .transaction-person-link,
 .table-person-link {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: fit-content;
-  min-height: 36px; padding: 5px 9px; border: 0; border-radius: 9px; color: var(--brand);
-  background: color-mix(in srgb, var(--brand) 9%, var(--panel)); font-size: 12px; font-weight: 650;
+  min-height: 36px; padding: 5px 9px; border: 0; border-radius: 9px; color: var(--green);
+  background: color-mix(in srgb, var(--green) 9%, var(--panel)); font-size: 12px; font-weight: 650;
 }
 .transaction-person-link { justify-self: end; margin: -2px 8px 0 0; }
 .table-person-link { justify-content: flex-start; min-height: 32px; padding: 2px 0; background: transparent; }
@@ -401,9 +401,9 @@
     background: transparent;
   }
   .mobile-tab span { max-width: 100%; overflow: hidden; font-size: clamp(9px, 2.8vw, 11px); font-weight: 650; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
-  .mobile-tab.active { color: var(--brand-strong); background: color-mix(in srgb, var(--brand) 12%, var(--panel)); }
-  .app-shell.dark .mobile-tab.active { color: var(--brand); }
-  .mobile-tab.active::before { position: absolute; top: 0; width: 26px; height: 3px; border-radius: 3px; background: var(--brand); content: ""; }
+  .mobile-tab.active { color: var(--green-strong); background: color-mix(in srgb, var(--green) 12%, var(--panel)); }
+  .app-shell.dark .mobile-tab.active { color: var(--green); }
+  .mobile-tab.active::before { position: absolute; top: 0; width: 26px; height: 3px; border-radius: 3px; background: var(--green); content: ""; }
 }
 
 @media (max-width: 760px) {
@@ -583,12 +583,12 @@
 }
 
 .app-shell :where(.button-primary, .mobile-quick-actions button:first-child, .figma-filter-done) {
-  box-shadow: 0 3px 8px color-mix(in srgb, var(--brand) 18%, transparent), inset 0 1px 0 color-mix(in srgb, white 18%, transparent);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--green) 18%, transparent), inset 0 1px 0 color-mix(in srgb, white 18%, transparent);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .app-shell :where(.button, .filter-button, .select-button, .transaction-refresh, .transaction-latest, .icon-button, .analytics-period button, .wallet-card-bottom button, .figma-import-methods button):not(:disabled):hover {
-    border-color: color-mix(in srgb, var(--brand) 38%, var(--line));
+    border-color: color-mix(in srgb, var(--green) 38%, var(--line));
     box-shadow: 0 4px 10px rgb(23 37 29 / 8%);
     transform: translateY(-1px);
   }
