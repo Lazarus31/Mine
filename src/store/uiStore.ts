@@ -63,7 +63,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   selectedThreadKey: null,
   importOpen: false,
   menuOpen: false,
-  dateRange: "This month",
+  dateRange: "Today",
   hideAmounts: readPref("mine.hideAmounts") === "true",
   darkMode: (() => {
     const saved = readPref("mine.theme");
