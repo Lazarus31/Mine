@@ -1,5 +1,5 @@
-import type { DashboardProps, MetricProps, TransactionsProps, PeopleProps, CalendarProps, AnalyticsProps, WalletProps, SettingsProps, ImportProps, TransactionListProps, EmptyProps, SmsMessage } from "./ui-types.ts";
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { DashboardProps, MetricProps, TransactionsProps, PeopleProps, CalendarProps, AnalyticsProps, WalletProps, SettingsProps, ImportProps, TransactionListProps, EmptyProps, SmsMessage, SetString } from "./ui-types.ts";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Transaction, AccountDetails, MineUser, PersonGroup, AuthMode, AuthCredentials } from "./models.ts";
 import { errorMessage } from "./lib/errors.ts";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -19,7 +19,7 @@ import { attachLinkedWallets, selectWallets, walletKey, type WalletDecisions } f
 import { normalizeWalletNumber } from "./data/wallet-setup.ts";
 import type { BalanceOverrides } from "./data/wallet-balances.ts";
 import { useLiveQuery } from "dexie-react-hooks";
-import { contactSpellingKey, counterpartyAccount, groupTransactionsByPerson, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
+import { contactGroupKey, contactSpellingKey, counterpartyAccount, groupTransactionsByPerson, searchConsolidatedPeople, transactionReason } from "./data/transaction-details.ts";
 import { appendScopeTransactions, clearScopeDatabase, getScopeKey, migrateScopeFromLocalStorage, mineDb, putScopeKv, repairScopeTransactions, replaceScopeTransactions } from "./db/mineDb.ts";
 import { useUiStore } from "./store/uiStore.ts";
 import { transitionListPage } from "./data/list-pagination.ts";
@@ -280,6 +280,12 @@ function MineApp() {
     setActivePageStore(page);
   }, [setActivePageStore]);
   const [selected, setSelected] = useState<Transaction | null>(null);
+  const openPerson = useCallback((person: PersonGroup) => {
+    setSelected(null);
+    setPersonDetail(person);
+    currentPage.current = "People";
+    setActivePageStore("People");
+  }, [setActivePageStore]);
   const closeSelected = useCallback(() => setSelected(null), []);
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [activePage]);
   const [month, setMonth] = useState(() => {
@@ -949,7 +955,7 @@ function MineApp() {
           {activePage === "Dashboard" && walletSelection.pending.length > 0 && <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Review detected wallets")} · {walletSelection.pending.length}</span><ChevronRight size={17}/></button>}
           {activePage === "Dashboard" && (missingProviders.length > 0 || walletSelection.discovered.some(item => !item.displayNumber) || (realTransactions.length > 0 && walletSelection.confirmed.some(item => !item.displayNumber))) &&
             <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Add missing account numbers")}</span><ChevronRight size={17}/></button>}
-          {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} people={personGroups} onOpenPerson={(person) => { setSelected(null); setPersonDetail(person); setActivePage("People"); }} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
+          {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} people={personGroups} onOpenPerson={openPerson} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
           {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={setPersonDetail} onAssignPerson={(ids, name, separate) => {
             const selectedIds = new Set(ids);
             const groupId = separate ? globalThis.crypto?.randomUUID?.() || `group-${Date.now()}-${Math.random()}` : undefined;
@@ -958,7 +964,7 @@ function MineApp() {
             notify("People grouping updated.");
           }} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
-          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} dateRange={dateRange} setDateRange={setDateRange} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
+          {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} people={personGroups} onOpenPerson={openPerson} dateRange={dateRange} setDateRange={setDateRange} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
           <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
@@ -1055,9 +1061,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
       </div>
       <section className="mobile-period-card">
         <div className="mobile-section-heading"><h2>{t("Cash flow")}</h2>
-          <select aria-label={t("Reporting period")} value={dateRange} onChange={e => setDateRange(e.target.value)}>
-            {["Today","This week","This month","This quarter","This year"].map(period => <option key={period} value={period}>{t(period)}</option>)}
-          </select>
+          <ReportingPeriodPicker dateRange={dateRange} setDateRange={setDateRange} className="mobile-period-picker" />
         </div>
         <div className="mobile-period-flow">
           <div><span><ArrowDownLeft size={17}/>{t("Money in")}</span><strong>{money(mobileIncome)}</strong></div>
@@ -1085,7 +1089,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
     </section>
     <section className="dashboard-grid">
       <div className="panel cashflow-panel">
-        <div className="panel-heading"><div><h2>{t("Cash flow")}</h2><p>{t("Income and expenses across your activity")}</p></div><select className="select-button period-selector" aria-label={t("Reporting period")} value={dateRange} onChange={(event) => setDateRange(event.target.value)}><option value="Today">{t("Today")}</option><option value="This week">{t("This week")}</option><option value="This month">{t("This month")}</option><option value="This year">{t("This year")}</option></select></div>
+        <div className="panel-heading"><div><h2>{t("Cash flow")}</h2><p>{t("Income and expenses across your activity")}</p></div><ReportingPeriodPicker dateRange={dateRange} setDateRange={setDateRange} className="desktop-period-picker" /></div>
         <div className="cashflow-totals"><div><span className="legend-dot income-dot" />{t("Money in")} <strong>{money(income)}</strong></div><div><span className="legend-dot expense-dot" />{t("Money out")} <strong>{money(expense)}</strong></div></div>
         <div className="cashflow-bars" aria-label={t("Income and expense comparison")}>
           {[{ name: "Income", value: income, tone: "income" }, { name: "Expenses", value: expense, tone: "expense" }].map((item) => <div className="bar-row" key={item.name}><span>{t(item.name)}</span><div className="bar-track"><div className={`bar-fill ${item.tone}`} style={{ width: `${Math.max((item.value / max) * 100, item.value ? 8 : 0)}%` }} /></div><strong>{Math.round(item.value / max * 100)}%</strong></div>)}
@@ -1103,6 +1107,46 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
       </div>
     </section>
   </>;
+}
+
+function ReportingPeriodPicker({ dateRange, setDateRange, className = "" }: { dateRange: string; setDateRange: SetString; className?: string }) {
+  const t = useTranslate();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const periods = ["Today", "This week", "This month", "This quarter", "This year"];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  return <div className={`reporting-period-picker${open ? " is-open" : ""} ${className}`} ref={rootRef}>
+    <button ref={triggerRef} type="button" className="select-button period-selector period-picker-trigger"
+      aria-label={`${t("Reporting period")}: ${t(dateRange)}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+      <span>{t(dateRange)}</span><ChevronDown size={15} aria-hidden="true" />
+    </button>
+    {open && <div className="period-picker-options" id={id} role="group" aria-label={t("Reporting period")}>
+      {periods.map(period => <button type="button" key={period} aria-pressed={dateRange === period}
+        onClick={() => { setDateRange(period); setOpen(false); triggerRef.current?.focus(); }}>
+        <span>{t(period)}</span>{dateRange === period && <Check size={16} aria-hidden="true" />}
+      </button>)}
+    </div>}
+  </div>;
 }
 
 function MetricCard({ label, value, trend, icon: Icon, tone }: MetricProps) {
@@ -1210,7 +1254,28 @@ function TransactionsPage({ items, people, onOpenPerson, search, setSearch, filt
     && exactAmountMatches(item.amount, exactAmount)
   )), sort), [items, period, bounds.start, bounds.end, provider, dateFrom, dateTo, exactAmount, sort]);
   const peopleByTransactionId = useMemo(() => new Map(people.flatMap(group => group.items.map(item => [item.id, group] as const))), [people]);
-  const personFor = (item: Transaction) => peopleByTransactionId.get(item.id);
+  const peopleByName = useMemo(() => {
+    const index = new Map<string, PersonGroup | null>();
+    for (const group of people) {
+      const names = new Set([group.name, ...(group.aliasNames || []), ...group.items.map(item => item.person || (item.type === "in" ? item.sender : item.receiver) || "")]);
+      for (const name of names) {
+        const key = contactGroupKey(name);
+        if (!key) continue;
+        if (!index.has(key)) index.set(key, group);
+        else {
+          const existing = index.get(key);
+          if (!existing || existing.key !== group.key) index.set(key, null);
+        }
+      }
+    }
+    return index;
+  }, [people]);
+  const personFor = (item: Transaction) => {
+    const exact = peopleByTransactionId.get(item.id);
+    if (exact) return exact;
+    const name = item.personOverride || item.person || (item.type === "in" ? item.sender : item.receiver) || "";
+    return peopleByName.get(contactGroupKey(name)) || undefined;
+  };
   if (showFilters) return <section className="figma-filter-screen" aria-label={t("Filter transactions")}>
     <header className="figma-screen-top"><button className="figma-back" onClick={() => setShowFilters(false)}><ChevronLeft size={18}/>{t("Transactions")}</button><button className="figma-reset" onClick={() => { setFilter("All"); setProvider("All providers"); setSort("date-desc"); setExactAmount(""); setDateFrom(""); setDateTo(""); setPeriod("All"); }}>{t("Reset filters")}</button></header>
     <p className="figma-eyebrow">{t("MONEY HISTORY")}</p><h2>{t("Filters")}</h2><p className="figma-screen-subtitle">{t("Choose a provider, period, or amount to narrow your transactions.")}</p>
@@ -1369,7 +1434,8 @@ function CalendarPage({ items, month, setMonth, selectedDay, setSelectedDay, onS
   </section><aside className="panel day-detail"><p className="eyebrow">{t("DAILY ACTIVITY")}</p><h2>{new Date(`${selectedDay}T12:00:00Z`).toLocaleDateString(dateLocale, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</h2>{dayStats[selectedDay] ? <><div className="day-summary"><div><span>{t("Money in")}</span><strong className="positive-text">{money(dayStats[selectedDay].income)}</strong></div><div><span>{t("Money out")}</span><strong>{money(dayStats[selectedDay].expense)}</strong></div><div><span>{t("Net flow")}</span><strong>{money(dayStats[selectedDay].income - dayStats[selectedDay].expense)}</strong></div></div><p className="day-count">{dayStats[selectedDay].count} {t("transactions")}</p><TransactionRows items={selectedItems} onSelect={onSelect} /></> : <EmptyState title="A quiet day" detail="No activity recorded for this date." />}</aside></div>;
 }
 
-function AnalyticsCategory({ group, index, totalOut }: { group: CategoryGroup; index: number; totalOut: number }) {
+function AnalyticsCategory({ group, index, totalOut, personFor, onOpenPerson }: { group: CategoryGroup; index: number; totalOut: number;
+  personFor: (item: Transaction) => PersonGroup | undefined; onOpenPerson: (person: PersonGroup) => void }) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
   return <details className="analytic-category category-breakdown-row" onToggle={event => setOpen(event.currentTarget.open)}>
@@ -1377,15 +1443,23 @@ function AnalyticsCategory({ group, index, totalOut }: { group: CategoryGroup; i
       {group.outgoing > 0 && <div className="progress-track"><span style={{ width: group.outgoing / Math.max(totalOut, 1) * 100 + "%", background: "var(--swatch-" + index % 6 + ")" }} /></div>}
       <small>{group.entries.length} {t("transactions")}</small>
     </summary>
-    {open && group.entries.map(({ item, amount }) => <div className="analytics-category-item" key={item.id}><span>{item.person || item.receiver || item.sender || t(item.description || "Transaction")}<small>{t(item.provider)} · {item.date}{group.name === "Bank fees" && !isStandaloneBankFee(item.original || "") ? " · " + t("Fee") : ""}</small></span><strong className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(amount)}</strong></div>)}
+    {open && group.entries.map(({ item, amount }) => {
+      const person = personFor(item);
+      const party = item.person || item.receiver || item.sender || t(item.description || "Transaction");
+      return <div className="analytics-category-item" key={item.id}><span>{person
+        ? <button type="button" className="transaction-party-link analytics-party-link" onClick={() => onOpenPerson(person)}>{party}</button>
+        : party}<small>{t(item.provider)} · {item.date}{group.name === "Bank fees" && !isStandaloneBankFee(item.original || "") ? " · " + t("Fee") : ""}</small></span><strong className={item.type === "in" ? "positive-text" : ""}>{item.type === "in" ? "+" : "−"}{money(amount)}</strong></div>;
+    })}
   </details>;
 }
 
-function AnalyticsPage({ items, dateRange, setDateRange, onRefresh, refreshing }: AnalyticsProps) {
+function AnalyticsPage({ items, people, onOpenPerson, dateRange, setDateRange, onRefresh, refreshing }: AnalyticsProps) {
   const t = useTranslate();
   const { language } = useContext(LanguageContext);
   const today = getTodayAddis();
   const analytics = useMemo(() => buildAnalytics(items, dateRange, today), [items, dateRange, today]);
+  const peopleByTransaction = useMemo(() => new Map(people.flatMap(person => person.items.map(item => [item.id, person] as const))), [people]);
+  const personFor = (item: Transaction) => peopleByTransaction.get(item.id);
   const { totals, fees, feeTransactionCount, days, groups } = analytics;
   const max = Math.max(...days.flatMap(day => [day.income, day.expense]), 1);
   let ringPosition = 0;
@@ -1412,7 +1486,7 @@ function AnalyticsPage({ items, dateRange, setDateRange, onRefresh, refreshing }
       <section className="panel analytics-categories"><div className="panel-heading"><div><h2>{t("Transactions by category")}</h2><p>{t(dateRange)} · {t("Excludes own-account transfers")}</p></div></div>
         {totals.out > 0 && <div className="category-ring" style={{ background: "conic-gradient(" + ringStops.join(",") + ")" }} aria-hidden="true"><div><small>{t("Money out")}</small><strong>{money(totals.out)}</strong></div></div>}
         {!groups.length && <p className="analytics-empty">{t("No category activity for this period.")}</p>}
-        {groups.map((group, index) => <AnalyticsCategory key={group.name} group={group} index={index} totalOut={totals.out}/>)}
+        {groups.map((group, index) => <AnalyticsCategory key={group.name} group={group} index={index} totalOut={totals.out} personFor={personFor} onOpenPerson={onOpenPerson}/>)}
       </section>
     </div>
     <div className="insight-card"><span className="insight-icon"><CircleHelp size={18}/></span><div><strong>{t("Own-account transfers are excluded")}</strong><p>{t("Recorded charges appear under Bank fees. Unclear transactions stay in Uncategorized.")}</p></div></div>
