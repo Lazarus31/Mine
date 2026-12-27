@@ -14,18 +14,20 @@ export function isPlaceholderParty(value?: string) {
 
 export function isStandaloneBankFee(message: string) {
   const content = transactionContent(message).split(/[.!?](?:\s|$)/, 1)[0];
-  return /\b(?:bank\s+(?:fees?|charges?|commission)|account\s+(?:maintenance|service)\s+(?:fee|charge)|(?:transaction|service|withdrawal|transfer)\s+(?:fee|charge)|commission)\b/i.test(content) &&
+  const principalMovement = /\b(?:transferred|sent|received|recharged|withdrawn|deposited)\b/i.test(content) ||
+    /\b(?:transfer|payment|purchase|withdrawal|recharge|deposit)\s+(?:of\s+)?(?:ETB|Birr|Br)\s*[\d,]+(?:\.\d{1,2})?/i.test(content) ||
+    /\bdebited\s+for\b[\s\S]{0,120}\b(?:transfer|payment|purchase|withdrawal|recharge|bill|merchant)\b/i.test(content);
+  return !principalMovement &&
+    /\b(?:bank\s+(?:fees?|charges?|commission)|account\s+(?:maintenance|service)\s+(?:fee|charge)|(?:transaction|service|withdrawal|transfer)\s+(?:fee|charge)|commission)\b/i.test(content) &&
     /\b(?:debited|deducted|charged|paid|fee\s+of|charge\s+of|commission\s+of|fee\s+charged)\b/i.test(content) &&
-    !/\b(?:you\s+(?:have\s+)?(?:transferred|sent|paid|withdrawn|recharged|received)|successfully\s+(?:transferred|paid|withdrawn))\b/i.test(content);
+    !/\b(?:you\s+(?:have\s+)?(?:transferred|sent|paid|withdrawn|recharged|received)|(?:have|has)\s+successfully\s+(?:transferred|paid|withdrawn)|successfully\s+(?:transferred|paid|withdrawn))\b/i.test(content);
 }
 
 export function isStandaloneBankFeeRecord(item: { original?: string; category?: string; description?: string }) {
   if (item.original) return isStandaloneBankFee(item.original);
-  if (item.category !== "Bank fees") return false;
-  // Older imports can lack raw SMS. A category alone is not enough to turn a
-  // transfer's full principal into a fee; require the saved description to
-  // identify an actual charge.
-  return /^(?:(?:bank|service|transaction|withdrawal|transfer|account maintenance)\s+)?(?:fees?|charges?|commission)(?:\s+(?:charged|paid))?$/i.test((item.description || "").trim());
+  // Without the source message, a short label such as "Bank fee" cannot
+  // distinguish a charge from a miscategorized transfer principal.
+  return false;
 }
 
 export function transactionMeaning(message: string, type: TransactionDirection, own = false, provider = "") {
@@ -62,7 +64,6 @@ export function transactionMeaning(message: string, type: TransactionDirection, 
     ["Healthcare", /\b(?:pharmacy|hospital|clinic|medical|healthcare)\b/i],
     ["Shopping", /\b(?:shop|store|pos purchase|retail)\b/i],
     ["Business", /\b(?:salary|payroll|business|invoice|client)\b/i],
-    ["Bank fees", /\b(?:bank fee|account maintenance fee|transaction fee charged)\b/i],
   ];
   const category = rules.find(([, pattern]) => pattern.test(text))?.[0];
   const description = transfer ? (provider === "Telebirr" ? "Money transfer" : "Bank transfer")
