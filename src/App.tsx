@@ -1635,14 +1635,19 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
     const person = personFor?.(item);
     const party = person?.name || item.person || (item.type === "in" ? item.sender : item.receiver) || reason;
     const wallet = [providerInitials(item.provider), item.account].filter(Boolean).join(" · ");
-    return <div className="transaction-entry" key={item.id}><button className="transaction-row transaction-card" onClick={() => onSelect(item)}>
+    return <div className="transaction-entry" key={item.id}><button className="transaction-row transaction-card" onClick={event => {
+      const target = event.target;
+      if (person && onOpenPerson && target instanceof HTMLElement && target.closest("[data-person-history]")) onOpenPerson(person);
+      else onSelect(item);
+    }}>
       <span className="transaction-card-head">
         <span className="transaction-provider-mark"><ProviderLogo name={item.provider}/>
           <span className={"direction-badge " + (item.type === "in" ? "income" : "expense")}>
             {item.type === "in" ? <ArrowDownLeft size={12}/> : <ArrowUpRight size={12}/>}
           </span>
         </span>
-        <span className="transaction-card-title"><strong>{item.demo ? t(party) : party}</strong>
+        <span className="transaction-card-title"><strong className={person && onOpenPerson ? "transaction-party-link" : undefined}
+          data-person-history={person && onOpenPerson ? "" : undefined}>{item.demo ? t(party) : party}</strong>
           <small>{party !== reason ? reason + " · " : ""}{prettyDate(item.date, language)}</small>
         </span>
         <span className="transaction-card-money">
@@ -1653,7 +1658,7 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
       <span className="transaction-card-flow"><span className={"wallet-chip wallet-chip-" + providerSlug(item.provider)}>{wallet}</span><span className="transaction-card-category">{t(item.category || "Other")}</span>
         {item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")}/>}
       </span>
-    </button>{person && onOpenPerson && <button type="button" className="transaction-person-link" onClick={() => onOpenPerson(person)}><Users size={14}/>{t("View person history")}</button>}</div>;
+    </button></div>;
   })}</section>)}{(pageKey === "transactions" || items.length > windowState.paging.pageSize) && <TransactionWindowControls total={items.length} windowState={windowState}/>}</div>;
 }
 
@@ -1669,8 +1674,9 @@ function TransactionTable({ items, onSelect, search = "", pageKey = "transaction
       const party = person?.name || item.person || (item.type === "in" ? item.sender : item.receiver) || t(transactionReason(item));
       return <tr key={item.id} onClick={() => onSelect(item)} tabIndex={0} onKeyDown={event => event.key === "Enter" && event.target === event.currentTarget && onSelect(item)}>
         <td><span className={"table-transaction-icon " + (item.type === "in" ? "income" : "expense")}>{item.type === "in" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}</span>
-          <span className="table-person"><strong>{party}</strong><small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small>
-            {person && onOpenPerson && <button type="button" className="table-person-link" onClick={event => { event.stopPropagation(); onOpenPerson(person); }}><Users size={13}/>{t("View person history")}</button>}
+          <span className="table-person">{person && onOpenPerson
+            ? <button type="button" className="transaction-party-link" onClick={event => { event.stopPropagation(); onOpenPerson(person); }}>{party}</button>
+            : <strong>{party}</strong>}<small>{t(item.type === "in" ? "From" : "To")} · {t(transactionReason(item))}{counterpartyAccount(item) ? " · " + counterpartyAccount(item) : ""}</small>
           </span>
         </td>
         <td><span className="table-provider"><ProviderLogo name={item.provider}/>{t(item.provider)}</span></td>

@@ -195,14 +195,6 @@
 .table-amount { font-size: 14px; font-variant-numeric: tabular-nums; }
 .transaction-rows { gap: 10px; }
 .transaction-entry { display: grid; min-width: 0; }
-.transaction-person-link,
-.table-person-link {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: fit-content;
-  min-height: 36px; padding: 5px 9px; border: 0; border-radius: 9px; color: var(--green);
-  background: color-mix(in srgb, var(--green) 9%, var(--panel)); font-size: 12px; font-weight: 650;
-}
-.transaction-person-link { justify-self: end; margin: -2px 8px 0 0; }
-.table-person-link { justify-content: flex-start; min-height: 32px; padding: 2px 0; background: transparent; }
 .transaction-row { min-width: 0; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
 .transaction-info { min-width: 0; }
 .transaction-info strong { font-size: 14px; line-height: 1.35; }
@@ -221,6 +213,154 @@
 .record-pagination > label,
 .record-range,
 .record-page-actions > span { font-size: 13px; }
+
+/* Readable transaction cards with direct person-history navigation. */
+.transaction-entry { gap: 8px; }
+.transaction-card { width: 100%; min-width: 0; text-align: left; cursor: pointer; }
+.transaction-card:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.transaction-card-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) max-content; align-items: start; gap: 6px 12px; }
+.transaction-provider-mark { grid-column: 1; grid-row: 1 / span 2; }
+.transaction-card-title { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+.transaction-card-title strong { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.transaction-card-money { grid-column: 3; grid-row: 1 / span 2; min-width: 0; max-width: min(36vw, 210px); }
+.transaction-card-money strong { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+.transaction-card-money small { max-width: 100%; text-align: right; overflow-wrap: anywhere; }
+.transaction-card-flow { min-width: 0; flex-wrap: wrap; }
+.transaction-card-flow > span { min-width: 0; max-width: 100%; }
+.transaction-card-category { overflow-wrap: anywhere; }
+.transaction-party-link { display: inline; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: 3px; color: var(--ink); background: transparent; font: inherit; font-weight: 700; line-height: inherit; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--green) 34%, transparent); text-underline-offset: 3px; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.transaction-party-link:hover { color: var(--green-strong); text-decoration-color: currentColor; }
+.transaction-party-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.table-person .transaction-party-link { display: inline-block; width: fit-content; font-size: 14px; }
+.transaction-date-heading { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.transaction-date-heading strong { min-width: 0; overflow-wrap: anywhere; }
+.transaction-date-heading span { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.transaction-row { transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+.transaction-card:hover { border-color: color-mix(in srgb, var(--green) 36%, var(--line)); box-shadow: var(--shadow); }
+.table-person { gap: 3px; }
+.table-person small { max-width: 100%; overflow-wrap: anywhere; }
+.table-scroll tbody tr:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.table-scroll tbody tr:focus-visible td { background: color-mix(in srgb, var(--green) 6%, var(--panel)); }
+.table-scroll td:last-child { width: 36px; }
+.transaction-load-controls { min-width: 0; }
+.transaction-load-controls > span { font-variant-numeric: tabular-nums; }
+
+/* Keep application layouts stable when content and labels grow. */
+.app-shell { min-width: 320px; overflow-x: clip; }
+.main-area { min-width: 0; }
+.page-content { min-width: 0; }
+.page-heading { min-width: 0; flex-wrap: wrap; gap: 12px; }
+.page-heading > * { min-width: 0; }
+.page-subtitle { overflow-wrap: anywhere; }
+.metric-grid { min-width: 0; }
+.metric-card { min-width: 0; }
+.panel { min-width: 0; }
+.panel-heading { min-width: 0; flex-wrap: wrap; }
+.panel-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.search-field { min-width: 0; }
+.search-field input { min-width: 0; }
+.filter-fields > * { min-width: 0; }
+.analytics-controls { min-width: 0; }
+.analytics-controls > * { min-width: 0; }
+.analytics-category-item { min-width: 0; }
+.category-name { min-width: 0; overflow-wrap: anywhere; }
+.wallet-card { min-width: 0; }
+.wallet-card h2 { overflow-wrap: anywhere; }
+.people-grid { min-width: 0; }
+.person-card { min-width: 0; }
+.person-card h3 { overflow-wrap: anywhere; }
+.person-card-stats > * { min-width: 0; }
+.record-pagination { min-width: 0; }
+.record-page-actions { min-width: 0; flex-wrap: wrap; }
+.record-page-actions .button { min-width: 44px; }
+.modal { overscroll-behavior: contain; }
+.toast { overflow-wrap: anywhere; }
+.button { min-width: 0; }
+.filter-button { flex: 0 0 auto; }
+.provider-logo { flex: 0 0 auto; }
+.transaction-amount, .table-amount, .metric-value { font-variant-numeric: tabular-nums; }
+
+@media (min-width: 761px) {
+  .transaction-card-head { grid-template-columns: 42px minmax(0, 1fr) max-content; column-gap: 14px; }
+  .transaction-card-title { align-self: center; }
+  .transaction-card-money { align-self: center; }
+  .transaction-card-money strong { max-width: 230px; }
+  .transaction-card-flow { padding-top: 10px; border-top: 1px solid var(--line); }
+  .people-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .analytics-grid { align-items: start; }
+  .table-scroll { border-radius: 12px; }
+  .table-scroll table { border-spacing: 0; }
+  .table-scroll th:first-child, .table-scroll td:first-child { padding-left: 18px; }
+}
+
+@media (max-width: 760px) {
+  .page-content { padding-bottom: calc(var(--mobile-tab-bar-height) + var(--mobile-content-bottom-gap) + env(safe-area-inset-bottom, 0px)); }
+  .transaction-rows { gap: 14px; }
+  .transaction-entry { gap: 0; }
+  .transaction-card { gap: 10px; padding: 14px; border-radius: 16px; }
+  .transaction-card-head { grid-template-columns: 38px minmax(0, 1fr); column-gap: 10px; row-gap: 5px; }
+  .transaction-provider-mark { grid-column: 1; grid-row: 1 / span 2; }
+  .transaction-card-title { grid-column: 2; grid-row: 1; align-self: start; }
+  .transaction-card-title strong { font-size: clamp(15px, 4.2vw, 18px); line-height: 1.28; }
+  .transaction-card-title small { display: block; margin-top: 3px; line-height: 1.4; }
+  .transaction-card-money { grid-column: 2; grid-row: 2; align-items: flex-start; justify-self: stretch; width: 100%; max-width: none; }
+  .transaction-card-money strong { font-size: clamp(15px, 4.6vw, 18px); line-height: 1.25; text-align: left; }
+  .transaction-card-money small { margin-top: 2px; text-align: left; }
+  .transaction-card-flow { gap: 7px; padding-top: 9px; }
+  .transaction-card-flow > span { flex: 0 1 auto; }
+  .transaction-card-category { white-space: normal; }
+  .transaction-party-link { min-height: 0; font-size: inherit; }
+  .table-scroll { border: 1px solid var(--line); border-radius: 12px; }
+  .table-scroll table { min-width: 700px; }
+  .table-scroll th, .table-scroll td { padding-inline: 10px; }
+  .table-person { max-width: 280px; }
+  .table-person .transaction-party-link { min-height: 0; font-size: 14px; }
+  .people-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .person-card { padding: 16px; }
+  .person-card-top { grid-template-columns: 42px minmax(0, 1fr); gap: 11px; }
+  .person-card-identity { overflow-wrap: anywhere; }
+  .person-card-stats { gap: 12px; }
+  .person-card-stats strong { overflow-wrap: anywhere; }
+  .search-field { width: 100%; }
+  .filter-button { min-height: 44px; }
+  .filter-fields input, .filter-fields select { min-height: 44px; }
+  .record-pagination { grid-template-columns: minmax(0, 1fr); }
+  .record-pagination > label, .record-range, .record-page-actions { grid-column: 1; }
+  .record-range { text-align: left; }
+  .record-page-actions { justify-content: space-between; }
+  .analytics-metrics .metric-card { min-width: 0; }
+  .analytics-category-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .modal-backdrop { overscroll-behavior: contain; }
+  .modal { max-width: 100%; }
+  .mobile-tab-bar { min-height: var(--mobile-tab-bar-height); }
+}
+
+@media (max-width: 390px) {
+  .page-content { padding-inline: 12px; }
+  .transaction-card { padding: 12px; }
+  .transaction-card-head { grid-template-columns: 34px minmax(0, 1fr); column-gap: 9px; }
+  .transaction-provider-mark .provider-logo { width: 34px; height: 34px; }
+  .transaction-card-title strong { font-size: 15px; }
+  .transaction-card-money strong { font-size: 15px; }
+  .transaction-card-flow { gap: 6px; }
+  .transaction-card-flow > span { max-width: 100%; }
+  .page-heading h1 { font-size: clamp(23px, 7vw, 28px); }
+  .mobile-tab { min-width: 0; }
+  .mobile-tab span { max-width: 100%; text-align: center; }
+  .metric-grid, .analytics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-value { overflow-wrap: anywhere; white-space: normal; }
+  .analytics-controls .analytics-period { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .analytics-period button { padding-inline: 4px; font-size: 12px; }
+  .calendar-grid { gap: 2px; }
+  .calendar-cell { min-height: 50px; padding-inline: 2px; }
+  .record-page-actions { gap: 6px; }
+  .record-page-actions .button { padding-inline: 9px; }
+  .filter-period { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transaction-row, .transaction-card, .transaction-party-link { transition: none; }
+}
 
 .calendar-layout { grid-template-columns: minmax(0, 1.2fr) minmax(300px, .8fr); gap: 16px; }
 .calendar-panel { padding: 20px; }

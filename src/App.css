@@ -892,7 +892,7 @@ button { -webkit-tap-highlight-color:transparent; }
   *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
 }
 
-@media(max-width:760px){.modal-backdrop{backdrop-filter:none}.top-actions .notification-button{display:none}.mobile-tab>*,.transaction-card>*,.person-card>*{pointer-events:none}.transaction-card-flow .transaction-card-category{padding:0;background:transparent;color:var(--muted)}.transaction-card-flow{gap:8px}.transaction-card-flow svg{color:var(--green)}}
+@media(max-width:760px){.modal-backdrop{backdrop-filter:none}.top-actions .notification-button{display:none}.mobile-tab>*,.person-card>*{pointer-events:none}.transaction-card-flow .transaction-card-category{padding:0;background:transparent;color:var(--muted)}.transaction-card-flow{gap:8px}.transaction-card-flow svg{color:var(--green)}}
 
 .setting-language{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
 .wallet-chip-commercialbankofethiopia{color:#a47ad0!important;background:color-mix(in srgb,#a47ad0 15%,var(--panel))!important}
