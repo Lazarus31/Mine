@@ -12,6 +12,7 @@ test("recognizes standalone bank charges without treating transfer fees as the w
   const parsed = parseSms(charge);
   assert.ok(parsed);
   assert.equal(cashFlowAmount(parsed), 10);
+  assert.equal(isStandaloneBankFee("CBE: Your account was debited ETB 10.00 for bank fees."), true);
   assert.equal(isStandaloneBankFee("Telebirr: You have transferred ETB 50.00 to Alex. The service fee is ETB 2.00."), false);
 });
 
@@ -70,6 +71,18 @@ test("keeps a CBE transfer principal out of Bank fees when its message mentions 
   assert.equal(result.totals.out, 4017.41);
   assert.equal(result.fees, 0.61);
   assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 4016.8);
+  assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 0.61);
+});
+
+test("classifies a CBE debit with amount-before-recipient as a transfer, not its fee", () => {
+  const original = "CBE: Your account was debited ETB 6,024.15 to Fana Gebreanenia Weldeslassie for a bank transfer. The bank transfer fee is ETB 0.61.";
+  assert.equal(isStandaloneBankFee(original), false);
+  const transfer: Transaction = { id: "cbe-debit-order", provider: "CBE", type: "out", amount: 6024.15,
+    totalAmount: 6024.76, fee: 0.61, category: "Bank fees", description: "Bank fee", person: "Fana Gebreanenia Weldeslassie",
+    date: "2026-12-04", original };
+  const result = buildAnalytics([transfer], "This year", "2026-12-21");
+  assert.equal(result.fees, 0.61);
+  assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 6024.15);
   assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 0.61);
 });
 
