@@ -28,6 +28,7 @@ export interface CalendarProps {
   selectedDay: string; setSelectedDay: SetString; onSelect: SelectTransaction;
 }
 export interface AnalyticsProps { items: Transaction[]; dateRange: string; setDateRange: SetString;
+  people: PersonGroup[]; onOpenPerson: (person: PersonGroup) => void;
   onRefresh?: () => void; refreshing?: boolean;
 }
 export interface WalletProps {
