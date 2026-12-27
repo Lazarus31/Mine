@@ -1635,7 +1635,7 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
     const person = personFor?.(item);
     const party = person?.name || item.person || (item.type === "in" ? item.sender : item.receiver) || reason;
     const wallet = [providerInitials(item.provider), item.account].filter(Boolean).join(" · ");
-    return <div className="transaction-entry" key={item.id}><button className="transaction-row transaction-card" onClick={event => {
+    return <button className="transaction-row transaction-card" key={item.id} onClick={event => {
       const target = event.target;
       if (person && onOpenPerson && target instanceof HTMLElement && target.closest("[data-person-history]")) onOpenPerson(person);
       else onSelect(item);
@@ -1658,7 +1658,7 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
       <span className="transaction-card-flow"><span className={"wallet-chip wallet-chip-" + providerSlug(item.provider)}>{wallet}</span><span className="transaction-card-category">{t(item.category || "Other")}</span>
         {item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")}/>}
       </span>
-    </button></div>;
+    </button>;
   })}</section>)}{(pageKey === "transactions" || items.length > windowState.paging.pageSize) && <TransactionWindowControls total={items.length} windowState={windowState}/>}</div>;
 }
 
