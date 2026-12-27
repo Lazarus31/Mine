@@ -61,3 +61,49 @@
 
 .planning-choice-row { margin-top: 14px; }
 .planning-choice-row .button { min-height: 46px; }
+
+/* Daily limit: compact, readable status and a bounded progress track. */
+.planning-limit-section { display: grid; gap: 0; padding: clamp(16px, 3vw, 24px); }
+.planning-limit-heading { margin-bottom: 4px; }
+.planning-limit-heading > div { min-width: 0; gap: 12px; }
+.planning-limit-heading h2 { min-width: 0; font-size: clamp(21px, 4vw, 26px); line-height: 1.2; letter-spacing: -.035em; }
+.planning-limit-intro { max-width: 62ch; margin: 5px 0 0; font-size: 14px; line-height: 1.55; }
+.planning-limit-section .planning-progress {
+  display: grid;
+  gap: 11px;
+  margin: 18px 0 12px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--canvas) 78%, var(--panel));
+}
+.planning-progress-summary { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 12px; }
+.planning-progress-summary > strong { min-width: 0; font-size: 14px; font-weight: 680; line-height: 1.35; }
+.planning-progress-summary > span { flex: 0 1 auto; color: var(--ink); font-size: clamp(14px, 3.5vw, 17px); font-variant-numeric: tabular-nums; text-align: right; }
+.planning-progress-track { display: block !important; width: 100%; height: 9px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--muted) 18%, var(--panel)); }
+.planning-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .2s ease; }
+.planning-progress.is-over-limit .planning-progress-track > span { background: #c64b3e; }
+.dark .planning-progress.is-over-limit .planning-progress-track > span { background: #e18a80; }
+.planning-overage { color: #a53930; font-size: 13px; font-weight: 700; }
+.dark .planning-overage { color: #f1a49a; }
+.planning-limit-alert { margin: 10px 0 14px; border: 1px solid color-mix(in srgb, var(--green) 18%, var(--line)); line-height: 1.45; }
+.planning-limit-alert.exceeded { border-color: color-mix(in srgb, #c64b3e 30%, var(--line)); }
+.planning-limit-form { gap: 10px; margin: 12px 0 8px; }
+.planning-limit-form label { gap: 7px; color: var(--ink); font-size: 14px; line-height: 1.4; }
+.planning-limit-form input { min-height: 50px; padding-inline: 14px; border-radius: 13px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.planning-limit-form .button { width: 100%; min-height: 48px; border-radius: 13px; }
+.planning-limit-section > .planning-muted { margin: 5px 0 0; font-size: 12px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .planning-page { gap: 12px; }
+  .planning-section { border-radius: 18px; }
+  .planning-limit-section { padding: 16px; }
+  .planning-limit-heading .planning-icon { width: 42px; height: 42px; }
+  .planning-limit-intro { font-size: 13px; }
+  .planning-limit-section .planning-progress { margin-top: 14px; padding: 13px; }
+  .planning-progress-summary { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .planning-progress-summary > span { text-align: left; }
+  .planning-limit-form { margin-top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planning-progress-track > span { transition: none; }
+}
