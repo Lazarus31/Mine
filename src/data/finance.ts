@@ -166,6 +166,10 @@ function findTransactionFees(message: string) {
   return Number(Math.max(total, totalCharge ? amountValue(totalCharge[1]) : 0).toFixed(2));
 }
 
+export function getTransactionFee(message: string) {
+  return isStandaloneBankFee(message) ? 0 : findTransactionFees(message);
+}
+
 function firstKeywordIndex(message: string, pattern: RegExp) {
   const match = pattern.exec(message);
   return match ? match.index : Infinity;
@@ -324,7 +328,7 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const reference = findReference(message);
   const balanceMatch = message.match(/(?:balance|bal)\s*(?:is|:)?\s*(?:ETB|Birr|Br)?\s*([\d,]+(?:\.\d{1,2})?)/i)
     || message.match(/(?:ETB|Birr|Br)\s*([\d,]+(?:\.\d{1,2})?)\s*(?:is\s+)?(?:your\s+)?balance/i);
-  const fee = isStandaloneBankFee(message) ? 0 : findTransactionFees(message);
+  const fee = getTransactionFee(message);
   const feeBreakdown = findFeeBreakdown(message, fee);
   const partyText = type === "in"
     ? content.match(/\bfrom\s+[^.\n]{1,100}/i)?.[0] || ""
@@ -415,6 +419,9 @@ export function cashFlowAmount(item: Partial<Transaction>) {
   const amount = Number(item?.amount) || 0;
   if (item?.type !== "out") return amount;
   if (isStandaloneBankFeeRecord(item)) return amount;
+  // Legacy rows labeled Bank fees may contain a transfer's full principal in
+  // fee/totalAmount. Without the source SMS, count only the transaction amount.
+  if (!item.original && item.category === "Bank fees") return amount;
   if (item.totalAmount == null) return Math.round((amount + (Number(item.fee) || 0)) * 100) / 100;
   const reportedTotal = Number(item.totalAmount);
   return Number.isFinite(reportedTotal) && reportedTotal >= amount ? reportedTotal : amount;
