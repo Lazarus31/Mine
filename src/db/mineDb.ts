@@ -230,7 +230,7 @@ export async function replaceScopeTransactions(userId: string | undefined, next:
 // and identifiers while correcting dates from the original message.
 export async function repairScopeTransactions(userId?: string, db: MineDatabase = mineDb) {
   const scope = scopePrefix(userId);
-  const key = `${scope}:parserRepair:v2`;
+  const key = `${scope}:parserRepair:v3`;
   await db.transaction("rw", db.messages, db.kv, async () => {
     if (await db.kv.get(key)) return;
     const rows = await db.messages.where("scope").equals(scope).toArray();
