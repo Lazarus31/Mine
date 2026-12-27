@@ -1017,8 +1017,7 @@ function MineApp() {
 
 function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate, onSelect, onImport, hidden, onToggleHidden }: DashboardProps) {
   const t = useTranslate();
-  const [mobileRange, setMobileRange] = useState("This month");
-  const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, mobileRange);
+  const mobilePeriodTransactions = filterTransactionsByPeriod(transactions, dateRange);
   const mobileIncome = mobilePeriodTransactions.filter((item) => item.type === "in" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const mobileExpense = mobilePeriodTransactions.filter((item) => item.type === "out" && !item.isOwnTransfer).reduce((sum, item) => sum + cashFlowAmount(item), 0);
   const periodTransactions = filterTransactionsByPeriod(transactions, dateRange);
@@ -1052,7 +1051,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
       </div>
       <section className="mobile-period-card">
         <div className="mobile-section-heading"><h2>{t("Cash flow")}</h2>
-          <select aria-label={t("Reporting period")} value={mobileRange} onChange={e => setMobileRange(e.target.value)}>
+          <select aria-label={t("Reporting period")} value={dateRange} onChange={e => setDateRange(e.target.value)}>
             {["Today","This week","This month","This quarter","This year"].map(period => <option key={period} value={period}>{t(period)}</option>)}
           </select>
         </div>
@@ -1082,7 +1081,7 @@ function Dashboard({ transactions, balances, dateRange, setDateRange, onNavigate
     </section>
     <section className="dashboard-grid">
       <div className="panel cashflow-panel">
-        <div className="panel-heading"><div><h2>{t("Cash flow")}</h2><p>{t("Income and expenses across your activity")}</p></div><select className="select-button period-selector" aria-label={t("Reporting period")} value={dateRange} onChange={(event) => setDateRange(event.target.value)}><option value="This week">{t("This week")}</option><option value="This month">{t("This month")}</option><option value="This year">{t("This year")}</option></select></div>
+        <div className="panel-heading"><div><h2>{t("Cash flow")}</h2><p>{t("Income and expenses across your activity")}</p></div><select className="select-button period-selector" aria-label={t("Reporting period")} value={dateRange} onChange={(event) => setDateRange(event.target.value)}><option value="Today">{t("Today")}</option><option value="This week">{t("This week")}</option><option value="This month">{t("This month")}</option><option value="This year">{t("This year")}</option></select></div>
         <div className="cashflow-totals"><div><span className="legend-dot income-dot" />{t("Money in")} <strong>{money(income)}</strong></div><div><span className="legend-dot expense-dot" />{t("Money out")} <strong>{money(expense)}</strong></div></div>
         <div className="cashflow-bars" aria-label={t("Income and expense comparison")}>
           {[{ name: "Income", value: income, tone: "income" }, { name: "Expenses", value: expense, tone: "expense" }].map((item) => <div className="bar-row" key={item.name}><span>{t(item.name)}</span><div className="bar-track"><div className={`bar-fill ${item.tone}`} style={{ width: `${Math.max((item.value / max) * 100, item.value ? 8 : 0)}%` }} /></div><strong>{Math.round(item.value / max * 100)}%</strong></div>)}
@@ -1397,7 +1396,7 @@ function AnalyticsPage({ items, dateRange, setDateRange, onRefresh, refreshing }
     <section className="analytics-toolbar analytics-controls">
       <div className="analytics-control-heading"><strong>{t("Reporting period")}</strong><span>{t("Figures from your transactions")}</span></div>
       <div className="analytics-period" role="group" aria-label={t("Reporting period")}>
-        {["This week", "This month", "This year"].map(period => <button key={period} aria-pressed={dateRange === period} onClick={() => setDateRange(period)}>{t(period)}</button>)}
+        {["Today", "This week", "This month", "This year"].map(period => <button key={period} aria-pressed={dateRange === period} onClick={() => setDateRange(period)}>{t(period)}</button>)}
       </div>
       {onRefresh && <button className="transaction-refresh analytics-refresh-button" disabled={refreshing} onClick={refresh}><RefreshCw size={15}/>{refreshing ? t("Refreshing…") : t("Refresh")}</button>}
     </section>
@@ -1635,10 +1634,9 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
     const person = personFor?.(item);
     const party = person?.name || item.person || (item.type === "in" ? item.sender : item.receiver) || reason;
     const wallet = [providerInitials(item.provider), item.account].filter(Boolean).join(" · ");
-    return <button className="transaction-row transaction-card" key={item.id} onClick={event => {
-      const target = event.target;
-      if (person && onOpenPerson && target instanceof HTMLElement && target.closest("[data-person-history]")) onOpenPerson(person);
-      else onSelect(item);
+    return <article className="transaction-row transaction-card" key={item.id} onClick={event => {
+      if (event.target instanceof Element && event.target.closest("[data-person-history]")) return;
+      onSelect(item);
     }}>
       <span className="transaction-card-head">
         <span className="transaction-provider-mark"><ProviderLogo name={item.provider}/>
@@ -1646,8 +1644,9 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
             {item.type === "in" ? <ArrowDownLeft size={12}/> : <ArrowUpRight size={12}/>}
           </span>
         </span>
-        <span className="transaction-card-title"><strong className={person && onOpenPerson ? "transaction-party-link" : undefined}
-          data-person-history={person && onOpenPerson ? "" : undefined}>{item.demo ? t(party) : party}</strong>
+        <span className="transaction-card-title">{person && onOpenPerson
+          ? <button type="button" className="transaction-party-link" data-person-history onClick={event => { event.stopPropagation(); onOpenPerson(person); }}>{item.demo ? t(party) : party}</button>
+          : <strong>{item.demo ? t(party) : party}</strong>}
           <small>{party !== reason ? reason + " · " : ""}{prettyDate(item.date, language)}</small>
         </span>
         <span className="transaction-card-money">
@@ -1658,7 +1657,7 @@ function TransactionRows({ items, onSelect, search = "", pageKey = "transaction-
       <span className="transaction-card-flow"><span className={"wallet-chip wallet-chip-" + providerSlug(item.provider)}>{wallet}</span><span className="transaction-card-category">{t(item.category || "Other")}</span>
         {item.receiptUrl && <FileText size={14} aria-label={t("Receipt available")}/>}
       </span>
-    </button>;
+    </article>;
   })}</section>)}{(pageKey === "transactions" || items.length > windowState.paging.pageSize) && <TransactionWindowControls total={items.length} windowState={windowState}/>}</div>;
 }
 
