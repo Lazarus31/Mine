@@ -29,6 +29,10 @@ export default function FinancialPlanning({ active, transactions, scope }: {
   const [notice, setNotice] = useState("");
   const alerts = useMemo(() => planningAlerts(data, transactions, today), [data, transactions, today]);
   const withdrawals = spendingProgress(transactions, data.limits, today).find(row => row.period === "daily");
+  const spentToday = withdrawals?.spent || 0;
+  const dailyLimit = withdrawals?.limit || null;
+  const limitExceeded = dailyLimit !== null && spentToday > dailyLimit;
+  const limitPercent = dailyLimit ? Math.min(100, (spentToday / dailyLimit) * 100) : 0;
 
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch { /* Storage may be unavailable. */ }
@@ -126,15 +130,20 @@ export default function FinancialPlanning({ active, transactions, scope }: {
       </article>)}
       {alerts.filter(alert => alert.kind === "debt").length > 0 && <ul className="planning-alerts">{alerts.filter(alert => alert.kind === "debt").map(alert => <li key={alert.key} className={alert.severity}>{alert.message}</li>)}</ul>}
     </section>
-    <section className="planning-section">
-      <div className="planning-heading"><div><span className="planning-icon"><SlidersHorizontal size={19}/></span><h2>Daily outgoing limit</h2></div></div>
-      <p>Set the most you want to send or withdraw in one day. Transfers and cash withdrawals count.</p>
-      <div className="planning-progress">
-        <div><strong>Sent or withdrawn today</strong><span>{formatBirr(withdrawals?.spent || 0)}{withdrawals?.limit ? ` / ${formatBirr(withdrawals.limit)}` : ""}</span></div>
-        {withdrawals?.limit && <progress max={withdrawals.limit} value={Math.min(withdrawals.spent, withdrawals.limit)} aria-label="Daily amount sent or withdrawn"/>}
+    <section className={`planning-section planning-limit-section${limitExceeded ? " is-over-limit" : ""}`}>
+      <div className="planning-heading planning-limit-heading"><div><span className="planning-icon"><SlidersHorizontal size={19}/></span><h2>Daily outgoing limit</h2></div></div>
+      <p className="planning-limit-intro">Set the most you want to send or withdraw in one day. Transfers and cash withdrawals count.</p>
+      <div className={`planning-progress${limitExceeded ? " is-over-limit" : ""}`}>
+        <div className="planning-progress-summary"><strong>Sent or withdrawn today</strong><span>{formatBirr(spentToday)}{dailyLimit ? ` / ${formatBirr(dailyLimit)}` : ""}</span></div>
+        {dailyLimit && <div className="planning-progress-track" role="progressbar" aria-label="Daily amount sent or withdrawn"
+          aria-valuemin={0} aria-valuemax={dailyLimit} aria-valuenow={Math.min(spentToday, dailyLimit)}
+          aria-valuetext={`${formatBirr(spentToday)} of ${formatBirr(dailyLimit)}`}>
+          <span style={{ width: `${limitPercent}%` }}/>
+        </div>}
+        {limitExceeded && <span className="planning-overage">Over today’s limit by {formatBirr(spentToday - dailyLimit)}</span>}
       </div>
-      {alerts.filter(alert => alert.kind === "budget").map(alert => <p className="planning-notice" role="status" key={alert.key}>{alert.message}</p>)}
-      <form className="planning-form" onSubmit={saveDailyLimit}>
+      {alerts.filter(alert => alert.kind === "budget").map(alert => <p className={`planning-notice planning-limit-alert ${alert.severity}`} role="status" key={alert.key}>{alert.message}</p>)}
+      <form className="planning-form planning-limit-form" onSubmit={saveDailyLimit}>
         <label>Maximum to send or withdraw per day (ETB)<input type="number" min="0.01" step="0.01" placeholder="No daily limit" value={daily} onChange={event => setDaily(event.target.value)}/></label>
         {error && !editing && <p role="alert" className="form-error">{error}</p>}
         <button className="button button-primary">Save daily limit</button>
