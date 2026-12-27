@@ -1,6 +1,6 @@
 import type { Transaction } from "../models.ts";
 import { cashFlowAmount, filterTransactionsByPeriod } from "./finance.ts";
-import { isStandaloneBankFee, transactionMeaning } from "./transaction-meaning.ts";
+import { isStandaloneBankFeeRecord, transactionMeaning } from "./transaction-meaning.ts";
 
 export interface CategoryEntry { item: Transaction; amount: number }
 export interface CategoryGroup { name: string; incoming: number; outgoing: number; entries: CategoryEntry[] }
@@ -20,7 +20,7 @@ export function buildAnalytics(items: Transaction[], period: string, today: stri
   };
   for (const item of filtered) {
     if (item.isOwnTransfer) continue;
-    const standaloneFee = item.type === "out" && (isStandaloneBankFee(item.original || "") || (!item.original && item.category === "Bank fees"));
+    const standaloneFee = item.type === "out" && isStandaloneBankFeeRecord(item);
     const total = standaloneFee ? item.amount : cashFlowAmount(item);
     totals[item.type] += total;
     if (standaloneFee) { fees += total; feeTransactionCount += 1; add("Bank fees", item, total); continue; }
