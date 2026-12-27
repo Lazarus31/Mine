@@ -25,10 +25,11 @@ test("shows only funded categories and allocates charges once", () => {
   ];
   const result = buildAnalytics(items, "This month", "2026-12-21");
   assert.deepEqual(result.totals, { in: 50, out: 107 });
-  assert.equal(result.fees, 7);
-  assert.equal(result.feeTransactionCount, 2);
-  assert.deepEqual(result.groups.map(group => group.name).sort(), ["Bank fees", "Deposits", "Transfers"]);
-  assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 7);
+  assert.equal(result.fees, 2);
+  assert.equal(result.feeTransactionCount, 1);
+  assert.deepEqual(result.groups.map(group => group.name).sort(), ["Bank fees", "Deposits", "Transfers", "Uncategorized"]);
+  assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 2);
+  assert.equal(result.groups.find(group => group.name === "Uncategorized")?.outgoing, 5);
 });
 
 test("a transfer with a 3000 birr total shows only its actual fee under Bank fees", () => {
@@ -49,4 +50,16 @@ test("does not count a miscategorized transfer principal as Bank fees", () => {
   assert.equal(result.feeTransactionCount, 0);
   assert.equal(result.groups.find(group => group.name === "Bank fees"), undefined);
   assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 85000);
+});
+
+test("keeps a CBE transfer principal out of Bank fees when its message mentions a transfer charge", () => {
+  const original = "CBE: Your account was debited for a bank transfer to Yohannes with ETB 4,016.80. The transfer fee is ETB 0.61.";
+  assert.equal(isStandaloneBankFee(original), false);
+  const transfer: Transaction = { id: "cbe-transfer", provider: "CBE", type: "out", amount: 4016.8, totalAmount: 4017.41, fee: 0.61,
+    category: "Bank fees", description: "Bank fee", person: "Yohannes", date: "2026-12-04", original };
+  const result = buildAnalytics([transfer], "This year", "2026-12-21");
+  assert.equal(result.totals.out, 4017.41);
+  assert.equal(result.fees, 0.61);
+  assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 4016.8);
+  assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 0.61);
 });
