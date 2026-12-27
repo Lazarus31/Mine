@@ -305,6 +305,7 @@ function MineApp() {
 
   const [authUser, setAuthUser] = useState<MineUser | null>(null);
   const scopeKey = getScopeKey(authUser?.id);
+  const smsSyncState = useRef(new Map<string, { busy: boolean; lastScan: number }>());
   const [readyScope, setReadyScope] = useState("");
   const [failedScope, setFailedScope] = useState("");
 
@@ -351,12 +352,15 @@ function MineApp() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || readyScope !== scopeKey) return;
     let active = true;
-    let busy = false;
-    let lastScan = 0;
+    let state = smsSyncState.current.get(scopeKey);
+    if (!state) {
+      state = { busy: false, lastScan: 0 };
+      smsSyncState.current.set(scopeKey, state);
+    }
     const syncInbox = async () => {
-      if (!active || busy || Date.now() - lastScan < 15000 || readLocalPreference("mine.autoSmsPaused") === "yes") return;
-      busy = true;
-      lastScan = Date.now();
+      if (!active || state.busy || Date.now() - state.lastScan < 45000 || readLocalPreference("mine.autoSmsPaused") === "yes") return;
+      state.busy = true;
+      state.lastScan = Date.now();
       try {
         const scanStarted = Date.now();
         const scanKey = `mine.smsScanSince.${scopeKey}`;
@@ -383,7 +387,7 @@ function MineApp() {
         if (permissionGranted) saveLocalPreference(scanKey, String(scanStarted));
       } catch (error) {
         console.warn("Automatic SMS sync could not finish.", error);
-      } finally { busy = false; }
+      } finally { state.busy = false; }
     };
     const onVisible = () => { if (document.visibilityState === "visible") void syncInbox(); };
     const startup = window.setTimeout(() => { if (transactionPageOpen || document.visibilityState === "visible") void syncInbox(); }, 800);
