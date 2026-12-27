@@ -18,7 +18,7 @@ test("recognizes standalone bank charges without treating transfer fees as the w
 test("shows only funded categories and allocates charges once", () => {
   const base: Transaction = { id: "a", provider: "Telebirr", type: "out", amount: 100, fee: 2, category: "Transfers", date: "2026-12-20" };
   const items: Transaction[] = [base,
-    { ...base, id: "b", amount: 5, fee: 0, category: "Bank fees" },
+    { ...base, id: "b", amount: 5, fee: 0, category: "Bank fees", description: "Bank fee" },
     { ...base, id: "c", amount: 50, fee: 0, type: "in", category: "Deposits" },
     { ...base, id: "d", isOwnTransfer: true },
     { ...base, id: "e", date: "2026-11-01" },
@@ -39,4 +39,14 @@ test("a transfer with a 3000 birr total shows only its actual fee under Bank fee
   assert.equal(result.feeTransactionCount, 1);
   assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 2995);
   assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 5);
+});
+
+test("does not count a miscategorized transfer principal as Bank fees", () => {
+  const transfer: Transaction = { id: "legacy-transfer", provider: "CBE", type: "out", amount: 85000, category: "Bank fees", description: "Bank transfer", date: "2026-12-20" };
+  const result = buildAnalytics([transfer], "This year", "2026-12-21");
+  assert.equal(result.totals.out, 85000);
+  assert.equal(result.fees, 0);
+  assert.equal(result.feeTransactionCount, 0);
+  assert.equal(result.groups.find(group => group.name === "Bank fees"), undefined);
+  assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 85000);
 });
