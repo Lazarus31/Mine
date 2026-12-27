@@ -395,6 +395,10 @@ export function refreshTransactionMeaning(item: Transaction): Transaction {
       person: parsed.person || "", sender: parsed.sender || "", receiver: parsed.receiver || "",
       phone: parsed.phone || item.phone || "", sourceAccount: parsed.sourceAccount, destinationAccount: parsed.destinationAccount,
       ownerNameHint: parsed.ownerNameHint, account: parsed.account,
+      // Fee fields must be recalculated from the original SMS. Older parser
+      // versions could persist the transfer principal as its fee.
+      fee: parsed.fee, feeBreakdown: parsed.feeBreakdown,
+      totalAmount: parsed.totalAmount ?? item.totalAmount,
     } : {
       person: isPlaceholderParty(item.person) ? "" : item.person,
       sender: isPlaceholderParty(item.sender) ? "" : item.sender,
