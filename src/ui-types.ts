@@ -21,6 +21,7 @@ export interface TransactionsProps {
 }
 export interface PeopleProps { items: Transaction[]; query: string; setQuery: SetString; onSelect: SelectTransaction;
   person: PersonGroup | null; setPerson: (person: PersonGroup | null) => void;
+  returnLabel?: string;
   onAssignPerson: (ids: string[], name: string, separate?: boolean) => void;
 }
 export interface CalendarProps {
