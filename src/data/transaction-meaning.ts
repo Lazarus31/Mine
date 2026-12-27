@@ -13,12 +13,17 @@ export function isPlaceholderParty(value?: string) {
 }
 
 export function isStandaloneBankFee(message: string) {
-  const content = transactionContent(message).split(/[.!?](?:\s|$)/, 1)[0];
+  const content = transactionContent(message);
+  const feeLabel = /\b(?:bank\s+(?:fees?|charges?|commission)|account\s+(?:maintenance|service)\s+(?:fee|charge)|(?:transaction|service|withdrawal|transfer)\s+(?:fee|charge)|commission)\b/i.test(content);
+  // CBE debit notices commonly put the principal amount before the purpose or
+  // recipient ("debited ETB 6,024.15 to ... for a transfer"). Treat that whole
+  // movement as the transaction even when a fee is mentioned later in the SMS.
+  const debitHasPrincipal = /\b(?:debited|deducted)\b[\s\S]{0,100}?\b(?:ETB|Birr|Br)\s*[\d,]+(?:\.\d{1,2})?[\s\S]{0,100}?\b(?:for|to)\s+(?!(?:a\s+)?(?:(?:bank|service|transaction|transfer|withdrawal)\s+)?(?:fees?|charges?|commissions?)\b)[\p{L}\d][^.!?;]{0,80}/iu.test(content);
   const principalMovement = /\b(?:transferred|sent|received|recharged|withdrawn|deposited)\b/i.test(content) ||
     /\b(?:transfer|payment|purchase|withdrawal|recharge|deposit)\s+(?:of\s+)?(?:ETB|Birr|Br)\s*[\d,]+(?:\.\d{1,2})?/i.test(content) ||
-    /\bdebited\s+for\b[\s\S]{0,120}\b(?:transfer|payment|purchase|withdrawal|recharge|bill|merchant)\b/i.test(content);
-  return !principalMovement &&
-    /\b(?:bank\s+(?:fees?|charges?|commission)|account\s+(?:maintenance|service)\s+(?:fee|charge)|(?:transaction|service|withdrawal|transfer)\s+(?:fee|charge)|commission)\b/i.test(content) &&
+    /\bdebited\s+for\b[\s\S]{0,120}\b(?:transfer|payment|purchase|withdrawal|recharge|bill|merchant)\b/i.test(content) ||
+    debitHasPrincipal;
+  return !principalMovement && feeLabel &&
     /\b(?:debited|deducted|charged|paid|fee\s+of|charge\s+of|commission\s+of|fee\s+charged)\b/i.test(content) &&
     !/\b(?:you\s+(?:have\s+)?(?:transferred|sent|paid|withdrawn|recharged|received)|(?:have|has)\s+successfully\s+(?:transferred|paid|withdrawn)|successfully\s+(?:transferred|paid|withdrawn))\b/i.test(content);
 }
