@@ -243,7 +243,7 @@ export async function repairScopeTransactions(userId?: string, db: MineDatabase 
       // Older fee parsing saved the transfer principal as a "Bank fee" row.
       // Reclassify those stale labels from the original message while keeping
       // all other categories the user may have edited.
-      const staleFeeLabel = row.data.category === "Bank fees" && row.data.description === "Bank fee" && repaired.category !== "Bank fees";
+      const staleFeeLabel = row.data.category === "Bank fees" && repaired.category !== "Bank fees" && repaired.category !== "Uncategorized";
       await db.messages.put(toMessageRow(scope, { ...repaired, category: staleFeeLabel ? repaired.category : row.data.category }));
     }
     await db.kv.put({ key, scope, name: "parserRepair:v4", value: true });
