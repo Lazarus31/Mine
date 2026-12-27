@@ -52,6 +52,15 @@ test("does not count a miscategorized transfer principal as Bank fees", () => {
   assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 85000);
 });
 
+test("ignores stale fee and total amounts when a legacy fee row has no source SMS", () => {
+  const transfer: Transaction = { id: "unverified-fee", provider: "CBE", type: "out", amount: 85000, fee: 85000,
+    totalAmount: 170000, category: "Bank fees", description: "Bank transfer", date: "2026-12-20" };
+  const result = buildAnalytics([transfer], "This year", "2026-12-21");
+  assert.equal(result.totals.out, 85000);
+  assert.equal(result.fees, 0);
+  assert.equal(result.groups.find(group => group.name === "Bank fees"), undefined);
+});
+
 test("keeps a CBE transfer principal out of Bank fees when its message mentions a transfer charge", () => {
   const original = "CBE: Your account was debited for a bank transfer to Yohannes with ETB 4,016.80. The transfer fee is ETB 0.61.";
   assert.equal(isStandaloneBankFee(original), false);
