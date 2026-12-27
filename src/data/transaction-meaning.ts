@@ -19,6 +19,15 @@ export function isStandaloneBankFee(message: string) {
     !/\b(?:you\s+(?:have\s+)?(?:transferred|sent|paid|withdrawn|recharged|received)|successfully\s+(?:transferred|paid|withdrawn))\b/i.test(content);
 }
 
+export function isStandaloneBankFeeRecord(item: { original?: string; category?: string; description?: string }) {
+  if (item.original) return isStandaloneBankFee(item.original);
+  if (item.category !== "Bank fees") return false;
+  // Older imports can lack raw SMS. A category alone is not enough to turn a
+  // transfer's full principal into a fee; require the saved description to
+  // identify an actual charge.
+  return /^(?:(?:bank|service|transaction|withdrawal|transfer|account maintenance)\s+)?(?:fees?|charges?|commission)(?:\s+(?:charged|paid))?$/i.test((item.description || "").trim());
+}
+
 export function transactionMeaning(message: string, type: TransactionDirection, own = false, provider = "") {
   const content = transactionContent(message);
   const deposit = /\b(?:cash deposit|bank deposit|deposit(?:ed)?|deposit of)\b/i.test(content);
