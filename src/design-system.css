@@ -826,7 +826,9 @@
 .mobile-period-card .mobile-section-heading { min-width: 0; gap: 10px; }
 .mobile-period-card .mobile-section-heading > h2 { min-width: 0; }
 .mobile-period-picker { min-width: 0; max-width: 58%; }
-.mobile-period-picker .period-picker-trigger { width: 100%; min-width: 0; min-height: 42px; }
+.mobile-period-picker .period-picker-trigger { width: 100%; min-width: 0; max-width: none; min-height: 42px; }
+.mobile-period-picker .period-picker-options > button { width: 100%; max-width: none; min-width: 0; justify-content: space-between; }
+.mobile-period-picker .period-picker-options > button > span { flex: 1 1 auto; }
 .cashflow-panel { position: relative; overflow: visible; }
 .cashflow-panel .panel-heading { position: relative; z-index: 1; }
 .desktop-period-picker .period-picker-trigger { min-width: 150px; }
@@ -902,7 +904,7 @@
 @media (max-width: 760px) {
   .mobile-period-card:focus-within { z-index: 24; }
   .mobile-period-picker { max-width: 60%; }
-  .mobile-period-picker .period-picker-options { width: max(100%, 188px); }
+  .mobile-period-picker .period-picker-options { width: min(208px, calc(100vw - 32px)); }
   .desktop-period-picker { display: none; }
   .analytics-controls .analytics-period { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .analytics-controls .analytics-period button { padding-inline: 4px; font-size: clamp(10px, 3vw, 12px); }
@@ -929,6 +931,14 @@
   .mobile-tab { padding-inline: 1px; }
   .mobile-tab span { font-size: 9px; letter-spacing: -.035em; }
   .transaction-card { min-width: 0; }
+  .transaction-card-head { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: start; column-gap: 9px; row-gap: 3px; }
+  .transaction-provider-mark { grid-column: 1; grid-row: 1 / span 2; }
+  .transaction-card-title { grid-column: 2; grid-row: 1; }
+  .transaction-card-money { grid-column: 2; grid-row: 2; align-items: flex-start; }
+  .transaction-card-money strong { max-width: 100%; white-space: nowrap; font-size: clamp(13px, 4vw, 15px); }
+  .transaction-card-money small { text-align: left; }
+  .analytics-category-item { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .analytics-category-item > strong { white-space: normal; }
   .transaction-card-title > .transaction-party-link { overflow-wrap: anywhere; }
   .page-content { min-width: 0; }
 }
