@@ -83,8 +83,8 @@
 
 /* Dedicated, content-first screens that follow the Figma mobile flow. */
 .figma-screen-top { display:flex; min-height:42px; align-items:center; justify-content:space-between; gap:14px; }
-.figma-back,.figma-reset { display:inline-flex; min-height:40px; align-items:center; gap:5px; padding:0 4px; border:0; color:var(--green); background:transparent; font-size:13px; font-weight:650; }
-.figma-reset { color:#58647d; }
+.figma-back,.figma-reset { display:inline-flex; min-height:44px; align-items:center; gap:5px; padding:0 4px; border:0; color:var(--green); background:transparent; font-size:13px; font-weight:650; }
+.figma-reset { color:var(--muted); }
 .figma-eyebrow { margin:19px 0 6px; color:var(--green); font-size:10px; font-weight:750; letter-spacing:1.35px; }
 .figma-screen-subtitle { max-width:580px; margin:6px 0 19px; color:var(--muted); font-size:14px; line-height:1.5; }
 .figma-filter-screen,.figma-person-screen { width:min(100%,900px); margin:0 auto; }
@@ -162,7 +162,7 @@
 .mobile-hero-footer button { color:#173824; background:#d5f0dd; }
 .mobile-quick-actions svg { color:var(--green); }
 .dark .button-primary,.dark .mobile-quick-actions button:first-child { color:var(--primary-foreground); background:var(--green); }
-.dark .figma-reset { color:var(--muted); }
+
 .dark .figma-privacy-card { border-color:var(--privacy-border); color:var(--privacy-ink); background:var(--privacy-surface); }
 @media(max-width:620px) {
   .figma-filter-fields { grid-template-columns:1fr; }
@@ -180,7 +180,4 @@
 }
 @media (max-width:360px) {
   .page-content { padding-left:10px; padding-right:10px; }
-}
-@media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
 }
