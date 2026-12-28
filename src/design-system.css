@@ -849,7 +849,7 @@
 .person-card-stats > div { min-width: 0; }
 .person-card-stats strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .analytics-category-item > span { min-width: 0; overflow-wrap: anywhere; }
-.analytics-category-item > strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.analytics-category-item > strong { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow-wrap: anywhere; text-align: right; font-variant-numeric: tabular-nums; }
 .record-page-actions > .button { white-space: nowrap; }
 .record-range { font-variant-numeric: tabular-nums; }
 .search-field { min-width: 0; }
@@ -935,7 +935,7 @@
   .transaction-provider-mark { grid-column: 1; grid-row: 1 / span 2; }
   .transaction-card-title { grid-column: 2; grid-row: 1; }
   .transaction-card-money { grid-column: 2; grid-row: 2; align-items: flex-start; }
-  .transaction-card-money strong { max-width: 100%; white-space: nowrap; font-size: clamp(13px, 4vw, 15px); }
+  .transaction-card-money strong { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: clamp(13px, 4vw, 15px); text-align: left; }
   .transaction-card-money small { text-align: left; }
   .analytics-category-item { align-items: flex-start; flex-direction: column; gap: 4px; }
   .analytics-category-item > strong { white-space: normal; }
