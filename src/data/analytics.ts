@@ -1,6 +1,6 @@
 import type { Transaction } from "../models.ts";
 import { cashFlowAmount, filterTransactionsByPeriod, getTransactionFee } from "./finance.ts";
-import { isStandaloneBankFeeRecord, transactionMeaning } from "./transaction-meaning.ts";
+import { isStandaloneBankFeeRecord, isWithinBankFeeRange, transactionMeaning } from "./transaction-meaning.ts";
 
 export interface CategoryEntry { item: Transaction; amount: number }
 export interface CategoryGroup { name: string; incoming: number; outgoing: number; entries: CategoryEntry[] }
@@ -24,16 +24,18 @@ export function buildAnalytics(items: Transaction[], period: string, today: stri
     const total = standaloneFee ? item.amount : cashFlowAmount(item);
     totals[item.type] += total;
     if (standaloneFee) { fees += total; feeTransactionCount += 1; add("Bank fees", item, total); continue; }
-    const inferred = transactionMeaning(item.original || item.description || "", item.type, item.isOwnTransfer, item.provider).category;
+    const inferredCategory = transactionMeaning(item.original || item.description || "", item.type, item.isOwnTransfer, item.provider).category;
+    const inferred = inferredCategory === "Bank fees" && !isWithinBankFeeRange(item.amount) ? "Uncategorized" : inferredCategory;
     const category = item.category === "Bank fees" ? inferred : item.category || inferred || "Uncategorized";
     // Prefer the source SMS. Without it, only accept a legacy fee that is
     // smaller than the transaction principal; old releases stored the whole
     // transfer principal as the fee on some rows.
     const savedFee = Number(item.fee || 0);
-    const charge = item.type === "out"
+    const candidateCharge = item.type === "out"
       ? item.original ? Math.max(0, getTransactionFee(item.original))
         : savedFee > 0 && savedFee < item.amount ? savedFee : 0
       : 0;
+    const charge = isWithinBankFeeRange(candidateCharge) ? candidateCharge : 0;
     add(category, item, item.amount);
     if (charge) { fees += charge; feeTransactionCount += 1; add("Bank fees", item, charge); }
   }
