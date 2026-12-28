@@ -7,7 +7,7 @@
   overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y;
   padding:20px; border-radius:22px; pointer-events:auto;
 }
-.planning-shortcut,.planning-heading,.planning-heading>div,.planning-debt,.planning-progress>div,.planning-actions {
+.planning-shortcut,.planning-heading,.planning-heading>div,.planning-debt,.planning-progress-summary,.planning-actions {
   display:flex; align-items:center; gap:12px;
 }
 .planning-shortcut {
@@ -80,14 +80,14 @@
 .planning-progress-summary { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 12px; }
 .planning-progress-summary > strong { min-width: 0; font-size: 14px; font-weight: 680; line-height: 1.35; }
 .planning-progress-summary > span { flex: 0 1 auto; color: var(--ink); font-size: clamp(14px, 3.5vw, 17px); font-variant-numeric: tabular-nums; text-align: right; }
-.planning-progress-track { display: block !important; width: 100%; height: 9px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--muted) 18%, var(--panel)); }
+.planning-progress-track { display: block; width: 100%; height: 9px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--muted) 18%, var(--panel)); }
 .planning-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .2s ease; }
-.planning-progress.is-over-limit .planning-progress-track > span { background: #c64b3e; }
-.dark .planning-progress.is-over-limit .planning-progress-track > span { background: #e18a80; }
-.planning-overage { color: #a53930; font-size: 13px; font-weight: 700; }
-.dark .planning-overage { color: #f1a49a; }
+.planning-progress.is-over-limit .planning-progress-track > span { background: var(--color-mine-danger); }
+.dark .planning-progress.is-over-limit .planning-progress-track > span { background: color-mix(in srgb, var(--color-mine-danger) 72%, white); }
+.planning-overage { color: var(--color-mine-danger); font-size: 13px; font-weight: 700; }
+.dark .planning-overage { color: color-mix(in srgb, var(--color-mine-danger) 72%, white); }
 .planning-limit-alert { margin: 10px 0 14px; border: 1px solid color-mix(in srgb, var(--green) 18%, var(--line)); line-height: 1.45; }
-.planning-limit-alert.exceeded { border-color: color-mix(in srgb, #c64b3e 30%, var(--line)); }
+.planning-limit-alert.exceeded { border-color: color-mix(in srgb, var(--color-mine-danger) 30%, var(--line)); }
 .planning-limit-form { gap: 10px; margin: 12px 0 8px; }
 .planning-limit-form label { gap: 7px; color: var(--ink); font-size: 14px; line-height: 1.4; }
 .planning-limit-form input { min-height: 50px; padding-inline: 14px; border-radius: 13px; font-size: 16px; font-variant-numeric: tabular-nums; }
