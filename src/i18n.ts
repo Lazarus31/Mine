@@ -574,6 +574,18 @@ const amharic: Record<string, string> = {
   "Clear selection": "ምርጫውን አጽዳ",
   "Apply name": "ስሙን ተግብር",
   "Restore original names": "የመጀመሪያ ስሞችን መልስ",
+  "Search a person to merge...": "ለማዋሃድ ሰው ይፈልጉ...",
+  "Clear person search": "የሰው ፍለጋን አጽዳ",
+  "Suggested people": "የተጠቆሙ ሰዎች",
+  "Matching people": "የተዛመዱ ሰዎች",
+  "Top 3": "ከፍተኛ 3",
+  "No matching people": "የተዛመደ ሰው አልተገኘም",
+  "Keep typing to narrow the matches": "ውጤቶቹን ለማጥበብ መጻፍዎን ይቀጥሉ",
+  "Remove merge selection": "የውህደት ምርጫን አስወግድ",
+  "Transactions to merge": "የሚዋሃዱ ግብይቶች",
+  "Transactions to update": "የሚስተካከሉ ግብይቶች",
+  "selected": "ተመርጠዋል",
+  "All transactions in both histories are selected.": "በሁለቱም ታሪኮች ያሉ ሁሉም ግብይቶች ተመርጠዋል።",
 };
 
 export function useTranslate() {
