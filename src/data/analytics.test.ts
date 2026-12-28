@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildAnalytics } from "./analytics.ts";
-import { cashFlowAmount, parseSms, refreshTransactionMeaning } from "./finance.ts";
+import { cashFlowAmount, getTransactionFee, parseSms, refreshTransactionMeaning } from "./finance.ts";
 import { isStandaloneBankFee, transactionMeaning } from "./transaction-meaning.ts";
 import type { Transaction } from "../models.ts";
 
@@ -84,6 +84,27 @@ test("classifies a CBE debit with amount-before-recipient as a transfer, not its
   assert.equal(result.fees, 0.61);
   assert.equal(result.groups.find(group => group.name === "Transfers")?.outgoing, 6024.15);
   assert.equal(result.groups.find(group => group.name === "Bank fees")?.outgoing, 0.61);
+});
+
+test("recognizes bank fees only in the 0 to 25 ETB range", () => {
+  const valid = parseSms("CBE: Your account was debited ETB 25.00 for a bank fee.");
+  const oversized = parseSms("CBE: Your account was debited ETB 26.00 for a bank fee.");
+  assert.equal(valid?.category, "Bank fees");
+  assert.equal(oversized?.category, "Uncategorized");
+  assert.equal(oversized?.fee, 0);
+  assert.equal(oversized?.feeBreakdown.serviceCharge, 0);
+
+  const transferText = "CBE: Your account was debited for a bank transfer to Hana with ETB 1,000.00. The transfer fee is ETB 30.00.";
+  assert.equal(getTransactionFee(transferText), 0);
+  assert.equal(parseSms(transferText)?.fee, 0);
+  const invalidFee = { ...oversized!, id: "oversized-standalone-fee", date: "2026-12-20" };
+  const legacyTransfer: Transaction = { id: "oversized-saved-fee", provider: "CBE", type: "out", amount: 1000,
+    totalAmount: 1030, fee: 30, category: "Transfers", description: "Bank transfer", date: "2026-12-20" };
+  const result = buildAnalytics([invalidFee, legacyTransfer], "This month", "2026-12-21");
+  assert.equal(result.fees, 0);
+  assert.equal(result.feeTransactionCount, 0);
+  assert.equal(result.groups.find(group => group.name === "Bank fees"), undefined);
+  assert.equal(result.groups.find(group => group.name === "Uncategorized")?.outgoing, 26);
 });
 
 test("repairs saved transfer fee and total amounts from the original CBE message", () => {
