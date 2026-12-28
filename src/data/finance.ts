@@ -1,5 +1,5 @@
 import type { Transaction } from "../models.ts";
-import { isPlaceholderParty, isStandaloneBankFee, isStandaloneBankFeeRecord, transactionContent, transactionMeaning } from "./transaction-meaning.ts";
+import { isPlaceholderParty, isStandaloneBankFee, isStandaloneBankFeeRecord, isWithinBankFeeRange, transactionContent, transactionMeaning } from "./transaction-meaning.ts";
 export const PROVIDERS = [
   "Dashen Bank",
   "Bank of Abyssinia",
@@ -167,7 +167,9 @@ function findTransactionFees(message: string) {
 }
 
 export function getTransactionFee(message: string) {
-  return isStandaloneBankFee(message) ? 0 : findTransactionFees(message);
+  if (isStandaloneBankFee(message)) return 0;
+  const fee = findTransactionFees(message);
+  return isWithinBankFeeRange(fee) ? fee : 0;
 }
 
 function firstKeywordIndex(message: string, pattern: RegExp) {
@@ -176,6 +178,7 @@ function firstKeywordIndex(message: string, pattern: RegExp) {
 }
 
 function findFeeBreakdown(message: string, total: number) {
+  if (!isWithinBankFeeRange(total)) return { serviceCharge: 0, vat: 0, disasterRecovery: 0, other: 0 };
   const amountAfter = (pattern: RegExp) => {
     const match = message.match(pattern);
     return match ? amountValue(match[1]) : 0;
@@ -347,7 +350,10 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
   const accountHolder = findField(message, [/\b(?:account holder|account name|wallet name)\s*[:#-]\s*([A-Za-z][A-Za-z .'-]{1,48}?)(?=[.,;]|$)/i]);
   const ownerNameHint = message.replace(/\\\s*/g, " ")
     .match(/^Dear\s+(?:(?:Mr|Mrs|Ms|Miss)\.?\s+)?([\p{L}][\p{L}\p{M} .'-]{1,65}?)(?=\s+(?:you|your)\b|[,!])/iu)?.[1]?.trim() || "";
-  const meaning = transactionMeaning(content, type, isOwnTransfer, provider);
+  const inferredMeaning = transactionMeaning(content, type, isOwnTransfer, provider);
+  const meaning = inferredMeaning.category === "Bank fees" && !isWithinBankFeeRange(amount)
+    ? { category: "Uncategorized", description: "Unverified charge" }
+    : inferredMeaning;
   const person = (type === "in" ? sender : transferRecipient || receiver) || sender || transferRecipient || receiver;
   const timestamp = sms.timestamp || sms.date;
   const receipt = findReceiptDetails(message);
@@ -391,7 +397,10 @@ export function parseSms(input: string | { body?: string; text?: string; senderI
 export function refreshTransactionMeaning(item: Transaction): Transaction {
   if (item.demo || !item.original) return item;
   const parsed = parseSms({ body: item.original, senderId: item.provider, timestamp: item.timestamp });
-  const meaning = transactionMeaning(item.original, item.type, item.isOwnTransfer, item.provider);
+  const inferredMeaning = transactionMeaning(item.original, item.type, item.isOwnTransfer, item.provider);
+  const meaning = inferredMeaning.category === "Bank fees" && !isWithinBankFeeRange(parsed?.amount ?? item.amount)
+    ? { category: "Uncategorized", description: "Unverified charge" }
+    : inferredMeaning;
   return {
     ...item, ...meaning,
     ...(parsed ? {
