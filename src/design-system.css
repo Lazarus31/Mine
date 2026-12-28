@@ -88,7 +88,7 @@
 .page-heading .eyebrow { margin: 0 0 7px; font-size: 11px; letter-spacing: .12em; }
 .page-heading h1 { font-size: clamp(28px, 3vw, 38px); font-weight: 720; letter-spacing: -.045em; line-height: 1.12; }
 .page-subtitle { max-width: 680px; margin-top: 8px; font-size: 14px; line-height: 1.5; }
-.button { min-height: 42px; height: auto; padding: 8px 14px; border-radius: var(--radius-control); font-size: 13px; }
+.button { min-height: 44px; height: auto; padding: 8px 14px; border-radius: var(--radius-control); font-size: 13px; }
 .button-primary,
 .app-shell .button-primary,
 .app-shell .mobile-quick-actions button:first-child {
@@ -180,7 +180,7 @@
 .table-summary { min-height: 56px; padding: 12px 18px; font-size: 14px; }
 .transaction-summary-actions { gap: 8px; }
 .transaction-refresh,
-.transaction-latest { min-height: 40px; padding-inline: 12px; border-radius: 11px; font-size: 12px; }
+.transaction-latest { min-height: 44px; padding-inline: 12px; border-radius: 11px; font-size: 12px; }
 .table-scroll { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
 .table-scroll table { width: 100%; min-width: 760px; border-collapse: collapse; }
 .table-scroll th { padding: 12px 14px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .07em; text-align: left; }
@@ -230,7 +230,7 @@
 .analytics-control-heading strong { font-size: 15px; }
 .analytics-control-heading span { font-size: 12px; }
 .analytics-period { gap: 4px; }
-.analytics-period button { min-height: 42px; border-radius: 10px; font-size: 13px; }
+.analytics-period button { min-height: 44px; border-radius: 10px; font-size: 13px; }
 .analytics-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .analytics-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, .95fr); }
 .weekly-chart,
@@ -484,7 +484,7 @@
   .calendar-panel { padding: 14px 11px; }
   .calendar-heading { gap: 8px; padding-inline: 3px; }
   .calendar-controls { gap: 3px; }
-  .calendar-controls .button { min-height: 40px; padding-inline: 9px; }
+  .calendar-controls .button { min-height: 44px; padding-inline: 9px; }
   .calendar-grid { gap: 4px; }
   .calendar-grid.weekdays { font-size: 11px; }
   .calendar-cell { min-height: clamp(54px, 16vw, 72px); padding: 5px 3px; border-radius: 10px; }
@@ -495,7 +495,7 @@
   .analytics-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
   .analytics-control-heading { grid-column: 1 / -1; }
   .analytics-controls .analytics-period { grid-column: 1 / -1; width: 100%; }
-  .analytics-period button { min-width: 0; min-height: 40px; padding-inline: 8px; font-size: 12px; }
+  .analytics-period button { min-width: 0; min-height: 44px; padding-inline: 8px; font-size: 12px; }
   .analytics-refresh-button { grid-column: 1 / -1; width: 100%; }
   .analytics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .analytics-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -814,7 +814,7 @@
 .mobile-period-card .mobile-section-heading { min-width: 0; gap: 10px; }
 .mobile-period-card .mobile-section-heading > h2 { min-width: 0; }
 .mobile-period-picker { min-width: 0; max-width: 58%; }
-.mobile-period-picker .period-picker-trigger { width: 100%; min-width: 0; max-width: none; min-height: 42px; }
+.mobile-period-picker .period-picker-trigger { width: 100%; min-width: 0; max-width: none; min-height: 44px; }
 .mobile-period-picker .period-picker-options > button { width: 100%; max-width: none; min-width: 0; justify-content: space-between; }
 .mobile-period-picker .period-picker-options > button > span { flex: 1 1 auto; }
 .cashflow-panel { position: relative; overflow: visible; }
@@ -865,7 +865,7 @@
 .app-shell .analytic-category > summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .app-shell .analytics-controls { align-items: center; }
 .app-shell .analytics-controls > .analytics-control-heading { min-width: 0; }
-.app-shell .analytics-controls > .analytics-refresh-button { min-height: 42px; }
+.app-shell .analytics-controls > .analytics-refresh-button { min-height: 44px; }
 .app-shell .dashboard-grid > * { min-width: 0; }
 .app-shell .cashflow-totals > div { min-width: 0; }
 .app-shell .bar-row { min-width: 0; }
@@ -910,7 +910,7 @@
 
 @media (max-width: 380px) {
   .mobile-period-picker { max-width: 58%; }
-  .mobile-period-picker .period-picker-trigger { min-height: 40px; padding-inline: 9px; font-size: 12px; }
+  .mobile-period-picker .period-picker-trigger { min-height: 44px; padding-inline: 9px; font-size: 12px; }
   .mobile-period-picker .period-picker-options { right: 0; width: min(190px, calc(100vw - 28px)); }
   .mobile-period-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mobile-period-flow > div { padding-inline: 8px; }
@@ -938,4 +938,10 @@
 .app-shell .amount-input:focus-within {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+
+@media (max-width: 760px) {
+  .calendar-controls .icon-button { width: 44px; min-width: 44px; height: 44px; }
+  .calendar-controls .today-button { min-height: 44px; height: auto; }
 }
