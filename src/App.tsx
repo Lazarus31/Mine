@@ -974,10 +974,10 @@ function MineApp() {
           {activePage === "Dashboard" && (missingProviders.length > 0 || walletSelection.discovered.some(item => !item.displayNumber) || (realTransactions.length > 0 && walletSelection.confirmed.some(item => !item.displayNumber))) &&
             <button className="wallet-review-link" onClick={() => setActivePage("All accounts")}><Wallet size={18}/><span>{t("Add missing account numbers")}</span><ChevronRight size={17}/></button>}
           {activePage === "Transactions" && <TransactionsPage items={filteredTransactions} people={personGroups} onOpenPerson={person => openPerson(person, "Transactions")} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} onSelect={setSelected} onImport={() => setImportOpen(true)} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
-          {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={closePersonDetail} returnLabel={personReturn.current?.page || "People"} onAssignPerson={(ids, name, separate) => {
+          {activePage === "People" && <PeoplePage items={displayTransactions} query={personSearch} setQuery={setPersonSearch} onSelect={setSelected} person={personDetail} setPerson={closePersonDetail} returnLabel={personReturn.current?.page || "People"} onAssignPerson={(ids, name, separate, merge, preserveManualGroup) => {
             const selectedIds = new Set(ids);
             const groupId = separate ? globalThis.crypto?.randomUUID?.() || `group-${Date.now()}-${Math.random()}` : undefined;
-            persist(transactions.map(item => selectedIds.has(item.id) ? { ...item, personOverride: name || undefined, personGroupId: groupId } : item));
+            persist(transactions.map(item => selectedIds.has(item.id) ? { ...item, personOverride: name || undefined, personGroupId: separate ? groupId : merge ? undefined : preserveManualGroup ? item.personGroupId : undefined } : item));
             personReturn.current = null;
             setPersonDetail(null);
             notify("People grouping updated.");
