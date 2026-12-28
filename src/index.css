@@ -24,6 +24,13 @@
   --color-mine-privacy-ink: #38644b;
   --color-mine-privacy-border: #d8ebdf;
   --color-mine-info: #3a7ab8;
+  --color-mine-balance-start: #216746;
+  --color-mine-balance-end: #174b35;
+  --color-mine-balance-border: #377653;
+  --color-mine-balance-ink: #f2fbf5;
+  --color-mine-balance-muted: #d6eadc;
+  --color-mine-balance-action: #d8f0df;
+  --color-mine-balance-action-ink: #153b28;
 
   /* Dark mode tokens */
   --color-mine-dark-canvas: #101513;
@@ -36,6 +43,13 @@
   --color-mine-dark-accent-soft: #1f3428;
   --color-mine-dark-focus: #a0e8bd;
   --color-mine-dark-action-text: #10251a;
+  --color-mine-dark-balance-start: #194f38;
+  --color-mine-dark-balance-end: #123c2d;
+  --color-mine-dark-balance-border: #356e4f;
+  --color-mine-dark-balance-ink: #f2fbf5;
+  --color-mine-dark-balance-muted: #cee5d5;
+  --color-mine-dark-balance-action: #c8e8d2;
+  --color-mine-dark-balance-action-ink: #153b28;
 
   /* Radii & Shadows */
   --radius-card: 1.125rem;
@@ -100,6 +114,13 @@ button { cursor: pointer; }
   --swatch-5: var(--color-mine-chart-5);
   --mobile-tab-bar-height: 70px;
   --mobile-content-bottom-gap: 22px;
+  --balance-card-start: var(--color-mine-balance-start);
+  --balance-card-end: var(--color-mine-balance-end);
+  --balance-card-border: var(--color-mine-balance-border);
+  --balance-card-ink: var(--color-mine-balance-ink);
+  --balance-card-muted: var(--color-mine-balance-muted);
+  --balance-card-action: var(--color-mine-balance-action);
+  --balance-card-action-ink: var(--color-mine-balance-action-ink);
 }
 
 .app-shell.dark {
@@ -117,6 +138,13 @@ button { cursor: pointer; }
   --privacy-ink: #b5e2c5;
   --privacy-border: #294c38;
   --shadow: none;
+  --balance-card-start: var(--color-mine-dark-balance-start);
+  --balance-card-end: var(--color-mine-dark-balance-end);
+  --balance-card-border: var(--color-mine-dark-balance-border);
+  --balance-card-ink: var(--color-mine-dark-balance-ink);
+  --balance-card-muted: var(--color-mine-dark-balance-muted);
+  --balance-card-action: var(--color-mine-dark-balance-action);
+  --balance-card-action-ink: var(--color-mine-dark-balance-action-ink);
 }
 
 .app-shell :where(button, input, select, textarea, [tabindex]):focus-visible {
