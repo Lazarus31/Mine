@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bell, HandCoins, Plus, SlidersHorizontal } from "lucide-react";
+import { Bell, ChevronRight, HandCoins, Plus, SlidersHorizontal, X } from "lucide-react";
 import type { Transaction } from "../models.ts";
 import { formatBirr, getTodayAddis } from "../data/finance.ts";
 import { emptyPlanning, planningAlerts, remainingDebt, spendingProgress, type Debt, type PlanningData } from "../data/planning.ts";
 import { deliverPlanningAlert, enablePlanningNotifications, syncDebtReminders } from "../lib/planning-notifications.ts";
+import { useTranslate } from "../i18n.ts";
 
 function readPlanning(key: string): PlanningData {
   try {
@@ -13,8 +14,8 @@ function readPlanning(key: string): PlanningData {
   } catch { return emptyPlanning(); }
 }
 
-export default function FinancialPlanning({ active, transactions, scope }: {
-  active: boolean; transactions: Transaction[]; scope: string;
+export default function FinancialPlanning({ active, transactions, scope, onOpenLimits }: {
+  active: boolean; transactions: Transaction[]; scope: string; onOpenLimits: () => void;
 }) {
   const storageKey = scope === "guest" ? "mine.planning" : `mine:user:${scope}:planning`;
   const [data, setData] = useState(() => readPlanning(storageKey));
@@ -27,12 +28,17 @@ export default function FinancialPlanning({ active, transactions, scope }: {
   const [daily, setDaily] = useState(String(data.limits.daily ?? ""));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [dismissedReminder, setDismissedReminder] = useState("");
   const alerts = useMemo(() => planningAlerts(data, transactions, today), [data, transactions, today]);
   const withdrawals = spendingProgress(transactions, data.limits, today).find(row => row.period === "daily");
   const spentToday = withdrawals?.spent || 0;
   const dailyLimit = withdrawals?.limit || null;
   const limitExceeded = dailyLimit !== null && spentToday > dailyLimit;
   const limitPercent = dailyLimit ? Math.min(100, (spentToday / dailyLimit) * 100) : 0;
+  const reminderStatus = dailyLimit && spentToday >= dailyLimit
+    ? spentToday > dailyLimit ? "passed" : "reached"
+    : dailyLimit && spentToday >= dailyLimit * 0.8 ? "near" : "";
+  const reminderKey = reminderStatus ? `${today}:${dailyLimit}:${reminderStatus}` : "";
 
   useEffect(() => {
     try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch { /* Storage may be unavailable. */ }
@@ -102,7 +108,11 @@ export default function FinancialPlanning({ active, transactions, scope }: {
       setData(current => ({ ...current, notifications: true })); setNotice("Repayment reminders enabled.");
     } catch { setNotice("Notifications are unavailable on this device."); }
   };
-  if (!active) return null;
+  if (!active) return reminderStatus && dismissedReminder !== reminderKey
+    ? <DailyLimitReminder status={reminderStatus} spent={spentToday} limit={dailyLimit!}
+      onOpen={() => { setDismissedReminder(reminderKey); onOpenLimits(); }}
+      onDismiss={() => setDismissedReminder(reminderKey)} />
+    : null;
   return <div className="planning-page">
     {notice && <p className="planning-notice" role="status">{notice}</p>}
     <section className="planning-section">
@@ -151,4 +161,22 @@ export default function FinancialPlanning({ active, transactions, scope }: {
       <p className="planning-muted">Recorded outgoing transfers and withdrawals count. Transfers between your own wallets and demo items do not.</p>
     </section>
   </div>;
+}
+
+function DailyLimitReminder({ status, spent, limit, onOpen, onDismiss }: {
+  status: string; spent: number; limit: number; onOpen: () => void; onDismiss: () => void;
+}) {
+  const t = useTranslate();
+  const title = status === "near" ? t("Approaching your daily limit")
+    : status === "reached" ? t("Daily limit reached") : t("Daily limit passed");
+  const detail = status === "near"
+    ? `${formatBirr(limit - spent)} ${t("left today")}`
+    : status === "reached" ? `${formatBirr(spent)} ${t("used today")}`
+      : `${formatBirr(spent - limit)} ${t("over today’s limit")}`;
+  return <aside className={`daily-limit-reminder ${status}`} role="status" aria-live="polite">
+    <span className="daily-limit-reminder-icon"><Bell size={17}/></span>
+    <span className="daily-limit-reminder-copy"><strong>{title}</strong><small>{detail}</small></span>
+    <button type="button" className="daily-limit-reminder-open" onClick={onOpen}>{t("View limit")} <ChevronRight size={15}/></button>
+    <button type="button" className="daily-limit-reminder-dismiss" aria-label={t("Dismiss reminder")} onClick={onDismiss}><X size={16}/></button>
+  </aside>;
 }
