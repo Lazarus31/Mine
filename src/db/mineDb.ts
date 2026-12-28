@@ -2,7 +2,7 @@ import Dexie, { type Table } from "dexie";
 import type { AccountDetails, Transaction } from "../models.ts";
 import { DEMO_TRANSACTIONS, getOwnedAccountNumber, getReceiptDetails, isFailedTransactionMessage, maskAccountNumber, redactSmsText, refreshTransactionMeaning, transactionFingerprint } from "../data/finance.ts";
 import { groupTransactionsByPerson, normalizeContactName } from "../data/transaction-details.ts";
-import { isPlaceholderParty } from "../data/transaction-meaning.ts";
+import { isPlaceholderParty, isWithinBankFeeRange } from "../data/transaction-meaning.ts";
 import { normalizeWalletNumber } from "../data/wallet-setup.ts";
 import type { WalletDecisions } from "../data/wallet-selection.ts";
 import type { BalanceOverrides } from "../data/wallet-balances.ts";
@@ -230,7 +230,7 @@ export async function replaceScopeTransactions(userId: string | undefined, next:
 // and identifiers while correcting dates from the original message.
 export async function repairScopeTransactions(userId?: string, db: MineDatabase = mineDb) {
   const scope = scopePrefix(userId);
-  const key = `${scope}:parserRepair:v4`;
+  const key = `${scope}:parserRepair:v5`;
   await db.transaction("rw", db.messages, db.kv, async () => {
     if (await db.kv.get(key)) return;
     const rows = await db.messages.where("scope").equals(scope).toArray();
@@ -243,10 +243,14 @@ export async function repairScopeTransactions(userId?: string, db: MineDatabase 
       // Older fee parsing saved the transfer principal as a "Bank fee" row.
       // Reclassify those stale labels from the original message while keeping
       // all other categories the user may have edited.
-      const staleFeeLabel = row.data.category === "Bank fees" && repaired.category !== "Bank fees" && repaired.category !== "Uncategorized";
-      await db.messages.put(toMessageRow(scope, { ...repaired, category: staleFeeLabel ? repaired.category : row.data.category }));
+      const invalidFeeAmount = row.data.category === "Bank fees" && !isWithinBankFeeRange(row.data.amount);
+      const staleFeeLabel = row.data.category === "Bank fees" &&
+        (invalidFeeAmount || (repaired.category !== "Bank fees" && repaired.category !== "Uncategorized"));
+      const repairedCategory = invalidFeeAmount && repaired.category === "Bank fees" ? "Uncategorized"
+        : staleFeeLabel ? repaired.category : row.data.category;
+      await db.messages.put(toMessageRow(scope, { ...repaired, category: repairedCategory }));
     }
-    await db.kv.put({ key, scope, name: "parserRepair:v4", value: true });
+    await db.kv.put({ key, scope, name: "parserRepair:v5", value: true });
   });
   const threadVersion = `${scope}:threadsSchema:v3`;
   if (!(await db.kv.get(threadVersion))) {
