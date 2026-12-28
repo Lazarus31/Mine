@@ -22,7 +22,7 @@ export interface TransactionsProps {
 export interface PeopleProps { items: Transaction[]; query: string; setQuery: SetString; onSelect: SelectTransaction;
   person: PersonGroup | null; setPerson: (person: PersonGroup | null) => void;
   returnLabel?: string;
-  onAssignPerson: (ids: string[], name: string, separate?: boolean) => void;
+  onAssignPerson: (ids: string[], name: string, separate?: boolean, merge?: boolean, preserveManualGroup?: boolean) => void;
 }
 export interface CalendarProps {
   items: Transaction[]; month: Date; setMonth: (month: Date) => void;
