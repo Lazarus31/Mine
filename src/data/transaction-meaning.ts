@@ -1,5 +1,11 @@
 import type { TransactionDirection } from "./transaction-details.ts";
 
+export const MAX_BANK_FEE_ETB = 25;
+
+export function isWithinBankFeeRange(amount: number) {
+  return Number.isFinite(amount) && amount > 0 && amount <= MAX_BANK_FEE_ETB;
+}
+
 // Bank messages often append a download link or support instructions.
 // Those instructions do not describe the transaction or its counterparty.
 export function transactionContent(message: string) {
@@ -28,7 +34,8 @@ export function isStandaloneBankFee(message: string) {
     !/\b(?:you\s+(?:have\s+)?(?:transferred|sent|paid|withdrawn|recharged|received)|(?:have|has)\s+successfully\s+(?:transferred|paid|withdrawn)|successfully\s+(?:transferred|paid|withdrawn))\b/i.test(content);
 }
 
-export function isStandaloneBankFeeRecord(item: { original?: string; category?: string; description?: string }) {
+export function isStandaloneBankFeeRecord(item: { original?: string; category?: string; description?: string; amount?: number }) {
+  if (item.amount !== undefined && !isWithinBankFeeRange(Number(item.amount))) return false;
   if (item.original) return isStandaloneBankFee(item.original);
   // Without the source message, a short label such as "Bank fee" cannot
   // distinguish a charge from a miscategorized transfer principal.
