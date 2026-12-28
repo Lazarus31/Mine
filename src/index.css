@@ -20,6 +20,9 @@
   --color-mine-accent-soft: #e9f5ee;
   --color-mine-warning: #d9822b;
   --color-mine-danger: #c64b3e;
+  --color-mine-privacy-surface: #edf8f0;
+  --color-mine-privacy-ink: #38644b;
+  --color-mine-privacy-border: #d8ebdf;
   --color-mine-info: #3a7ab8;
 
   /* Dark mode tokens */
@@ -85,6 +88,9 @@ button { cursor: pointer; }
   --green-strong: var(--color-mine-accent-strong);
   --primary-foreground: var(--color-mine-action-text);
   --focus-ring: var(--color-mine-focus);
+  --privacy-surface: var(--color-mine-privacy-surface);
+  --privacy-ink: var(--color-mine-privacy-ink);
+  --privacy-border: var(--color-mine-privacy-border);
   --shadow: var(--shadow-card);
   --swatch-0: var(--color-mine-chart-0);
   --swatch-1: var(--color-mine-chart-1);
@@ -107,6 +113,9 @@ button { cursor: pointer; }
   --green-strong: var(--color-mine-dark-accent);
   --primary-foreground: var(--color-mine-dark-action-text);
   --focus-ring: var(--color-mine-dark-focus);
+  --privacy-surface: #17281e;
+  --privacy-ink: #b5e2c5;
+  --privacy-border: #294c38;
   --shadow: none;
 }
 
