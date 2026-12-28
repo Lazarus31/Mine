@@ -27,26 +27,24 @@
   .mobile-home-heading h1 { margin:0; color:var(--ink); font-size:30px; font-weight:730; letter-spacing:-1.3px; line-height:1.15; }
   .mobile-wallet-summary {
     position:relative; isolation:isolate; overflow:hidden; padding:20px;
-    border:1px solid #46795e; border-radius:24px; color:#f4fff7;
-    background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 53%),linear-gradient(120deg,#214e36,#173824 76%);
-    box-shadow:0 8px 24px #08180d25;
+    min-height:165px;
+    border:1px solid var(--balance-card-border); border-radius:24px; color:var(--balance-card-ink);
+    background:linear-gradient(135deg,var(--balance-card-start),var(--balance-card-end));
+    box-shadow:0 8px 24px color-mix(in srgb,var(--balance-card-end) 18%,transparent);
   }
-  .mobile-wallet-summary::after { display:block; position:absolute; z-index:-1; content:""; pointer-events:none;
-    width:180px; height:180px; top:-105px; right:-50px; border:1px solid #a6e9b42e;
-    border-radius:50%; box-shadow:0 0 0 18px #a6e9b412,0 0 0 38px #a6e9b40c;
-  }
+  .mobile-wallet-summary::after { display:none; }
   .mobile-card-top { display:flex; align-items:center; justify-content:space-between; }
-  .mobile-card-brand { display:flex; align-items:center; gap:8px; color:#d6f0df; font-size:14px; font-weight:600; }
+  .mobile-card-brand { display:flex; align-items:center; gap:8px; color:var(--balance-card-muted); font-size:14px; font-weight:600; }
   .mobile-card-actions .mobile-card-eye,.mobile-card-eye {
-    display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid #ffffff32;
-    border-radius:50%; color:#effff3; background:#ffffff12;
+    display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid color-mix(in srgb,var(--balance-card-ink) 24%,transparent);
+    border-radius:50%; color:var(--balance-card-ink); background:color-mix(in srgb,var(--balance-card-ink) 8%,transparent);
   }
   .mobile-wallet-heading { margin-top:10px; }
-  .mobile-wallet-heading>div>strong { color:#fff; font-size:clamp(27px,7.8vw,38px); font-weight:720; letter-spacing:-1.4px; line-height:1.2; }
+  .mobile-wallet-heading>div>strong { color:var(--balance-card-ink); font-size:clamp(27px,7.8vw,38px); font-weight:720; letter-spacing:-1.4px; line-height:1.2; }
   .wallet-private .mobile-wallet-heading strong::after { color:#fff; }
-  .mobile-hero-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:19px; padding-top:12px; border-top:1px solid #ffffff30; }
-  .mobile-hero-footer span { color:#d1e8d8; font-size:13px; }
-  .mobile-hero-footer button { display:flex; align-items:center; gap:3px; min-height:44px; padding:0 10px; border:0; border-radius:10px; color:#173824; background:#d5f0dd; font-size:14px; font-weight:700; }
+  .mobile-hero-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:19px; padding-top:12px; border-top:1px solid color-mix(in srgb,var(--balance-card-ink) 20%,transparent); }
+  .mobile-hero-footer span { color:var(--balance-card-muted); font-size:13px; }
+  .mobile-hero-footer button { display:flex; align-items:center; gap:3px; min-height:44px; padding:0 10px; border:0; border-radius:10px; color:var(--balance-card-action-ink); background:var(--balance-card-action); font-size:14px; font-weight:700; }
   .mobile-quick-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .mobile-quick-actions button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:50px; padding:8px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); font-size:15px; font-weight:650; }
   .mobile-quick-actions svg { color:var(--green); }
@@ -120,9 +118,9 @@
 .grouped-transaction-rows { gap:15px; }
 .app-shell .nav-link.active { color:var(--green); background:color-mix(in srgb,var(--green) 12%,var(--panel)); }
 .app-shell .nav-link.active { box-shadow:none; }
-.app-shell .dashboard-balance-hero { border:1px solid #387a57; color:#f4fff7; background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 55%),linear-gradient(120deg,#214e36,#173824 78%); box-shadow:0 10px 28px #17382426; }
-.app-shell .dashboard-balance-hero .hero-label,.app-shell .dashboard-balance-hero p { color:#d6f0df; }
-.app-shell:not(.dark) .dashboard-balance-hero .hero-wallet-button,.app-shell.dark .dashboard-balance-hero .hero-wallet-button { border-color:#ffffff55; color:#fff; background:#ffffff12; }
+.app-shell .dashboard-balance-hero { border:1px solid var(--balance-card-border); color:var(--balance-card-ink); background:linear-gradient(135deg,var(--balance-card-start),var(--balance-card-end)); box-shadow:0 10px 28px color-mix(in srgb,var(--balance-card-end) 18%,transparent); }
+.app-shell .dashboard-balance-hero .hero-label,.app-shell .dashboard-balance-hero p { color:var(--balance-card-muted); }
+.app-shell .dashboard-balance-hero .hero-wallet-button { border-color:var(--balance-card-action); color:var(--balance-card-action-ink); background:var(--balance-card-action); }
 .app-shell .mobile-tab.active { color:var(--green); background:color-mix(in srgb,var(--green) 12%,var(--panel)); }
 .app-shell .mobile-tab.active::before { background:var(--green); }
 .app-shell .mobile-tab.active svg { color:var(--green); }
@@ -156,10 +154,6 @@
 .figma-import-screen .parse-preview { border-radius:13px; }
 .figma-import-screen .figma-privacy-card { color:var(--privacy-ink); }
 .button-primary,.mobile-quick-actions button:first-child { border-color:var(--green); color:var(--primary-foreground); background:var(--green); }
-.mobile-wallet-summary { border-color:#46795e; background:radial-gradient(ellipse at 100% 0%,#3c7758 0%,transparent 55%),linear-gradient(120deg,#214e36,#173824 78%); box-shadow:0 10px 28px #17382426; }
-.mobile-wallet-summary::after { border-color:#a6e9b440; box-shadow:0 0 0 18px #a6e9b414,0 0 0 38px #a6e9b40d; }
-.mobile-card-brand,.mobile-hero-footer span { color:#d6f0df; }
-.mobile-hero-footer button { color:#173824; background:#d5f0dd; }
 .mobile-quick-actions svg { color:var(--green); }
 .dark .button-primary,.dark .mobile-quick-actions button:first-child { color:var(--primary-foreground); background:var(--green); }
 
