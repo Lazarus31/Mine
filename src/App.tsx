@@ -984,7 +984,7 @@ function MineApp() {
           }} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
           {activePage === "Analytics" && <AnalyticsPage items={displayTransactions} people={personGroups} onOpenPerson={person => openPerson(person, "Analytics")} dateRange={dateRange} setDateRange={setDateRange} onRefresh={Capacitor.isNativePlatform() ? refreshSmsHistory : undefined} refreshing={refreshingSms} />}
-          <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} />
+          <FinancialPlanning key={`${authUser?.id || "guest"}:${planningResetKey}`} scope={authUser?.id || "guest"} active={activePage === "Debts & limits"} transactions={displayTransactions} onOpenLimits={() => setActivePage("Debts & limits")} />
           {activePage === "All accounts" && <WalletsPage balances={metrics.balances} selection={walletSelection} savedAccounts={accountDetails} onDecision={decideWallet} hidden={hideAmounts} onToggleHidden={toggleHideAmounts} onAddAccount={(provider, account) => setWalletEditor({ provider, account })} onRemoveAccount={id => persistAccountDetails(accountDetails.filter(item => item.id !== id))} missingProviders={missingProviders} onReviewBalance={(provider, account) => setBalanceEditor({ provider, account })} />}
           {activePage === "Owner console" && authUser?.role === "owner" && <OwnerConsole />}
           {activePage === "Owner console" && authUser?.role !== "owner" && <EmptyPanel title="Owner sign-in required" detail="Sign in with the configured owner email to open the management console." />}
@@ -1349,6 +1349,10 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, retur
     return searchConsolidatedPeople(items, query, (item) => [t(item.category || "Other"), t(transactionReason(item)), t(item.provider)])
       .sort((a, b) => collator.compare(a.name, b.name));
   }, [items, query, language, t]);
+  const allPeople = useMemo(() => {
+    const collator = new Intl.Collator(language === "am" ? "am-ET" : "en-ET", { sensitivity: "base", numeric: true });
+    return searchConsolidatedPeople(items, "").sort((a, b) => collator.compare(a.name, b.name));
+  }, [items, language]);
   const pagePeople = people;
   const selectedPerson = person ? people.find(entry => entry.key === person.key) || person : null;
   const readableAliases = (entry: PersonGroup) => [...new Set((entry.aliasNames || []).filter((alias) => contactSpellingKey(alias) !== contactSpellingKey(entry.name)))];
@@ -1364,7 +1368,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, retur
     <div className="figma-person-heading"><div className="figma-person-avatar">{selectedPerson.name.split(" ").map(part => part[0]).slice(0, 2).join("")}</div><div><h2>{selectedPerson.name}</h2><p>{selectedPerson.items.length} {t("transactions")} · {t("Across your wallets")}</p></div></div>
     {readableIdentifiers(selectedPerson).length > 0 && <p className="person-identifiers"><strong>{t("Numbers found in messages")}</strong><span>{readableIdentifiers(selectedPerson).join(" · ")}</span></p>}
     {readableAliases(selectedPerson).length > 0 && <p className="figma-person-alias">{t("Also known as")}: {readableAliases(selectedPerson).join(", ")}</p>}
-    <PersonAssignment key={selectedPerson.key} group={selectedPerson} onAssign={onAssignPerson}/>
+    <PersonAssignment key={selectedPerson.key} group={selectedPerson} mergeTargets={allPeople} onAssign={onAssignPerson}/>
     <div className="figma-person-totals"><article><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></article><article><span>{t("Money sent")}</span><strong className="negative-text">{money(selectedPerson.sent)}</strong></article></div>
     <section className="figma-person-identities"><div><strong>{t("Matched identities")}</strong><span>{t("Transactions with this name across providers")}</span></div><div className="figma-provider-matches">{[...new Set(selectedPerson.items.map(item => item.provider))].map(provider => <span className="figma-provider-match" key={provider}><ProviderLogo name={provider}/><span>{t(provider)}</span><small>{selectedPerson.items.filter(item => item.provider === provider).length}</small></span>)}</div></section>
     <section className="figma-person-activity"><div className="figma-section-head"><h3>{t("Transactions")}</h3><span>{selectedPerson.items.length}</span></div><TransactionRows items={selectedPerson.items} onSelect={onSelect} pageKey={`person-${selectedPerson.key}`}/></section>
@@ -1387,7 +1391,7 @@ function PeoplePage({ items, query, setQuery, onSelect, person, setPerson, retur
       </header>
       <p className="muted-copy">{selectedPerson.items.length} {t("transactions")} · {t("Across your wallets")}</p>
       {readableIdentifiers(selectedPerson).length > 0 && <p className="person-identifiers"><strong>{t("Numbers found in messages")}</strong><span>{readableIdentifiers(selectedPerson).join(" · ")}</span></p>}
-      <PersonAssignment key={selectedPerson.key} group={selectedPerson} onAssign={onAssignPerson}/>
+      <PersonAssignment key={selectedPerson.key} group={selectedPerson} mergeTargets={allPeople} onAssign={onAssignPerson}/>
       <div className="person-totals"><div><span>{t("Money received")}</span><strong className="positive-text">{money(selectedPerson.received)}</strong></div><div><span>{t("Money sent")}</span><strong>{money(selectedPerson.sent)}</strong></div></div>
       <TransactionRows items={selectedPerson.items} onSelect={onSelect}/>
     </>
@@ -1517,10 +1521,16 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
   const { language } = useContext(LanguageContext);
   const name = (provider: string) => provider === "Commercial Bank of Ethiopia" ? "CBE" : provider;
   return <>
-    <section className="wallet-summary panel">
-      <div className="wallet-summary-icon"><Wallet size={20}/></div>
-      <div><p>{t("Total balances")}</p><h2>{money(balances.total)}</h2></div>
-      <button className="icon-button wallet-visibility" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
+    <section className="wallet-summary panel" aria-label={t("Total balances")}>
+      <div className="wallet-summary-top">
+        <div className="wallet-summary-heading">
+          <div className="wallet-summary-icon"><Wallet size={20}/></div>
+          <div><p>{t("Total balances")}</p><span>{balances.accounts.length} {t(balances.accounts.length === 1 ? "wallet" : "wallets")}</span></div>
+        </div>
+        <button className="icon-button wallet-visibility" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
+      </div>
+      <h2 className="wallet-summary-total">{money(balances.total)}</h2>
+      <div className="wallet-summary-footer"><span className="wallet-summary-status-dot"/><span>{t("Combined across your accounts")}</span></div>
     </section>
     <div className="accounts-heading"><div><h2>{t("Wallets")}</h2><p>{t("Wallets are identified from your transaction messages. Review unclear accounts.")}</p></div><button className="button button-primary wallet-add-button" onClick={() => onAddAccount()}><Plus size={17}/>{t("Add account")}</button></div>
     <section className="wallet-grid">{balances.accounts.map(account => {
