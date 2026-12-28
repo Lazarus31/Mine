@@ -1158,9 +1158,9 @@ button:not(:disabled):hover {
 .transaction-page { scroll-margin-top:80px; }
 .transaction-summary-actions,.transaction-load-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .transaction-page .table-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.transaction-refresh,.transaction-latest { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:0 10px; border:1px solid var(--line); border-radius:10px; color:var(--green); background:var(--panel); font-size:13px; font-weight:650; }
+.transaction-refresh,.transaction-latest { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:10px; color:var(--green); background:var(--panel); font-size:13px; font-weight:650; }
 .transaction-load-controls { justify-content:center; padding:16px 8px; color:var(--muted); font-size:13px; }
-.transaction-load-controls .button { min-height:42px; }
+.transaction-load-controls .button { min-height:44px; }
 .analytics-controls { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:16px; border-radius:16px; }
 .analytics-controls .analytics-control-heading { flex:1 1 150px; }
 .analytics-control-heading strong { color:var(--ink); font-size:16px; }
@@ -1180,7 +1180,7 @@ button:not(:disabled):hover {
 .record-range { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
 .record-page-actions { display:flex; align-items:center; gap:8px; }
 .record-page-actions>span { min-width:78px; text-align:center; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
-.record-page-actions .button { min-height:42px; padding-inline:12px; }
+.record-page-actions .button { min-height:44px; padding-inline:12px; }
 .people-grouping-note { flex-basis:100%; margin:0; color:var(--muted); font-size:13px; line-height:1.45; }
 .person-name-variants { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin-top:8px; }
 .person-name-variants>span { color:var(--muted); font-size:11px; font-weight:600; }
