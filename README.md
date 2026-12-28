@@ -108,6 +108,9 @@ Build and run the app on a device from Android Studio. Mine asks for SMS permiss
 
 - Dark graphite interface inspired by the attached wallet and calendar references.
 - Calculated dashboard, transaction history, search, people profiles, calendar, and analytics.
+- The All Accounts page has a clearer combined balance summary and account privacy control.
+- People profiles let you manually merge histories across banks and wallets, or keep selected transactions separate.
+- Daily outgoing-limit reminders appear when spending reaches 80%, reaches the limit, or goes over it; they can be dismissed without interrupting other pages.
 - Paste an SMS, import `.txt`/`.csv` exports, or scan supported sender messages on Android. CBE, Telebirr, Bank of Abyssinia, and Dashen are detected; other formats use the generic parser.
 - Account cards show provider, saved account/holder names, a masked account number, and the latest SMS-confirmed balance. If you manually add a full account number for copying, it is stored locally on this device and is never uploaded.
 - Google sign-in (when configured) and email/password sign-up and sign-in; passwords are stored as salted scrypt hashes. Use a password with at least 12 characters.
