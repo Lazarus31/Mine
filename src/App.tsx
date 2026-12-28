@@ -1529,8 +1529,8 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
         </div>
         <button className="icon-button wallet-visibility" onClick={onToggleHidden} aria-label={t(hidden ? "Show balances" : "Hide balances")} aria-pressed={hidden}>{hidden ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
       </div>
-      <h2 className="wallet-summary-total">{money(balances.total)}</h2>
-      <div className="wallet-summary-footer"><span className="wallet-summary-status-dot"/><span>{t("Combined across your accounts")}</span></div>
+      <h2 className="wallet-summary-total">{balances.accounts.length ? money(balances.total) : t("Not available")}</h2>
+      <div className="wallet-summary-footer"><span className="wallet-summary-status-dot"/><span>{t(balances.accounts.length ? "Combined across your accounts" : "Import a balance SMS")}</span></div>
     </section>
     <div className="accounts-heading"><div><h2>{t("Wallets")}</h2><p>{t("Wallets are identified from your transaction messages. Review unclear accounts.")}</p></div><button className="button button-primary wallet-add-button" onClick={() => onAddAccount()}><Plus size={17}/>{t("Add account")}</button></div>
     <section className="wallet-grid">{balances.accounts.map(account => {
