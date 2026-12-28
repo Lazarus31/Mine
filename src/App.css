@@ -1241,6 +1241,57 @@ button:not(:disabled):hover {
 .person-assignment-list label > span { min-width: 0; overflow-wrap: anywhere; }
 .person-assignment-list strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+/* Person merge picker follows the custom cash-flow period menu instead of native select styling. */
+.person-assignment:focus-within { position: relative; z-index: 24; }
+.person-merge-picker { position: relative; z-index: 1; display: grid; gap: 7px; }
+.person-merge-picker.is-open { z-index: 25; }
+.person-merge-picker > label,.person-assignment-name { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }
+.person-merge-searchbox { position: relative; display: flex; min-width: 0; min-height: 46px; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); background: var(--canvas); box-shadow: 0 1px 2px rgb(18 32 23 / 5%); }
+.person-merge-picker.is-open .person-merge-searchbox,.person-merge-searchbox:focus-within { border-color: color-mix(in srgb, var(--green) 55%, var(--line)); }
+.person-merge-searchbox > svg:first-child { flex: 0 0 auto; color: var(--green); }
+.person-merge-searchbox input { width: 100%; min-width: 0; min-height: 42px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 14px; }
+.person-merge-searchbox:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.person-merge-searchbox input::placeholder { color: var(--muted); opacity: .86; }
+.person-merge-searchbox input::-webkit-search-cancel-button { display: none; }
+.person-merge-clear,.person-merge-chevron { flex: 0 0 auto; }
+.person-merge-clear { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; color: var(--muted); background: transparent; }
+.person-merge-chevron { color: var(--muted); transition: transform .16s ease, color .16s ease; }
+.person-merge-picker.is-open .person-merge-chevron { color: var(--green); transform: rotate(180deg); }
+.person-merge-options { position: absolute; z-index: 26; top: calc(100% + 6px); right: 0; left: 0; display: grid; max-height: min(320px, calc(100dvh - 170px)); gap: 3px; overflow: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 12px 30px rgb(12 25 17 / 16%), 0 2px 6px rgb(12 25 17 / 8%); }
+.person-merge-options-heading { display: flex; min-height: 28px; align-items: center; justify-content: space-between; padding: 0 8px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.person-merge-options-heading small { padding: 2px 7px; border-radius: 999px; color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--panel)); font-size: 10px; letter-spacing: 0; text-transform: none; }
+.person-merge-option { display: grid; grid-template-columns: 34px minmax(0,1fr) 18px; min-width: 0; min-height: 52px; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; color: var(--ink); background: transparent; text-align: left; }
+.person-merge-option:hover,.person-merge-option[aria-pressed="true"] { border-color: color-mix(in srgb, var(--green) 22%, var(--line)); background: color-mix(in srgb, var(--green) 8%, var(--panel)); }
+.person-merge-option > svg { color: var(--green); }
+.person-merge-option-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--panel)); font-size: 11px; font-weight: 750; }
+.person-merge-option-copy { display: grid; min-width: 0; gap: 2px; }
+.person-merge-option-copy strong { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.person-merge-option-copy small,.person-merge-more { color: var(--muted); font-size: 11px; }
+.person-merge-empty { margin: 0; padding: 12px 8px; color: var(--muted); font-size: 13px; }
+.person-merge-more { padding: 7px 8px 3px; }
+.person-merge-unselect { justify-self: start; min-height: 32px; padding: 0 9px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; font-size: 12px; }
+.person-merge-unselect:hover { color: var(--green); background: color-mix(in srgb, var(--green) 7%, var(--panel)); }
+.person-assignment-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; color: var(--ink); font-size: 13px; }
+.person-assignment-list-heading > span { flex: 0 0 auto; padding: 3px 8px; border-radius: 999px; color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--panel)); font-size: 11px; font-weight: 650; }
+.person-assignment-selection-actions { margin-top: 6px; }
+.person-assignment-transaction { display: grid !important; grid-template-columns: 18px minmax(0,1fr) auto !important; align-items: center !important; gap: 9px !important; min-width: 0; padding: 10px 2px !important; }
+.person-assignment-transaction > input { width: 17px; height: 17px; margin: 0; accent-color: var(--green); }
+.person-assignment-transaction-copy { display: grid; min-width: 0; gap: 3px; }
+.person-assignment-transaction-copy > strong { min-width: 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
+.person-assignment-transaction-copy > small { min-width: 0; color: var(--muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.person-assignment-transaction .person-assignment-amount { color: var(--ink); text-align: right; font-size: 12px; }
+.person-assignment-transaction .person-assignment-amount.positive-text { color: var(--green); }
+.person-assignment-transaction .person-assignment-amount.negative-text { color: var(--coral, #d36d6d); }
+.person-assignment-submit-actions .button-primary { min-width: 150px; }
+@media (max-width: 420px) {
+  .person-assignment { padding: 12px; }
+  .person-assignment-transaction { grid-template-columns: 18px minmax(0,1fr) !important; row-gap: 4px !important; }
+  .person-assignment-transaction > input { grid-column: 1; grid-row: 1 / span 2; align-self: start; margin-top: 2px; }
+  .person-assignment-transaction-copy { grid-column: 2; grid-row: 1; }
+  .person-assignment-transaction .person-assignment-amount { grid-column: 2; grid-row: 2; justify-self: start; text-align: left; }
+  .person-assignment-submit-actions > button { flex: 1 1 100%; }
+}
+
 /* Nonblocking daily limit reminder; sits above mobile navigation. */
 .daily-limit-reminder {
   position: fixed;
