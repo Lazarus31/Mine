@@ -48,7 +48,7 @@
 .planning-alerts li,.planning-notice {
   padding:12px; border-radius:10px; background:color-mix(in srgb,var(--green) 12%,var(--panel)); color:var(--ink);
 }
-.planning-alerts .overdue,.planning-alerts .exceeded { background:color-mix(in srgb,#e47a63 18%,var(--panel)); }
+.planning-alerts .overdue,.planning-alerts .exceeded { background:color-mix(in srgb,var(--color-mine-danger) 18%,var(--panel)); }
 @media(max-width:760px) {
   .receipt-backdrop { place-items:end center; padding:0; }
   .receipt-backdrop .receipt-sheet {
@@ -103,7 +103,4 @@
   .planning-progress-summary { align-items: flex-start; flex-direction: column; gap: 4px; }
   .planning-progress-summary > span { text-align: left; }
   .planning-limit-form { margin-top: 10px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .planning-progress-track > span { transition: none; }
 }
