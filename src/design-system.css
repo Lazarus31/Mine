@@ -502,7 +502,7 @@
   .analytics-categories { order: -1; }
   .weekly-chart,
   .analytics-categories { min-height: 0; }
-  .analytics-category-item { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 8px; }
+  .analytics-category-item { padding-inline: 8px; }
   .category-ring { width: 140px; height: 140px; }
   .category-ring > div { width: 104px; height: 104px; }
   .wallet-grid { grid-template-columns: minmax(0, 1fr); }
@@ -541,12 +541,6 @@
   .transaction-summary-actions { width: 100%; justify-content: flex-start; }
   .transaction-card-money { grid-column: 2; }
   .person-card-stats { gap: 8px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-shell *,
-  .app-shell *::before,
-  .app-shell *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
 /* Refined surfaces and controls: keep Mine's palette, improve depth and hierarchy. */
@@ -596,10 +590,6 @@
 
 .app-shell :where(.table-summary, .transaction-tools) { border-color: var(--line); }
 
-@media (prefers-reduced-motion: reduce) {
-  .app-shell :where(.button, .filter-button, .select-button, .transaction-refresh, .transaction-latest, .icon-button, .analytics-period button, .wallet-card-bottom button, .figma-import-methods button) { transition: none; }
-}
-
 /* Readable transaction cards with direct person-history navigation. */
 .transaction-card { width: 100%; min-width: 0; text-align: left; cursor: pointer; }
 .transaction-card:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
@@ -621,7 +611,9 @@
 .transaction-date-heading strong { min-width: 0; overflow-wrap: anywhere; }
 .transaction-date-heading span { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
 .transaction-row { transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
-.transaction-card:hover { border-color: color-mix(in srgb, var(--green) 36%, var(--line)); box-shadow: var(--shadow); }
+@media (hover: hover) and (pointer: fine) {
+  .transaction-card:hover { border-color: color-mix(in srgb, var(--green) 36%, var(--line)); box-shadow: var(--shadow); }
+}
 .table-person { gap: 3px; }
 .table-person small { max-width: 100%; overflow-wrap: anywhere; }
 .table-scroll tbody tr:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
@@ -712,7 +704,7 @@
   .record-range { text-align: left; }
   .record-page-actions { justify-content: space-between; }
   .analytics-metrics .metric-card { min-width: 0; }
-  .analytics-category-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .analytics-category-item { min-width: 0; }
   .modal-backdrop { overscroll-behavior: contain; }
   .modal { max-width: 100%; }
 }
@@ -731,17 +723,13 @@
   .mobile-tab span { max-width: 100%; text-align: center; }
   .metric-grid, .analytics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric-value { overflow-wrap: anywhere; white-space: normal; }
-  .analytics-controls .analytics-period { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .analytics-controls .analytics-period { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .analytics-period button { padding-inline: 4px; font-size: 12px; }
   .calendar-grid { gap: 2px; }
   .calendar-cell { min-height: 50px; padding-inline: 2px; }
   .record-page-actions { gap: 6px; }
   .record-page-actions .button { padding-inline: 9px; }
   .filter-period { flex-wrap: wrap; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .transaction-row, .transaction-card, .transaction-party-link { transition: none; }
 }
 
 /* Reporting period control: a themed menu instead of browser-native select UI. */
@@ -885,7 +873,8 @@
 .app-shell .provider-logo { object-fit: contain; }
 .app-shell .wallet-chip { font-variant-numeric: tabular-nums; }
 .app-shell .toast { z-index: 90; }
-.app-shell .modal-backdrop { z-index: 80; }
+.app-shell .modal-backdrop:not(.receipt-backdrop) { z-index: 80; }
+.app-shell .receipt-backdrop { z-index: 100; }
 .app-shell .sidebar-backdrop { z-index: 40; }
 
 @keyframes period-picker-enter {
@@ -943,7 +932,10 @@
   .page-content { min-width: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .period-picker-trigger > svg,
-  .period-picker-options { animation: none; transition: none; }
+
+/* Keep focus visible on controls whose inner inputs reset their own outline. */
+.app-shell .search-field:focus-within,
+.app-shell .amount-input:focus-within {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
