@@ -1535,8 +1535,10 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
     <section className="wallet-grid">{balances.accounts.map(account => {
       const detail = savedAccounts.find(item => walletKey(item.provider, item.accountNumber) === walletKey(account.provider, account.account));
       const confirmed = selection.confirmed.find(item => walletKey(item.provider, item.account) === walletKey(account.provider, account.account));
-      return <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>
-        <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span><strong className="account-balance">{money(account.balance)}</strong></div>
+      return <article className={`wallet-card account-card account-card-${providerSlug(account.provider)}`} key={walletKey(account.provider, account.account)}>
+        <div className="account-card-top"><div className="account-card-brand"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span></div><span className="account-card-mark" aria-hidden="true">M</span></div>
+        <div className="account-card-balance-label">{t("Available balance")}</div>
+        <strong className="account-balance">{money(account.balance)}</strong>
         <div className="account-number-line"><p className="account-number">{confirmed?.displayNumber || account.account || t("Account number not provided")}</p><CopyAccountButton number={confirmed?.displayNumber}/></div>
         {confirmed?.manualBalance && <small className="balance-source-label">{t("Manually corrected balance")}</small>}
         {detail?.holderName && <h3>{detail.holderName}</h3>}
@@ -1548,16 +1550,18 @@ function WalletsPage({ balances, selection, savedAccounts, onDecision, hidden, o
           <button onClick={() => { onDecision(account.provider, account.account, false); if (detail) onRemoveAccount(detail.id); }}>{t("Remove from wallets")}</button></div>
       </article>;
     })}
-    {selection.discovered.map(account => <article className="wallet-card account-card" key={walletKey(account.provider, account.account)}>
-      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span></div>
+    {selection.discovered.map(account => <article className={`wallet-card account-card account-card-${providerSlug(account.provider)}`} key={walletKey(account.provider, account.account)}>
+      <div className="account-card-top"><div className="account-card-brand"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span></div><span className="account-card-mark" aria-hidden="true">M</span></div>
+      <div className="account-card-balance-label">{t("Balance not available")}</div>
       <div className="account-number-line"><p className="account-number">{account.displayNumber || account.account}</p><CopyAccountButton number={account.displayNumber}/></div><p className="wallet-no-balance">{t("Balance not available")}</p>
       <div className="wallet-card-bottom">
         {!account.displayNumber && <button onClick={() => onAddAccount(account.provider, account.account)}>{t("Add full number")}</button>}
         <button onClick={() => onDecision(account.provider, account.account, false)}>{t("Remove from wallets")}</button>
       </div>
     </article>)}
-    {selection.manualOnly.map(account => <article className="wallet-card account-card" key={account.id}>
-      <div className="account-card-top"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span></div>
+    {selection.manualOnly.map(account => <article className={`wallet-card account-card account-card-${providerSlug(account.provider)}`} key={account.id}>
+      <div className="account-card-top"><div className="account-card-brand"><ProviderLogo name={account.provider}/><span className="wallet-provider">{t(name(account.provider))}</span></div><span className="account-card-mark" aria-hidden="true">M</span></div>
+      <div className="account-card-balance-label">{t("Balance not available")}</div>
       <div className="account-number-line"><p className="account-number">{account.accountNumber}</p><CopyAccountButton number={account.accountNumber}/></div><h3>{account.accountName}</h3>
       <p className="wallet-no-balance">{t("Balance not available")}</p>
       <div className="wallet-card-bottom"><button onClick={() => onAddAccount(account.provider, account.accountNumber)}>{t("Edit account")}</button>
@@ -1595,7 +1599,10 @@ function SettingsPage({ darkMode, setDarkMode, authUser, privacyBusy, onPrivacyC
     <section className="panel settings-panel">
       <div className="settings-section-head"><div className="settings-icon"><Sun size={18} /></div><div><h2>{t("Appearance")}</h2><p>{t("Make Mine feel like yours.")}</p></div></div>
       <div className="setting-row"><div><strong>{t("Dark mode")}</strong><span>{t("Use a darker color theme.")}</span></div><button role="switch" aria-label={t("Dark mode")} aria-checked={darkMode} className={`switch${darkMode ? " on" : ""}`} onClick={() => setDarkMode(!darkMode)}><span /></button></div>
-      <div className="setting-row"><div><strong>{t("Language")}</strong></div><select className="setting-language" aria-label={t("Language")} value={language} onChange={event => setLanguage(event.target.value)}><option value="en">English</option><option value="am">አማርኛ</option></select></div>
+      <div className="setting-row setting-language-row"><div><strong>{t("Language")}</strong></div><div className="setting-language-options" role="group" aria-label={t("Language")}>
+        <button type="button" className="setting-language-option" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button>
+        <button type="button" className="setting-language-option" aria-pressed={language === "am"} onClick={() => setLanguage("am")}>አማርኛ</button>
+      </div></div>
       <div className="setting-row"><div><strong>{t("Currency")}</strong><span>{t("Default currency for your transactions.")}</span></div><span className="setting-value">ETB · {t("Ethiopian Birr")}</span></div>
       <div className="setting-row"><div><strong>{t("Timezone")}</strong><span>{t("Used to display transaction dates and times.")}</span></div><span className="setting-value">Africa / Addis Ababa</span></div>
       <div className="setting-row"><div><strong>{t("Calendar")}</strong><span>{t("Calendar display preference.")}</span></div><span className="setting-value">{t("Gregorian")}</span></div>
