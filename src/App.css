@@ -1064,16 +1064,6 @@ button { -webkit-tap-highlight-color:transparent; }
 .person-card-identity h3 { margin:0; }
 .person-card-identity p { margin:3px 0 0; font-size:12px; overflow-wrap:anywhere; }
 .person-card-top .thread-count-badge { height:auto; min-height:24px; margin-top:6px; padding:4px 8px; text-align:center; line-height:1.25; }
-.person-assignment { margin:14px 0; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--panel); }
-.person-assignment summary { cursor:pointer; color:var(--green); font-weight:650; }
-.person-assignment p,.person-assignment label { color:var(--muted); font-size:13px; }
-.person-assignment>label { display:grid; gap:6px; }
-.person-assignment>label input { width:100%; min-height:44px; padding:0 10px; border:1px solid var(--line); border-radius:10px; color:var(--ink); background:var(--canvas); }
-.person-assignment-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-.person-assignment-actions button { min-height:40px; }
-.person-assignment-list { max-height:240px; overflow:auto; margin-top:10px; }
-.person-assignment-list label { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); }
-.person-assignment-list strong { color:var(--ink); }
 .category-ring { width:142px; height:142px; border-radius:50%; margin:12px auto 20px; display:grid; place-items:center; }
 .category-ring>div { width:106px; height:106px; border-radius:50%; background:var(--panel); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
 .category-ring small { color:var(--muted); font-size:12px; }
@@ -1180,66 +1170,70 @@ button,input,select {
 .wallet-summary .wallet-visibility { width: 44px; height: 44px; flex: 0 0 44px; border-color: color-mix(in srgb, var(--line) 85%, transparent); background: color-mix(in srgb, var(--panel) 78%, transparent); }
 .dark .wallet-summary { background: var(--panel); }
 
-/* Manual person merging controls stay readable in both themes and on narrow screens. */
-.person-assignment { box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 4%, transparent); }
-.person-assignment summary { min-height: 40px; display: flex; align-items: center; }
-.person-assignment > label input,.person-assignment > label select { min-width: 0; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--canvas); }
-.person-assignment > label select { cursor: pointer; }
-.person-assignment > label input:disabled { opacity: .72; cursor: not-allowed; }
-.person-assignment .person-merge-summary { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--green) 20%, var(--line)); border-radius: 10px; color: var(--ink); background: color-mix(in srgb, var(--green) 8%, var(--panel)); }
-.person-assignment-list label { min-width: 0; }
-.person-assignment-list label > span { min-width: 0; overflow-wrap: anywhere; }
-.person-assignment-list strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
-
-/* Person merge picker follows the custom cash-flow period menu instead of native select styling. */
-.person-assignment:focus-within { position: relative; z-index: 24; }
-.person-merge-picker { position: relative; z-index: 1; display: grid; gap: 7px; }
-.person-merge-picker.is-open { z-index: 25; }
-.person-merge-picker > label,.person-assignment-name { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }
-.person-merge-searchbox { position: relative; display: flex; min-width: 0; min-height: 46px; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); background: var(--canvas); box-shadow: 0 1px 2px rgb(18 32 23 / 5%); }
-.person-merge-picker.is-open .person-merge-searchbox,.person-merge-searchbox:focus-within { border-color: color-mix(in srgb, var(--green) 55%, var(--line)); }
-.person-merge-searchbox > svg:first-child { flex: 0 0 auto; color: var(--green); }
-.person-merge-searchbox input { width: 100%; min-width: 0; min-height: 42px; padding: 0; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; font-size: 14px; }
-.person-merge-searchbox:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
-.person-merge-searchbox input::placeholder { color: var(--muted); opacity: .86; }
-.person-merge-searchbox input::-webkit-search-cancel-button { display: none; }
-.person-merge-clear,.person-merge-chevron { flex: 0 0 auto; }
-.person-merge-clear { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; color: var(--muted); background: transparent; }
-.person-merge-chevron { color: var(--muted); transition: transform .16s ease, color .16s ease; }
-.person-merge-picker.is-open .person-merge-chevron { color: var(--green); transform: rotate(180deg); }
-.person-merge-options { position: absolute; z-index: 26; top: calc(100% + 6px); right: 0; left: 0; display: grid; max-height: min(320px, calc(100dvh - 170px)); gap: 3px; overflow: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 12px 30px rgb(12 25 17 / 16%), 0 2px 6px rgb(12 25 17 / 8%); }
-.person-merge-options-heading { display: flex; min-height: 28px; align-items: center; justify-content: space-between; padding: 0 8px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.person-merge-options-heading small { padding: 2px 7px; border-radius: 999px; color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--panel)); font-size: 10px; letter-spacing: 0; text-transform: none; }
-.person-merge-option { display: grid; grid-template-columns: 34px minmax(0,1fr) 18px; min-width: 0; min-height: 52px; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; color: var(--ink); background: transparent; text-align: left; }
-.person-merge-option:hover,.person-merge-option[aria-pressed="true"] { border-color: color-mix(in srgb, var(--green) 22%, var(--line)); background: color-mix(in srgb, var(--green) 8%, var(--panel)); }
-.person-merge-option > svg { color: var(--green); }
-.person-merge-option-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--panel)); font-size: 11px; font-weight: 750; }
-.person-merge-option-copy { display: grid; min-width: 0; gap: 2px; }
-.person-merge-option-copy strong { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.person-merge-option-copy small,.person-merge-more { color: var(--muted); font-size: 11px; }
-.person-merge-empty { margin: 0; padding: 12px 8px; color: var(--muted); font-size: 13px; }
-.person-merge-more { padding: 7px 8px 3px; }
-.person-merge-unselect { justify-self: start; min-height: 32px; padding: 0 9px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; font-size: 12px; }
-.person-merge-unselect:hover { color: var(--green); background: color-mix(in srgb, var(--green) 7%, var(--panel)); }
-.person-assignment-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; color: var(--ink); font-size: 13px; }
-.person-assignment-list-heading > span { flex: 0 0 auto; padding: 3px 8px; border-radius: 999px; color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--panel)); font-size: 11px; font-weight: 650; }
-.person-assignment-selection-actions { margin-top: 6px; }
-.person-assignment-transaction { display: grid !important; grid-template-columns: 18px minmax(0,1fr) auto !important; align-items: center !important; gap: 9px !important; min-width: 0; padding: 10px 2px !important; }
-.person-assignment-transaction > input { width: 17px; height: 17px; margin: 0; accent-color: var(--green); }
-.person-assignment-transaction-copy { display: grid; min-width: 0; gap: 3px; }
-.person-assignment-transaction-copy > strong { min-width: 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 650; }
-.person-assignment-transaction-copy > small { min-width: 0; color: var(--muted); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
-.person-assignment-transaction .person-assignment-amount { color: var(--ink); text-align: right; font-size: 12px; }
-.person-assignment-transaction .person-assignment-amount.positive-text { color: var(--green); }
-.person-assignment-transaction .person-assignment-amount.negative-text { color: var(--coral, #d36d6d); }
-.person-assignment-submit-actions .button-primary { min-width: 150px; }
-@media (max-width: 420px) {
-  .person-assignment { padding: 12px; }
-  .person-assignment-transaction { grid-template-columns: 18px minmax(0,1fr) !important; row-gap: 4px !important; }
-  .person-assignment-transaction > input { grid-column: 1; grid-row: 1 / span 2; align-self: start; margin-top: 2px; }
-  .person-assignment-transaction-copy { grid-column: 2; grid-row: 1; }
-  .person-assignment-transaction .person-assignment-amount { grid-column: 2; grid-row: 2; justify-self: start; text-align: left; }
-  .person-assignment-submit-actions > button { flex: 1 1 100%; }
+/* Person editing: one clear mode at a time, with optional transaction review. */
+.person-assignment { display:grid; gap:12px; margin:14px 0; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--panel); }
+.person-assignment > summary { min-height:42px; cursor:pointer; color:var(--green); font-size:15px; font-weight:680; }
+.person-assignment-intro { margin:0; color:var(--muted); font-size:13px; line-height:1.45; }
+.person-assignment-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border:1px solid var(--line); border-radius:12px; background:var(--canvas); }
+.person-assignment-modes > button { min-width:0; min-height:42px; padding:0 10px; border:1px solid transparent; border-radius:9px; color:var(--muted); background:transparent; font-size:13px; font-weight:650; }
+.person-assignment-modes > button[aria-pressed="true"] { border-color:var(--line); color:var(--green-strong); background:var(--panel); box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 8%,transparent); }
+.person-assignment-name,.person-merge-label { display:grid; min-width:0; gap:7px; color:var(--muted); font-size:13px; font-weight:600; }
+.person-assignment-name input { width:100%; min-width:0; min-height:46px; padding:0 12px; border:1px solid var(--line); border-radius:11px; color:var(--ink); background:var(--canvas); font-size:16px; }
+.person-assignment-selection-summary { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 12px; border:1px solid var(--line); border-radius:11px; color:var(--muted); background:var(--canvas); font-size:13px; }
+.person-assignment-selection-summary strong { color:var(--ink); font-size:13px; font-variant-numeric:tabular-nums; }
+.person-assignment-review { overflow:hidden; border:1px solid var(--line); border-radius:11px; background:var(--panel); }
+.person-assignment-review > summary,.person-assignment-more > summary { display:flex; min-height:44px; align-items:center; justify-content:space-between; gap:10px; padding:0 12px; cursor:pointer; color:var(--ink); font-size:13px; font-weight:650; list-style:none; }
+.person-assignment-review > summary::-webkit-details-marker,.person-assignment-more > summary::-webkit-details-marker { display:none; }
+.person-assignment-review > summary::after { content:"+"; color:var(--green); font-size:18px; font-weight:500; }
+.person-assignment-review[open] > summary::after { content:"−"; }
+.person-assignment-review > summary small { margin-left:auto; color:var(--muted); font-size:11px; font-weight:550; }
+.person-assignment-selection-actions { display:flex; gap:7px; padding:0 10px 8px; }
+.person-assignment-selection-actions > button { min-height:34px; padding:0 9px; border:1px solid var(--line); border-radius:8px; color:var(--green-strong); background:var(--canvas); font-size:12px; font-weight:600; }
+.person-assignment-list { max-height:min(260px,40dvh); overflow:auto; overscroll-behavior:contain; padding:0 12px 5px; }
+.person-assignment-transaction { display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:9px; min-width:0; padding:10px 0; border-top:1px solid var(--line); }
+.person-assignment-transaction > input { width:18px; height:18px; margin:0; accent-color:var(--green); }
+.person-assignment-transaction-copy { display:grid; min-width:0; gap:3px; }
+.person-assignment-transaction-copy > strong { min-width:0; overflow-wrap:anywhere; color:var(--ink); font-size:13px; font-weight:650; }
+.person-assignment-transaction-copy > small { min-width:0; color:var(--muted); font-size:11px; line-height:1.35; overflow-wrap:anywhere; }
+.person-assignment-amount { color:var(--ink); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.person-assignment-amount.positive-text { color:var(--green); }
+.person-assignment-amount.negative-text { color:var(--coral,#d36d6d); }
+.person-assignment-save { width:100%; min-height:46px; margin-top:2px; border-radius:11px; }
+.person-assignment-more { border-top:1px solid var(--line); }
+.person-assignment-more > summary { min-height:38px; padding:0; color:var(--muted); }
+.person-assignment-more-actions { display:flex; flex-wrap:wrap; gap:8px; padding:0 0 2px; }
+.person-assignment-more-actions > button { min-height:40px; }
+.person-merge-searchbox { display:grid; grid-template-columns:20px minmax(0,1fr) auto; min-width:0; min-height:48px; align-items:center; gap:8px; padding:0 10px; border:1px solid var(--line); border-radius:11px; color:var(--muted); background:var(--canvas); }
+.person-merge-searchbox > svg { color:var(--green); }
+.person-merge-searchbox:focus-within { border-color:color-mix(in srgb,var(--green) 55%,var(--line)); outline:2px solid var(--focus-ring); outline-offset:2px; }
+.person-merge-searchbox input { width:100%; min-width:0; min-height:44px; padding:0; border:0; outline:0; color:var(--ink); background:transparent; font:inherit; font-size:16px; }
+.app-shell .person-merge-searchbox input:focus-visible { outline:0; box-shadow:none; }
+.person-merge-searchbox input::placeholder { color:var(--muted); opacity:.9; }
+.person-merge-searchbox input::-webkit-search-cancel-button { display:none; }
+.person-merge-clear { display:grid; width:30px; height:30px; place-items:center; border:0; border-radius:8px; color:var(--muted); background:transparent; }
+.person-merge-suggestions { display:grid; gap:4px; margin-top:2px; padding:8px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
+.person-merge-suggestions-title { padding:2px 4px 4px; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+.person-merge-option { display:grid; grid-template-columns:34px minmax(0,1fr); min-width:0; min-height:52px; align-items:center; gap:10px; padding:7px; border:1px solid transparent; border-radius:9px; color:var(--ink); background:var(--canvas); text-align:left; }
+.person-merge-option-avatar { display:grid; width:34px; height:34px; place-items:center; border-radius:10px; color:var(--green); background:color-mix(in srgb,var(--green) 12%,var(--panel)); font-size:11px; font-weight:750; }
+.person-merge-option-copy { display:grid; min-width:0; gap:2px; }
+.person-merge-option-copy strong { overflow:hidden; color:var(--ink); font-size:13px; line-height:1.3; overflow-wrap:anywhere; }
+.person-merge-option-copy small,.person-merge-empty { margin:0; color:var(--muted); font-size:11px; }
+.person-merge-empty { padding:9px 4px; font-size:13px; }
+.person-merge-preview { display:grid; grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr); align-items:center; gap:7px; padding:12px; border:1px solid color-mix(in srgb,var(--green) 22%,var(--line)); border-radius:12px; background:color-mix(in srgb,var(--green) 6%,var(--panel)); }
+.person-merge-preview > span:first-child,.person-merge-preview > strong { min-width:0; overflow-wrap:anywhere; color:var(--ink); font-size:13px; line-height:1.35; }
+.person-merge-preview > strong { color:var(--green-strong); }
+.person-merge-preview .person-merge-plus { color:var(--muted); font-size:16px; text-align:center; }
+.person-merge-preview > small { grid-column:1 / -1; color:var(--muted); font-size:11px; }
+@media (hover:hover) and (pointer:fine) {
+  .person-merge-option:hover { border-color:color-mix(in srgb,var(--green) 30%,var(--line)); background:color-mix(in srgb,var(--green) 7%,var(--panel)); }
+}
+@media (max-width:420px) {
+  .person-assignment { padding:12px; }
+  .person-assignment-transaction { grid-template-columns:18px minmax(0,1fr); row-gap:4px; }
+  .person-assignment-transaction > input { grid-column:1; grid-row:1 / span 2; align-self:start; margin-top:2px; }
+  .person-assignment-transaction-copy { grid-column:2; grid-row:1; }
+  .person-assignment-amount { grid-column:2; grid-row:2; justify-self:start; }
+  .person-assignment-more-actions { display:grid; grid-template-columns:minmax(0,1fr); }
 }
 
 /* Nonblocking daily limit reminder; sits above mobile navigation. */
