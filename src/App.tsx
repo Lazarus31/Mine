@@ -978,8 +978,7 @@ function MineApp() {
             const selectedIds = new Set(ids);
             const groupId = separate ? globalThis.crypto?.randomUUID?.() || `group-${Date.now()}-${Math.random()}` : undefined;
             persist(transactions.map(item => selectedIds.has(item.id) ? { ...item, personOverride: name || undefined, personGroupId: separate ? groupId : merge ? undefined : preserveManualGroup ? item.personGroupId : undefined } : item));
-            personReturn.current = null;
-            setPersonDetail(null);
+            closePersonDetail(null);
             notify("People grouping updated.");
           }} />}
           {activePage === "Calendar" && <CalendarPage items={displayTransactions} month={month} setMonth={setMonth} selectedDay={selectedDay} setSelectedDay={setSelectedDay} onSelect={setSelected} />}
