@@ -1349,6 +1349,7 @@ button,input,select {
   .app-shell .account-card:hover::after { animation:wallet-card-sheen .72s ease-out both; }
   .app-shell .account-card .wallet-card-bottom button:hover { background:color-mix(in srgb,var(--balance-card-ink) 16%,transparent); }
 }
+.app-shell .account-card:active { transform:scale(.99); box-shadow:0 5px 14px color-mix(in srgb,var(--balance-card-end) 16%,transparent); }
 .app-shell .account-card .wallet-card-bottom button:active { transform:scale(.97); }
 @keyframes wallet-card-sheen { to { opacity:1; transform:translateX(105%); } }
 @media (max-width:760px) {
