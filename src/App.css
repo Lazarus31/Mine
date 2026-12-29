@@ -1280,3 +1280,84 @@ button,input,select {
 @media (prefers-reduced-motion: reduce) {
   .wallet-summary,.daily-limit-reminder,.person-assignment { transition: none; }
 }
+
+/* Compact language choice avoids the platform-sized native picker on mobile. */
+.setting-language-row { align-items:center; }
+.setting-row > .setting-language-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex-direction:initial; gap:3px; flex:0 0 auto; padding:4px; border:1px solid var(--line); border-radius:12px; background:color-mix(in srgb,var(--canvas) 78%,var(--panel)); }
+.setting-language-option { min-width:76px; min-height:40px; padding:0 11px; border:1px solid transparent; border-radius:9px; color:var(--muted); background:transparent; font-size:13px; font-weight:620; transition:color .16s ease,background-color .16s ease,border-color .16s ease,box-shadow .16s ease; }
+.setting-language-option[aria-pressed="true"] { border-color:color-mix(in srgb,var(--green) 24%,var(--line)); color:var(--green-strong); background:var(--panel); box-shadow:0 1px 4px color-mix(in srgb,var(--ink) 9%,transparent); }
+.setting-language-option:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+
+/* Wallets use a virtual-card hierarchy while keeping every existing action visible. */
+.app-shell .account-card {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  min-height:252px;
+  flex-direction:column;
+  overflow:hidden;
+  padding:20px;
+  border:1px solid var(--balance-card-border);
+  border-radius:20px;
+  color:var(--balance-card-ink);
+  background:radial-gradient(ellipse at 92% 5%,color-mix(in srgb,var(--balance-card-ink) 10%,transparent),transparent 42%),linear-gradient(135deg,var(--balance-card-start),var(--balance-card-end));
+  box-shadow:0 10px 24px color-mix(in srgb,var(--balance-card-end) 14%,transparent);
+  transform:translateZ(0);
+  transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;
+}
+.app-shell .account-card::before {
+  position:absolute;
+  z-index:0;
+  right:-48px;
+  bottom:-82px;
+  width:210px;
+  aspect-ratio:1;
+  border:1px solid color-mix(in srgb,var(--balance-card-ink) 11%,transparent);
+  border-radius:50%;
+  box-shadow:0 0 0 18px color-mix(in srgb,var(--balance-card-ink) 4%,transparent),0 0 0 38px color-mix(in srgb,var(--balance-card-ink) 3%,transparent);
+  content:"";
+  pointer-events:none;
+}
+.app-shell .account-card::after {
+  position:absolute;
+  z-index:2;
+  inset:0;
+  background:linear-gradient(112deg,transparent 22%,color-mix(in srgb,var(--balance-card-ink) 8%,transparent) 48%,transparent 70%);
+  content:"";
+  opacity:0;
+  pointer-events:none;
+  transform:translateX(-105%);
+}
+.app-shell .account-card > * { position:relative; z-index:1; }
+.account-card-top { justify-content:space-between; min-width:0; }
+.account-card-brand { display:flex; min-width:0; align-items:center; gap:11px; }
+.app-shell .account-card .provider-logo { flex:0 0 42px; width:42px; height:42px; border:1px solid color-mix(in srgb,var(--balance-card-ink) 16%,transparent); border-radius:13px; color:var(--balance-card-ink); background:color-mix(in srgb,var(--balance-card-ink) 10%,transparent); }
+.app-shell .account-card .wallet-provider { min-width:0; margin:0; color:var(--balance-card-muted); font-size:14px; font-weight:650; overflow-wrap:anywhere; }
+.account-card-mark { display:grid; width:36px; height:36px; flex:0 0 36px; place-items:center; border:1px solid color-mix(in srgb,var(--balance-card-ink) 18%,transparent); border-radius:50%; color:color-mix(in srgb,var(--balance-card-ink) 72%,transparent); font-size:17px; font-weight:750; }
+.account-card-balance-label { margin:22px 0 4px; color:var(--balance-card-muted); font-size:12px; font-weight:600; letter-spacing:.02em; }
+.app-shell .account-card .account-balance { display:block; min-width:0; color:var(--balance-card-ink); font-size:clamp(25px,3vw,34px); font-weight:720; letter-spacing:-.035em; line-height:1.18; white-space:normal; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.app-shell .account-card .account-number-line { align-items:center; margin-top:14px; }
+.app-shell .account-card .account-number { min-width:0; margin:0; color:var(--balance-card-ink); font-size:14px; letter-spacing:.11em; }
+.app-shell .account-card .copy-account-button { width:38px; height:38px; flex:0 0 38px; border:1px solid color-mix(in srgb,var(--balance-card-ink) 17%,transparent); border-radius:11px; color:var(--balance-card-ink); background:color-mix(in srgb,var(--balance-card-ink) 9%,transparent); }
+.app-shell .account-card h3 { margin:9px 0 0; color:var(--balance-card-ink); font-size:13px; font-weight:620; }
+.app-shell .account-card .balance-source-label,.app-shell .account-card .wallet-no-balance { margin:6px 0 0; color:var(--balance-card-muted); font-size:12px; }
+.app-shell .account-card .wallet-card-bottom { margin-top:auto; padding-top:12px; border-top:1px solid color-mix(in srgb,var(--balance-card-ink) 18%,transparent); color:var(--balance-card-muted); }
+.app-shell .account-card .wallet-card-bottom > span { color:var(--balance-card-muted); font-size:11px; }
+.app-shell .account-card .wallet-card-bottom button { min-height:38px; padding:0 10px; border:1px solid color-mix(in srgb,var(--balance-card-ink) 17%,transparent); border-radius:10px; color:var(--balance-card-ink); background:color-mix(in srgb,var(--balance-card-ink) 8%,transparent); font-size:12px; font-weight:600; transition:background-color .16s ease,transform .16s ease; }
+@media (hover:hover) and (pointer:fine) {
+  .app-shell .account-card:hover { transform:translateY(-3px) rotateX(.4deg); box-shadow:0 16px 30px color-mix(in srgb,var(--balance-card-end) 20%,transparent); }
+  .app-shell .account-card:hover::after { animation:wallet-card-sheen .72s ease-out both; }
+  .app-shell .account-card .wallet-card-bottom button:hover { background:color-mix(in srgb,var(--balance-card-ink) 16%,transparent); }
+}
+.app-shell .account-card .wallet-card-bottom button:active { transform:scale(.97); }
+@keyframes wallet-card-sheen { to { opacity:1; transform:translateX(105%); } }
+@media (max-width:760px) {
+  .setting-language-options { min-width:0; }
+  .setting-language-option { min-width:66px; padding-inline:8px; }
+  .app-shell .account-card { min-height:238px; padding:17px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .setting-language-option,.app-shell .account-card,.app-shell .account-card .wallet-card-bottom button { transition:none; }
+  .app-shell .account-card:hover { transform:none; }
+  .app-shell .account-card:hover::after { animation:none; }
+}
