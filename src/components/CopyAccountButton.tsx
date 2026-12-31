@@ -26,8 +26,9 @@ export default function CopyAccountButton({ number }: { number?: string }) {
     } catch { setStatus("failed"); }
     window.setTimeout(() => setStatus("idle"), 2500);
   };
-  return <button className="copy-account-button" onClick={copy} aria-live="polite">
-    {status === "copied" ? <Check size={16}/> : <Copy size={16}/>}
-    {t(status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : "Copy")}
+  const label = t(status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : "Copy");
+  return <button type="button" className="copy-account-button" onClick={copy} aria-label={label} title={label}>
+    {status === "copied" ? <Check size={18} aria-hidden="true"/> : <Copy size={18} aria-hidden="true"/>}
+    <span className="visually-hidden" role="status">{status === "idle" ? "" : label}</span>
   </button>;
 }
