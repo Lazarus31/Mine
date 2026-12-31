@@ -1351,6 +1351,68 @@ button,input,select {
 }
 .app-shell .account-card:active { transform:scale(.99); box-shadow:0 5px 14px color-mix(in srgb,var(--balance-card-end) 16%,transparent); }
 .app-shell .account-card .wallet-card-bottom button:active { transform:scale(.97); }
+
+/* Wallet actions have room for their labels and a consistent touch target. */
+.app-shell .account-card {
+  min-width:0;
+  min-height:0;
+  gap:0;
+  border-color:var(--line);
+  color:var(--ink);
+  background:var(--panel);
+  box-shadow:var(--shadow);
+}
+.app-shell .account-card::before,.app-shell .account-card::after,.account-card-mark { display:none; }
+.app-shell .account-card .provider-logo {
+  border-color:var(--line);
+  background:var(--canvas);
+  color:var(--ink);
+}
+.app-shell .account-card .wallet-provider,
+.app-shell .account-card .account-card-balance-label,
+.app-shell .account-card .wallet-card-bottom > span { color:var(--muted); }
+.app-shell .account-card .account-balance,
+.app-shell .account-card .account-number,
+.app-shell .account-card h3 { color:var(--ink); }
+.app-shell .account-card .account-card-balance-label { margin-top:16px; }
+.app-shell .account-card .account-number-line {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:8px;
+}
+.app-shell .account-card .account-number { overflow-wrap:anywhere; letter-spacing:.06em; }
+.app-shell .copy-account-button,
+.app-shell .account-card .copy-account-button {
+  display:inline-grid;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  flex:none;
+  place-items:center;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:12px;
+  color:var(--green-strong);
+  background:var(--canvas);
+  line-height:1;
+}
+.app-shell .copy-account-button svg { display:block; flex:none; }
+.app-shell .account-card .wallet-card-bottom {
+  gap:8px;
+  margin-top:16px;
+  border-color:var(--line);
+}
+.app-shell .account-card .wallet-card-bottom button {
+  min-width:0;
+  min-height:44px;
+  padding:8px 12px;
+  border-color:var(--line);
+  color:var(--green-strong);
+  background:var(--canvas);
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
 @keyframes wallet-card-sheen { to { opacity:1; transform:translateX(105%); } }
 @media (max-width:760px) {
   .setting-language-options { min-width:0; }
